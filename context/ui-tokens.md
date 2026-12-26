@@ -1,4 +1,4 @@
-# Arova Midnight UI tokens
+# Botcrew Midnight UI tokens
 
 DESIGN.md at the repo root is the visual authority — read it before touching styling, and do not fork its values into this file. This page records only what a non-visual agent needs. **As of 2026-10-06 the authority file describes the Midnight Edition** (D-18): the built world had moved to a rewritten `:root` plus a light layer while the docs still described the retired Graphite palette; both are now synced to the code, and `identity.test.ts` parses `globals.css` for the values it measures, so the three cannot drift apart silently.
 

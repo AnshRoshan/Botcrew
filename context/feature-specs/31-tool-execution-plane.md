@@ -10,7 +10,7 @@ Measurable: a granted read tool executes and returns data; an ungranted or polic
 
 ## Why now
 
-The market treats connectors and MCP as table stakes (OpenDots, OpenBot, OpenClaw, Lindy, Zapier, Claude, Gemini). Arova lists 9 tools with reasons and executes none. Without a policy gateway, adding real tools is unsafe; with one, it becomes Arova's trust differentiator.
+The market treats connectors and MCP as table stakes (OpenDots, OpenBot, OpenClaw, Lindy, Zapier, Claude, Gemini). Botcrew lists 9 tools with reasons and executes none. Without a policy gateway, adding real tools is unsafe; with one, it becomes Botcrew's trust differentiator.
 
 ## Scope
 
@@ -53,9 +53,9 @@ Capabilities show `live / dormant / unavailable` from the real adapter. MCP serv
 - Hard invariant: **access inherited, never widened.** A tool can only reach what the triggering human/member/role can reach (`market-deep-dives/01`, Cursor).
 - Every connector/tool must declare `read | write | destructive`. Unannotated custom MCP defaults to approval, following Claude's safe rule.
 - Streamable HTTP is the first MCP transport; stdio is local/dev-only and requires explicit operator trust.
-- Do not require Composio. It may be one adapter; Arova's native boundaries remain MCP + Postgres + BYOK.
+- Do not require Composio. It may be one adapter; Botcrew's native boundaries remain MCP + Postgres + BYOK.
 - "Don't ask again" is scoped to exact tool + target + seat and is a v1.1 decision, not a host-wide permission.
-- Exposing Arova as an MCP server is a later differentiation step after its own gateway is solid.
+- Exposing Botcrew as an MCP server is a later differentiation step after its own gateway is solid.
 
 ## Value-source gate
 

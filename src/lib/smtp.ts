@@ -46,7 +46,7 @@ export function buildMessage(config: SmtpConfig, mail: Mail): string {
   const subject = mail.subject.replace(/[\r\n]+/g, " ").slice(0, 200);
   const body = mail.text.replace(/\r?\n\.\r?\n/g, "\r\n..\r\n").slice(0, 100_000);
   return [
-    `From: Arova <${from}>`,
+    `From: Botcrew <${from}>`,
     `To: <${mail.to}>`,
     `Subject: ${subject}`,
     `Date: ${new Date().toUTCString()}`,

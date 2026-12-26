@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "arova-sandbox-host",
+      "name": "botcrew-sandbox-host",
       "dependencies": {
         "@anthropic-ai/sandbox-runtime": "0.0.81",
       },

@@ -46,7 +46,7 @@ still punished (Grok Bot's November incident). Skills are the portable unit. The
 (Feedback Bench, 53 criteria). It says users do not leave over missing features so much as over
 **reliability and finish**: usage that vanishes, silent failures, updates that break installs,
 setup that becomes a hobby, status updates instead of finished work, reminders about things that
-expired weeks ago. Arova's invariants answer several of these; its gaps are mostly in the others.
+expired weeks ago. Botcrew's invariants answer several of these; its gaps are mostly in the others.
 
 ---
 
@@ -80,16 +80,16 @@ expired weeks ago. Arova's invariants answer several of these; its gaps are most
 ## 2b. MISSING — judged against the market
 
 Grouped by the areas users actually score agents on (Feedback Bench's nine areas, dd09-W1).
-"Arova today" is the verified starting point; the last column is the proposed spec.
+"Botcrew today" is the verified starting point; the last column is the proposed spec.
 
 ### Getting access and set up
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M1 | **One-command install and a first-run wizard** (model key → provider check → first seat → first routine) | Hermes and OpenClaw one-liners + onboarding; OpenBot's live-preview setup | clone, env, Postgres, schema push | M | 68 |
 | M2 | Desktop app; better-than-PWA phone client | Hermes Desktop, OpenClaw apps, Orca | web + PWA | L | later |
 
 ### Connecting accounts, sites and devices
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M3 | **A real browser a person can watch and take over** | every personal agent; Anthropic local computer use (Dec 17) | refuses by design | L | 62 |
 | M4 | OAuth app connectors (mail, calendar, drive) | Duet 6,000+, Dots 4,000+, Muse, Town 50+ | MCP-first only | XL | decision 87 |
@@ -100,7 +100,7 @@ Grouped by the areas users actually score agents on (Feedback Bench's nine areas
 | M50 | **Teach by demonstration → a deterministic routine**: record a browser flow once, replay it governed | Salesforce Integration Agent (Winter '27); Grok Bot "routine learned from one demo" | routines are prompts on a schedule | research | 90 |
 
 ### Talking to it
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M9 | Modern voice: current transcription endpoints, read aloud, live calls | everyone; `gpt-4o-transcribe` is now deprecated | Whisper-shape dictation only | S → L | 82 |
 | M10 | **Live activity indicator** (thinking / working / paused for your input), inline confirmations, link cards with PR and CI status, reactions | Gemini, Grok Bot, Orca | run steps; toasts | S/M | 83 |
@@ -108,7 +108,7 @@ Grouped by the areas users actually score agents on (Feedback Bench's nine areas
 | M12 | **A threads view across orgs with a Done state**, and a task board for agent work | Orca Threads view, Vibe Kanban, Conductor | per-seat threads only | M | 80 |
 
 ### Getting tasks done
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M13 | **A per-run "what loaded" report** and a verify-before-done step | OpenBot `parts-not-loaded`; Hermes users: "it didn't verify its own work" | honest status, but no loaded-parts record | S/M | 65 |
 | M14 | Tool calls folded into a compact summary; long tool outputs stored, not inlined | Goose (open asks), OpenClaw compaction bug | full transcripts in steps | S/M | 77 |
@@ -116,7 +116,7 @@ Grouped by the areas users actually score agents on (Feedback Bench's nine areas
 | M16 | Routine "missed" status (issue 02); cron expressions and per-minute precision (spec 08 left them out) | Town, Hermes natural-language schedules | fire-on-next-tick; no missed status | S / later | 58 / later |
 
 ### Running on its own
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M17 | **"Waiting on me" triage and notification hygiene**: escalate only on exceptions, expire stale items, quiet hours | Duet's reminder complaint; Gemini "quiet unless worth it"; operators want exception-only escalation | attention items + digest + push; no triage view, no expiry | M | 61 |
 | M18 | **Digest v2**: urgent vs can-wait, plain-language control of what is watched, drafts prepared; a catch-up review with approve-next-steps | Gemini, Duet, Muse ("review what Muse got done and approve next steps in one place") | model-free digest | M | 71 |
@@ -131,7 +131,7 @@ Grouped by the areas users actually score agents on (Feedback Bench's nine areas
 | M47 | **Seat optimizer**: "test this seat now" with generated conversations while you configure it | Salesforce Agent Optimizer (Winter '27) | evals exist only as separate tasks and suites | M | 89 |
 
 ### Staying in control
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M24 | **Autonomy levels per seat** (Observe / Advise / Act with approval / Act) and **per-tool run modes** (free / only in a session I started / ask every time) | Gartner's proportional governance; Willow Scout; Anthropic per-app permission; Town per-tool rules | permission modes plan/build + policy gateway | M | 60 |
 | M25 | **Approvals that expire** (idle and absolute) and per-site permission | Anthropic (2 h idle / 24 h max) | single-use tokens, no expiry window | S | 60 |
@@ -143,7 +143,7 @@ Grouped by the areas users actually score agents on (Feedback Bench's nine areas
 | M48 | **Inactive and ownerless seats**, a seat lifecycle policy, "who gets paged" per seat, an exportable agent inventory | Entra Agent ID (Ignite 2026); the EU AI Act "AI asset inventory" | read-only registry | S/M | 66 |
 
 ### Trusting it with data and safety
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M31 | **Prompt-injection shield** for fetched, MCP and email content | Willow Scout; MCPJacking (155 hijacked registry servers); Instinct's launch-week incident | SSRF policy only | M | 67 |
 | M32 | **Masking**: PII and secrets hidden before the prompt; secrets and one-time codes caught on the way out | Willow Scout; Grok Bot's security-key prompt; OpenClaw snapshot masking | vault for stored credentials only | M | 67 |
@@ -154,16 +154,16 @@ Grouped by the areas users actually score agents on (Feedback Bench's nine areas
 | M49 | **AI disclosure on messages a seat sends for you** | EU AI Act Article 50 (in force 2026-08-02) | none | S | 73 |
 
 ### Paying, observing, operating
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
 | M37 | **Trace view with spans and OpenTelemetry export**; resource health | Foundry, Langfuse, Phoenix; OpenClaw Systems page | events + steps (B9, B14) | M | 64 |
 | M38 | **Usage clarity**: per-seat caps, a forecast, a token-efficiency view, request-more-usage | Grok Bot usage cards; the #1 complaint about Grok Bot and Duet | per-workspace budget (B11) | S/M | 72 |
 | M39 | Provider fallback; gateway providers (LiteLLM/OpenRouter as one endpoint), automatic pricing, prompt-caching passthrough | Grok Bot model fallback; LiteLLM | model-level fallback | S/M | 72 |
 
 ### Interop and reach (strategic)
-| # | Gap | Who has it | Arova today | Size | Spec |
+| # | Gap | Who has it | Botcrew today | Size | Spec |
 |---|---|---|---|---|---|
-| M40 | **Expose seats as an MCP server / ACP agent** so other assistants can delegate to Arova; import skills from marketplaces | operators already hack this over Slack (Dagny); Salesforce MCP pattern; ACP growth | — | M | 81 |
+| M40 | **Expose seats as an MCP server / ACP agent** so other assistants can delegate to Botcrew; import skills from marketplaces | operators already hack this over Slack (Dagny); Salesforce MCP pattern; ACP growth | — | M | 81 |
 | M41 | Cross-owner agent collaboration (pairing, invite links, scoped sharing) — **revisits non-goal D-15.3** | Instinct Trusted Network, Town, OpenClaw invite links, Hermes cross-gateway | federation refused | L | 85 |
 | M42 | Execution backends (Docker, SSH, cloud sandboxes); bring-your-own-computer | Hermes six backends; Grok Bot Tailscale hosts | local OS + WSL | L | 84 |
 | M43 | A hosted relay for phone pairing and push — the cohort's paid layer | OpenBot Cloud, Orca relay | none | decision | 88 |
@@ -211,7 +211,7 @@ deltas, not the board; no screen changes.
 **Problem.** Gartner expects 40% of enterprises to demote or decommission agents by 2027 over
 governance gaps, and prescribes governance proportional to autonomy. The market has settled the
 vocabulary — autonomy levels, per-tool run modes, approvals that expire, rules in plain
-language. Arova has the enforcement (policy gateway, approval tokens, denial breaker) but not
+language. Botcrew has the enforcement (policy gateway, approval tokens, denial breaker) but not
 the model a buyer recognises.
 **Scope.** Per seat, an autonomy level (Observe / Advise / Act with approval / Act) that sets
 defaults; per tool, connector or scope, a run mode (free / only in a session I started / ask
@@ -234,7 +234,7 @@ preferences; the digest lists only live items.
 orgs; each notification names the item and the one action that clears it.
 
 ### Spec 62 — Browser provider
-**Problem.** Every competitor's agent has a browser a person can watch; Arova's sandbox refuses
+**Problem.** Every competitor's agent has a browser a person can watch; Botcrew's sandbox refuses
 by design. The provider contract already carries the flags.
 **Scope.** A browser provider behind the existing `SandboxProvider` contract, built on
 Playwright/CDP (Chromium in WSL2 or Docker, or native Windows): accessibility and DOM-text
@@ -264,7 +264,7 @@ MCP gains a mode); a changed tool description pauses the connector with the diff
 unpinned origin is never silently re-resolved.
 
 ### Spec 64 — Traces, export and resource health
-**Problem.** Tracing by default is expected; Arova's steps never leave the box, and the cohort's
+**Problem.** Tracing by default is expected; Botcrew's steps never leave the box, and the cohort's
 worst failures are resource failures — leaks, WAL growth, broken restarts.
 **Scope.** A span per model call, tool call, retrieval and sandbox command (latency, tokens,
 cost, status); OpenTelemetry export (OTLP) to any collector — Langfuse (MIT core), Phoenix (Elastic License),
@@ -278,7 +278,7 @@ ready; a collector outage never affects a run.
 
 ### Spec 65 — Run honesty: what loaded, self-check, repetition guard, chat cost
 **Problem.** OpenBot reports which parts of a bot failed to load; Hermes users complain "it
-didn't verify its own work"; Arova's chat turns carry no run row, so their cost is never stamped.
+didn't verify its own work"; Botcrew's chat turns carry no run row, so their cost is never stamped.
 **Scope.** Per run, a loaded-parts record (instructions, memory, skills, connectors, sandbox,
 provider) with failed and slow flags in the run header; an optional, bounded, budget-counted
 self-check before a run reports success; a repetition guard — the same call with the same
@@ -291,7 +291,7 @@ the run from reporting complete; the usage dashboard reconciles with chat turns.
 
 ### Spec 66 — Seat identity and grant governance
 **Problem.** Buyers govern agents as identities: inventory, sponsor, time-bound access, review,
-block. Arova's registry is a read-only list.
+block. Botcrew's registry is a read-only list.
 **Scope.** Each seat carries an identity record — blueprint (team or organisation → seat, a
 parent-child relation) and sponsor (owner or operator); grants listed per seat with granted-by,
 scope and expiry; an access-review surface; a block-seat switch that refuses every run and tool
@@ -316,7 +316,7 @@ key never reaches the model; every score point names the setting and its fix.
 
 ### Spec 68 — One-command install and a first-run wizard
 **Problem.** Self-hosted agents lose their users here: "installs never finished", "setup turned
-into a hobby". Arova needs clone, env, Postgres and a schema push before anything works.
+into a hobby". Botcrew needs clone, env, Postgres and a schema push before anything works.
 **Scope.** A Docker Compose file (or one script) that brings up Postgres, the app and the worker,
 runs migrations and prints the URL; a first-run wizard — model key, provider check, first seat,
 first routine, a test message — that ends in a working workspace.
@@ -331,7 +331,7 @@ posts, a retention rule. *How (Part 4):* the seat writes the file from code in i
 `docx.js`, `PptxGenJS`, `ExcelJS` on the Node side, or `python-docx`, `openpyxl`, `python-pptx`
 where Python exists — renders a preview with LibreOffice headless, verifies by re-parsing, and
 stores a provenance sidecar (run, seat, hash). Converting untrusted files needs strong isolation
-— the same caution applies to Arova's existing upload parsing (spec 42). *Who:* Duet; the operator's top daily use. *Acceptance:* a run can hand
+— the same caution applies to Botcrew's existing upload parsing (spec 42). *Who:* Duet; the operator's top daily use. *Acceptance:* a run can hand
 back a deck a person opens. (M7)
 
 **Spec 70 — Template library.** Stock routines (morning briefing, inbox triage, weekly report,
@@ -396,17 +396,17 @@ v1.3.0. (M15)
 with a Done state; a board for agent work with assignee and state. *Who:* Orca, Vibe Kanban,
 Conductor. (M12)
 
-**Spec 81 — Skills v2, and Arova as an MCP server.** Skills carry files with version history,
+**Spec 81 — Skills v2, and Botcrew as an MCP server.** Skills carry files with version history,
 rollback, review before activation and provenance; import from ClawHub and agentskills. Other
-assistants (Dots, Duet, Grok Bot, Claude Code) can delegate to Arova seats and read Arova skills.
+assistants (Dots, Duet, Grok Bot, Claude Code) can delegate to Botcrew seats and read Botcrew skills.
 Agentforce already orchestrates third-party agents over A2A and acts as a subagent under external
-orchestrators — the shape Arova could offer.
+orchestrators — the shape Botcrew could offer.
 *Who:* Agent Skills standard, Grok Bot, Hermes; ACP growth; Salesforce's MCP pattern. (M36, M40,
 B7)
 
 **Spec 82 — Voice, modernised.** A transcription provider abstraction beyond the Whisper shape
 (OpenAI live transcription at $0.017/min, Deepgram, and Groq's Whisper at $0.04 an hour through
-the same OpenAI-compatible shape Arova already speaks — a configuration matter today); read aloud; then a live call surface.
+the same OpenAI-compatible shape Botcrew already speaks — a configuration matter today); read aloud; then a live call surface.
 *Who:* OpenAI (`gpt-4o-transcribe` is deprecated), Grok Bot, Cue. (M9)
 
 **Spec 83 — Polish pack.** Live activity indicator, inline confirmations where you clicked, link
@@ -418,7 +418,7 @@ contract; bring-your-own-computer. *Who:* Hermes (six backends), Grok Bot (Tails
 (M42)
 
 **Spec 85 — Decision: cross-owner collaboration.** Pairing, invite links and scoped sharing
-between Arova instances. This revisits non-goal D-15.3. *Who:* Instinct Trusted Network, Town,
+between Botcrew instances. This revisits non-goal D-15.3. *Who:* Instinct Trusted Network, Town,
 OpenClaw invite links, Hermes "Bots collaborate across gateways". (M41)
 
 **Spec 86 — Decision: payments as a governed class.** Blocked by default; when enabled, Stripe
@@ -449,7 +449,7 @@ Bot's "routine learned from one demo". Depends on spec 62. (M50)
 Ranked by market value × buildable here × protects the core promise (my judgement).
 
 1. **57, 58, 59 — fix what is bad first.** Everything below lands on untested critical paths.
-2. **60 Autonomy model** — the buyer's vocabulary over enforcement Arova already has; the
+2. **60 Autonomy model** — the buyer's vocabulary over enforcement Botcrew already has; the
    clearest expression of the product's positioning.
 3. **61 Waiting on me** — the complaint class with the most evidence behind it.
 4. **62 Browser provider** — the last substrate gap and the one every competitor has.

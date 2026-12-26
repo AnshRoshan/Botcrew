@@ -50,7 +50,7 @@ test("actual signout route refuses cross-origin before cookie/database access an
     assert.deepEqual(f.stored,new Set([hashSessionToken(other)]));
 
     // An already-signed-out browser is idempotent; a direct/no-Origin client can still
-    // end its own cookie session, under the same policy as other Arova write endpoints.
+    // end its own cookie session, under the same policy as other Botcrew write endpoints.
     assert.equal((await POST(request())).status,303);
     assert.equal(f.queries,1);
     f.cookie=current;f.stored.add(hashSessionToken(current));

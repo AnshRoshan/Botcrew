@@ -1,6 +1,6 @@
 # Persistent attachment storage
 
-Arova stores uploaded bytes under `/app/.data/attachments/<workspace-id>/<file-id>` in the container.
+Botcrew stores uploaded bytes under `/app/.data/attachments/<workspace-id>/<file-id>` in the container.
 PostgreSQL stores message references and their expected sizes, **not the bytes**. A plain Compose
 stack has no attachment volume; a container recreation can remove its writable layer. An ordinary
 `docker compose up --build` is therefore not a safe upgrade for an old installation with files.

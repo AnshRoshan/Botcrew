@@ -1,9 +1,9 @@
 # Agent HTTP acceptance matrix
 
-`scripts/fixtures/agent-acceptance.mjs` runs Arova's built Next.js application and real
+`scripts/fixtures/agent-acceptance.mjs` runs Botcrew's built Next.js application and real
 `/api/board` routes. It creates a synthetic HTTP model/MCP gateway **only on loopback** and uses a
 new, empty PostgreSQL database. It does not call a live provider, run a host tool, add real users,
-bill model credits, or deploy Arova.
+bill model credits, or deploy Botcrew.
 
 The [disposable deployment smoke](../.github/workflows/deployment-smoke.yml) runs the matrix from
 the built image against a separate empty database. It runs on relevant PRs and on every push to
@@ -23,7 +23,7 @@ the built image against a separate empty database. It runs on relevant PRs and o
 
 ## Run the same matrix locally
 
-1. Build Arova in a dedicated checkout without `.env*` configuration files. The only database
+1. Build Botcrew in a dedicated checkout without `.env*` configuration files. The only database
    value needed at build time is a dummy URL, as used by the Dockerfile.
 2. Start a **new disposable PostgreSQL 17 instance** on loopback, with the synthetic role,
    password and empty database below. Do not point this tool at any existing installation.

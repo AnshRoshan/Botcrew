@@ -2,14 +2,14 @@
 
 ## The problem
 
-Arova can run a command only in its own Node process (the four local tools and `web_fetch`).
+Botcrew can run a command only in its own Node process (the four local tools and `web_fetch`).
 There is no shell, no workspace and no way to run an agent's actual tool work. The obvious
 answer — E2B or a Docker supervisor — needs a key, a daemon or a cloud account. Claude Code's
 approach uses the host OS instead: Seatbelt on macOS, `bubblewrap` on Linux/WSL2, or a dedicated
 Windows user + WFP filters, with a host-side proxy for network policy. Anthropic open-sourced it
 as `@anthropic-ai/sandbox-runtime` (Apache-2.0, v0.0.81).
 
-This feature uses it as a **peer provider behind Arova's existing `SandboxProvider` contract**.
+This feature uses it as a **peer provider behind Botcrew's existing `SandboxProvider` contract**.
 It is an execution tier: shell commands and a persistent workspace. It is not a desktop.
 
 **Current packaging:** the opt-in native host runtime is installed separately from the app with `npm ci --prefix sandbox-host` (or its frozen Bun lock). The default root and Docker installation omit it; a valid `AROVA_SRT_CLI` or the legacy root CLI is still supported. Follow the current README for migration/provisioning; the historical verification notes below predate this packaging change. Separation does not remediate the host package's upstream dependency advisory.

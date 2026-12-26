@@ -4,7 +4,7 @@
 
 The market brief's strongest evidence is that long-horizon computer agents fail often: OSWorld 1.0's
 best agent is 63.5% against a 72.36% human baseline, and OSWorld 2.0's best agents are around 44% on
-long-horizon workflows. Arova's answer is a review-first product, but it had no measurement of its own.
+long-horizon workflows. Botcrew's answer is a review-first product, but it had no measurement of its own.
 Without one, "honest" is a design claim.
 
 The first harness is intentionally narrow: **one prompt, one answer, one expected fragment**. It is a

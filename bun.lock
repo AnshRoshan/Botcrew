@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "arova",
+      "name": "botcrew",
       "dependencies": {
         "dotenv": "18.0.10",
         "drizzle-orm": "0.45.4",

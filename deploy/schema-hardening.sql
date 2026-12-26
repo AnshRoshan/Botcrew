@@ -1,4 +1,4 @@
--- Arova schema hardening for an existing database.
+-- Botcrew schema hardening for an existing database.
 --
 -- `src/db/schema.ts` is the source of truth; this file exists so a deployed database can be brought
 -- forward without `drizzle-kit push --force`, which is destructive by design. Every statement is

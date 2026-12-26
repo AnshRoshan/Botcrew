@@ -7,21 +7,21 @@ Research date: **2026-10-20**. Labels: VERIFIED / DOCUMENTED / INFERRED / UNVERI
 ### Mem0
 - LLM-driven extraction/consolidation/retrieval; Apache-2.0, ~67.5k stars; self-hosted Docker server uses Postgres+pgvector. VERIFIED via https://docs.mem0.ai/open-source/overview and GitHub API.
 - Platform tiers free → $19 → $249 with graph memory/Dream; enterprise controls exist. DOCUMENTED via https://mem0.ai/pricing; SOC 2 claim not found in consulted doc.
-- **Fit: avoid as a dependency.** Auto-extraction conflicts with Arova's review-before-save principle, adds an LLM to the write path, and duplicates the existing `memories` schema.
+- **Fit: avoid as a dependency.** Auto-extraction conflicts with Botcrew's review-before-save principle, adds an LLM to the write path, and duplicates the existing `memories` schema.
 
 ### Zep
 - Now proprietary Konig-graph commercial context layer with credit pricing, SOC 2/HIPAA/BYOK/VPC. Community Edition no longer available. VERIFIED via https://docs.getzep.com/introduction/what-is-zep/ and https://www.getzep.com/pricing.
-- **Fit: avoid.** Hosting dependency closes Arova's self-hosted/BYOK story.
+- **Fit: avoid.** Hosting dependency closes Botcrew's self-hosted/BYOK story.
 
 ### Graphiti
 - Apache-2.0, ~32k stars; bi-temporal fact invalidation and hybrid semantic/keyword/graph retrieval with provenance. VERIFIED via https://github.com/getzep/graphiti and https://help.getzep.com/graphiti.
 - Requires Neo4j/FalkorDB/Neptune, Python-first, default OpenAI inference/embedding.
-- **Fit: avoid as substrate, adopt invalidation concept.** Add `valid_at`/`invalid_at` to Arova memories instead of a graph database.
+- **Fit: avoid as substrate, adopt invalidation concept.** Add `valid_at`/`invalid_at` to Botcrew memories instead of a graph database.
 
 ### Letta
 - Apache-2.0 stateful agent runtime with self-editing memory, ~25k stars, BYOK. VERIFIED via https://docs.letta.com/self-hosting/ and GitHub.
 - Third-party reports say the old Docker self-host image and V1 API were deprecated; not fully confirmed. UNVERIFIED.
-- **Fit: avoid.** It is a competing agent runtime, not a memory library for Arova.
+- **Fit: avoid.** It is a competing agent runtime, not a memory library for Botcrew.
 
 ### pgvector and Postgres-native search
 - pgvector 0.8.6 current; Postgres 18 needs ≥0.8.2. VERIFIED from project research and https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md.
@@ -32,7 +32,7 @@ Research date: **2026-10-20**. Labels: VERIFIED / DOCUMENTED / INFERRED / UNVERI
 ### Embeddings
 - OpenAI-compatible `/v1/embeddings` is the easiest rail; default candidate `text-embedding-3-small` at $0.02/1M tokens. DOCUMENTED via https://platform.openai.com/docs/pricing.
 - Local candidates: `nomic-embed-text`, qwen3-embedding, bge, jina-v3 through Ollama. DOCUMENTED via https://ollama.com/search?c=embedding. Ollama is not installed here. VERIFIED locally.
-- Arova's gateway hardcodes `/chat/completions`; an embedding client must be added. VERIFIED at `src/lib/model-gateway.ts`.
+- Botcrew's gateway hardcodes `/chat/completions`; an embedding client must be added. VERIFIED at `src/lib/model-gateway.ts`.
 
 ### Cognee
 - Active Apache-2.0 graph+vector memory, Python pipelines, cloud option. VERIFIED via https://github.com/topoteretes/cognee.
@@ -40,7 +40,7 @@ Research date: **2026-10-20**. Labels: VERIFIED / DOCUMENTED / INFERRED / UNVERI
 
 ## Recommended memory reference architecture
 
-Build thin inside Arova:
+Build thin inside Botcrew:
 - keep `to_tsvector`/`ts_rank` keyword path;
 - add optional `vector(1536)` via pgvector 0.8.6;
 - add an `EMBEDDINGS_*` provider following the existing provider doctrine;
@@ -71,7 +71,7 @@ Avoid Mem0, Zep, Letta and external vector DBs for the current product.
 - **Fit: avoid both.**
 
 ### Docker local adapter
-- One container per seat with Chromium + workspace, caps/TTL, nonroot, read-only root, no host mounts/keys. This is the only fully local/self-hosted pattern consistent with Arova's identity.
+- One container per seat with Chromium + workspace, caps/TTL, nonroot, read-only root, no host mounts/keys. This is the only fully local/self-hosted pattern consistent with Botcrew's identity.
 - On this machine Docker CLI may exist but daemon was not running in the prior environment note; needs explicit validation before implementation.
 - **Fit: dev adapter.** Harden with gVisor/Firecracker later; do not expose a raw browser profile.
 
@@ -82,7 +82,7 @@ Avoid Mem0, Zep, Letta and external vector DBs for the current product.
 
 ## Recommended computer reference architecture
 
-1. Keep Arova's `SandboxProvider` contract as the boundary.
+1. Keep Botcrew's `SandboxProvider` contract as the boundary.
 2. Implement a **Docker local adapter** first: browser + files, shell off by default.
 3. Implement an **E2B adapter** as production exec/files rail.
 4. Add **Browserbase** only when live session/takeover becomes a customer requirement.
@@ -94,4 +94,4 @@ Avoid Mem0, Zep, Letta and external vector DBs for the current product.
 
 - OpenMuse's documented Docker computer is more hardened than its E2B path; its E2B alternative enables network and exposes all listening ports unauthenticated. This makes "E2B by default" an anti-pattern without a proxy/policy.
 - The agent-computer market is consolidating around MCP + Playwright, not custom browser protocols.
-- pgvector is the only memory rail compatible with Arova's self-hosted/BYOK position.
+- pgvector is the only memory rail compatible with Botcrew's self-hosted/BYOK position.

@@ -11,7 +11,7 @@ live staging check as **unverified** until it has its own recorded result.
   identity (immutable digest or verified local image ID). Recheck results after another merge;
   a green earlier PR or different image is not evidence for the integrated candidate.
 - [ ] Confirm all three successful **main-push** runs for that exact commit:
-  [Verify Arova](../.github/workflows/verify.yml) (locked dependencies, full tests, typecheck and
+  [Verify Botcrew](../.github/workflows/verify.yml) (locked dependencies, full tests, typecheck and
   production build), [CodeQL](../.github/workflows/codeql.yml) (analysis completed; review findings),
   and [Disposable deployment smoke](../.github/workflows/deployment-smoke.yml) (actual Docker/Compose).
   The Docker PR trigger is path-filtered, but the main-push trigger is not. Pending, skipped,
@@ -33,7 +33,7 @@ live staging check as **unverified** until it has its own recorded result.
 
 - [ ] Run Doctor against the intended staging configuration and review every required blocker and
   incomplete feature that will be enabled. Doctor is configuration-only. Require HTTPS, protected
-  server-side credentials, a dedicated Arova-owned PostgreSQL database, and a deliberate worker,
+  server-side credentials, a dedicated Botcrew-owned PostgreSQL database, and a deliberate worker,
   scheduler, quota and retention configuration.
 - [ ] For an existing installation, follow [the upgrade procedure](ALWAYS-ON.md) and applicable
   migration runbooks such as [eval history 0010](EVAL-HISTORY-MIGRATION.md): identify the actual

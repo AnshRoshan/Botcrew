@@ -61,7 +61,7 @@ test("delivery posts the payload and reports the host, never the URL", async () 
   assert.equal(result.ok, true);
   assert.equal(result.status, "DELIVERED");
   assert.equal(captured.url, "https://hooks.slack.com/services/T1/B2/secret");
-  assert.deepEqual(JSON.parse(captured.body), { text: "Arova · R\nCOMPLETED: S" });
+  assert.deepEqual(JSON.parse(captured.body), { text: "Botcrew · R\nCOMPLETED: S" });
   assert.ok(!result.detail.includes("secret"));
 });
 

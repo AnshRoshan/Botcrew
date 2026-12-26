@@ -4,7 +4,7 @@
 and urgent attention; live delivery needs the keys + a subscribed browser).**
 
 **Problem.** Orca's strongest surface is approving from your phone; Duet messages you first.
-Arova's approvals and urgent attention lived only in the board, behind an open tab.
+Botcrew's approvals and urgent attention lived only in the board, behind an open tab.
 
 **Scope shipped.**
 - `pushSubscriptions` table (unique per endpoint, workspace-scoped) + `POST /api/push/subscribe`

@@ -464,7 +464,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       release(); await (await responded).finished();
       await page.waitForTimeout(350);
       assert.equal(await answer.isVisible(), true);
-      assert.equal(await page.getByRole("heading", { name: "Sign in to Arova" }).count(), 0);
+      assert.equal(await page.getByRole("heading", { name: "Sign in to Botcrew" }).count(), 0);
     });
   }
 
@@ -639,7 +639,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { signIn: true });
     const detail = "This synthetic identity was refused.";
     await page.goto(`${url}?auth=${encodeURIComponent(detail)}`);
-    await shown(page.getByRole("heading", { name: "Sign in to Arova" }));
+    await shown(page.getByRole("heading", { name: "Sign in to Botcrew" }));
     await shown(page.getByText(detail, { exact: true }));
     await page.waitForURL(url);
     assert.equal(requests.length, 0);
@@ -667,7 +667,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       return ++reads === 1 ? route.fulfill({ status: 503, json: { error: "Fixture unavailable" } }) : route.fulfill({ json: board });
     });
     await page.goto(url);
-    await shown(page.getByText("Arova could not open", { exact: true }));
+    await shown(page.getByText("Botcrew could not open", { exact: true }));
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await shown(page.getByRole("navigation", { name: "Sections" }));
     assert.equal(reads, 2);
@@ -695,7 +695,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await t.test(`required sign-in gate is truthful at ${width}px`, async t => {
       const { page, url, requests } = await openFixture(t, browser, appPort, width, { signIn: true });
       await page.goto(url);
-      await shown(page.getByRole("heading", { name: "Sign in to Arova" }));
+      await shown(page.getByRole("heading", { name: "Sign in to Botcrew" }));
       assert.equal(await page.getByRole("link", { name: "Sign in with Synthetic IdP" }).getAttribute("href"), "/api/auth/start?provider=stub");
       assert.deepEqual(requests, []);
       await noOverflow(page);

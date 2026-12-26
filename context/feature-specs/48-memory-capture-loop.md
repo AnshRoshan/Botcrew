@@ -3,7 +3,7 @@
 **Status: SHIPPED 2026-11-23 (per-seat capability; live drive of the proposal path lands in the
 pass-final sweep with a model key — the distiller is the channel-proven MEMORY_SYSTEM).**
 
-**Problem.** Mem0's core is capture-with-reconciliation; Arova proposed memories only from org
+**Problem.** Mem0's core is capture-with-reconciliation; Botcrew proposed memories only from org
 briefs. Regular conversations — where the real decisions are said — proposed nothing.
 
 **Scope shipped.**

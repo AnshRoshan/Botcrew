@@ -1,5 +1,5 @@
 {
-  "name": "arova",
+  "name": "botcrew",
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",

@@ -8,7 +8,7 @@
     --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"
   for migration in /opt/arova/schema/[0-9][0-9][0-9][0-9]_*.sql; do
     if [ ! -f "$migration" ]; then
-      echo "Arova: numbered schema SQL is missing; refusing incomplete bootstrap." >&2
+      echo "Botcrew: numbered schema SQL is missing; refusing incomplete bootstrap." >&2
       exit 1
     fi
     set -- "$@" --file "$migration"

@@ -1,4 +1,4 @@
-/** Only for Arova's public web reader. Never install a process-wide dispatcher. */
+/** Only for Botcrew's public web reader. Never install a process-wide dispatcher. */
 import { isIP, type LookupFunction } from "node:net";
 import { Agent, ProxyAgent, fetch as transportFetch, type Response as TransportResponse } from "undici";
 

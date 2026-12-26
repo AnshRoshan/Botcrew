@@ -22,7 +22,7 @@ that were wired to nothing) close the gaps that were closable in this repo:
   registry says so per tool; leave it that way until someone supplies a key.
 
 ## Research pass (2026-10-01) — a living document
-`context/feature-parity.md` holds Arova's code-verified inventory (§1), the **Grok** and **OpenAI Dots**
+`context/feature-parity.md` holds Botcrew's code-verified inventory (§1), the **Grok** and **OpenAI Dots**
 inventories as of 2026-10-01 (§2–3, every unverified claim left flagged), the axis-by-axis matrix (§4), the
 gap ranking bounded by what this stack can actually do (§5), and what was built from it (§6). Re-run the two
 inventories when either vendor ships, and re-derive §1 from the code rather than trusting the document.

@@ -10,7 +10,7 @@ Measurable: with the web app closed, a due routine completes within one job-poll
 
 ## Why now
 
-Every reviewed always-on product (Grok Bot, OpenAI Dots, Claude Cowork, OpenMuse, OpenBot, OpenHands) continues work outside the request. Arova's scheduler only ticks on `GET /api/board`, and Run Now is a stub. This is the single largest credibility gap and it blocks specs 17, 21, 22 and 24.
+Every reviewed always-on product (Grok Bot, OpenAI Dots, Claude Cowork, OpenMuse, OpenBot, OpenHands) continues work outside the request. Botcrew's scheduler only ticks on `GET /api/board`, and Run Now is a stub. This is the single largest credibility gap and it blocks specs 17, 21, 22 and 24.
 
 ## Scope
 
@@ -50,7 +50,7 @@ Market evidence from `market-deep-dives/07-october-refresh-2026-10-25.md` shows 
 
 - **Recovery provenance for interrupted work.** OpenClaw 10.7 ships "replay-safe session recovery": an interrupted session retains recovery provenance and its unfinished tool outcomes rather than vanishing. When a lease is lost or a worker dies mid-run, the run keeps what happened: completed steps stay, the interrupted step is recorded as interrupted (with any partial model output already streamed to the client), and the retry links to the attempt it replaces instead of silently re-running from scratch.
 - **Hung streams must time out.** OpenHands Enterprise 0.76.0 (Oct 2) made hung LLM streams time out instead of stalling. Every job step gets a wall-clock deadline; a step past its deadline is a `TIMED_OUT` terminal state for that attempt (feeding the existing retry policy), never an indefinite lease.
-- **Crash recovery by reply.** Devin (Oct 19) lets a crashed session be resumed by replying in the thread. Arova's equivalent: a `FAILED`/`CANCELLED` run exposes a "resume from step N" affordance that enqueues a continuation job carrying the completed-step ids — human-triggered, never automatic.
+- **Crash recovery by reply.** Devin (Oct 19) lets a crashed session be resumed by replying in the thread. Botcrew's equivalent: a `FAILED`/`CANCELLED` run exposes a "resume from step N" affordance that enqueues a continuation job carrying the completed-step ids — human-triggered, never automatic.
 - **Partial-reply preservation on kill.** A budget stop or kill mid-stream must persist and label what already arrived (the chat path already does this; the worker path must reach the same decision).
 
 ## Value-source gate

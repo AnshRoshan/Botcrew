@@ -90,7 +90,7 @@ console.log("waiting for the tick + worker (60s)…");
 await new Promise(r => setTimeout(r, 60_000));
 
 const posted = await (await fetch("http://127.0.0.1:3105/_posted")).json();
-const digestMail = posted.posted.find(p => p.raw?.includes("Arova digest"));
+const digestMail = posted.posted.find(p => p.raw?.includes("Botcrew digest"));
 say("44/53 | digest delivered over SMTP", Boolean(digestMail), digestMail?.raw?.split("\r\n").find(l => l.startsWith("Subject:")) ?? "");
 say("54 | digest names the eval drift", Boolean(digestMail?.raw?.includes("Eval drift")), digestMail?.raw?.includes("Acceptance baseline") ? "suite named" : "");
 

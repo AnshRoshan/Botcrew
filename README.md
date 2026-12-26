@@ -1,6 +1,6 @@
-# Arova
+# Botcrew
 
-Arova is a self-hosted agent workspace for chat, teams, delegation, scheduled routines and approval-aware tools, built with Next.js, PostgreSQL, Drizzle ORM, and Tailwind CSS.
+Botcrew is a self-hosted agent workspace for chat, teams, delegation, scheduled routines and approval-aware tools, built with Next.js, PostgreSQL, Drizzle ORM, and Tailwind CSS.
 
 ## First try: local Docker demo
 
@@ -51,8 +51,8 @@ Keep the same `.env`, attachment directory and Compose files for the next start;
 ## Run locally
 
 1. Use Node.js 22 (the version tested in CI and used by Docker) and a dedicated PostgreSQL database. Copy `.env.example` to `.env.local` and set `DATABASE_URL` to that database. On the documented Windows development host, `npm run db:start` starts an already initialized local PostgreSQL 18 instance on port 5544; other hosts need their own provisioned database.
-2. Run `npm ci`, then `npm run db:check`. The check must confirm an empty or Arova-owned database before proceeding.
-3. For a **new, empty development database only**, run `npx drizzle-kit push` without `--force`. For an existing installation, follow the backup-first schema upgrade guidance in [Running Arova 24/7](docs/ALWAYS-ON.md).
+2. Run `npm ci`, then `npm run db:check`. The check must confirm an empty or Botcrew-owned database before proceeding.
+3. For a **new, empty development database only**, run `npx drizzle-kit push` without `--force`. For an existing installation, follow the backup-first schema upgrade guidance in [Running Botcrew 24/7](docs/ALWAYS-ON.md).
 4. Run `npm run dev` and open `http://localhost:3000`.
 
 First visit creates an empty personal workspace. You add the first agent yourself, and every number on the overview is then something you did. Agent creation/editing/pausing/deletion, persisted chat, natural-language routine proposals, routine creation/toggling/deletion, manual run requests, run cancellation, approval decisions, timezone changes, and audit events are backed by PostgreSQL.
@@ -94,7 +94,7 @@ Set `REQUIRE_SIGNIN=1` only after arranging a valid identity provider, and use H
 
 ## Running 24/7
 
-A routine can fire from the built-in scheduler (`SCHEDULER_WORKER=off` disables it) or an outside clock calling `POST /api/cron` with `Authorization: Bearer $CRON_SECRET`. The clock claims due work; the separate durable queue worker (`npm run worker`) executes queued jobs. Routine execution may fall back to inline when no queue worker is live, but watches, digests, continuous evals, queued trigger/inbox jobs and delivery retries require a worker. The control room separates clock beats from worker heartbeats. On Compose, the queue service is opt-in with the `worker` profile; follow the schema, retention and upgrade checks before enabling it on an existing installation. See [Running Arova 24/7](docs/ALWAYS-ON.md) for exact activation and shutdown commands.
+A routine can fire from the built-in scheduler (`SCHEDULER_WORKER=off` disables it) or an outside clock calling `POST /api/cron` with `Authorization: Bearer $CRON_SECRET`. The clock claims due work; the separate durable queue worker (`npm run worker`) executes queued jobs. Routine execution may fall back to inline when no queue worker is live, but watches, digests, continuous evals, queued trigger/inbox jobs and delivery retries require a worker. The control room separates clock beats from worker heartbeats. On Compose, the queue service is opt-in with the `worker` profile; follow the schema, retention and upgrade checks before enabling it on an existing installation. See [Running Botcrew 24/7](docs/ALWAYS-ON.md) for exact activation and shutdown commands.
 
 ## Sample content (optional, and never automatic)
 
@@ -177,7 +177,7 @@ npm ci --prefix sandbox-host
 # bun install --cwd sandbox-host --frozen-lockfile
 ```
 
-Then configure the provider and restart. Existing native local-os installations should install this separate package **before their next root `npm ci`**: the old root-local CLI remains a compatibility fallback, but a clean root install no longer includes it. An existing or vendor-supported global installation can instead use `AROVA_SRT_CLI` pointing to the absolute `dist/cli.js` file (not a shell or `.cmd` shim). Arova tries that valid explicit path first, then the pinned host package, then the legacy root path. The WSL provider does not use this package.
+Then configure the provider and restart. Existing native local-os installations should install this separate package **before their next root `npm ci`**: the old root-local CLI remains a compatibility fallback, but a clean root install no longer includes it. An existing or vendor-supported global installation can instead use `AROVA_SRT_CLI` pointing to the absolute `dist/cli.js` file (not a shell or `.cmd` shim). Botcrew tries that valid explicit path first, then the pinned host package, then the legacy root path. The WSL provider does not use this package.
 
 This shell/files tier uses native OS isolation: macOS Seatbelt, Linux/WSL2 `bubblewrap`, or a dedicated Windows user + WFP filters. It is not an independent Docker/VM or public multi-tenant boundary. The default image intentionally excludes the native host installation.
 
@@ -230,7 +230,7 @@ For CI that needs a structured evidence artifact, use `npm run --silent evals --
 ## Infrastructure boundaries
 
 - Anonymous workspace cookies are only demo identities; account sign-in does not grant external account access. Native Gmail, GitHub, Calendar and general Slack-account OAuth tools are still unavailable.
-- The shell sandbox is person-operated and shares a host kernel. Arova does not provide graphical desktop control, browser streams, snapshots or takeover. MCP trust and authorization depend on the configured server and policy gate.
+- The shell sandbox is person-operated and shares a host kernel. Botcrew does not provide graphical desktop control, browser streams, snapshots or takeover. MCP trust and authorization depend on the configured server and policy gate.
 - A real run and its channel delivery have separate outcomes. Clock/worker heartbeats indicate recent activity, not completed work. Approval proposals expire after ten minutes; resolving a general chat approval records a single decision, not an automatically executed external write.
 - Sample rows are labelled. Skipped evals and unconfigured capabilities must never be mistaken for success.
 

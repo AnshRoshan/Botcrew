@@ -215,7 +215,7 @@ export async function webFetch(raw: string, deps: FetchPolicy & { fetchImpl?: ty
     if ("error" in target) return { ok: false, error: target.error };
     let res: WebReadResponse;
     try {
-      const init: WebReadInit = { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { accept: "text/html,text/plain,application/json", "user-agent": "Arova/1.0 (+workspace fetch tool)" } };
+      const init: WebReadInit = { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { accept: "text/html,text/plain,application/json", "user-agent": "Botcrew/1.0 (+workspace fetch tool)" } };
       res = deps.fetchImpl ? await deps.fetchImpl(target.url.href, init) : await fetchWebReadHop(configured!.route, target, init);
     } catch (error) {
       return { ok: false, error: `The page could not be reached: ${error instanceof Error ? error.name : "unknown"}` };

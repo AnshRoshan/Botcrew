@@ -1,5 +1,5 @@
 /**
- * Starts Arova's dedicated local Postgres instance (spec 25a, 2026-10-25): data at
+ * Starts Botcrew's dedicated local Postgres instance (spec 25a, 2026-10-25): data at
  * ~/arova-pg/data, port 5544, bound to 127.0.0.1 only — deliberately separate from the
  * shared instance on 5432 that belongs to other projects. `npm run db:start`.
  *

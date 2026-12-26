@@ -2,7 +2,7 @@
 
 **Status: SHIPPED 2026-11-23 (model-free core live; drive pending in the pass-final sweep).**
 
-**Problem.** Duet messages you first; Arova's human had to open the board to learn that a watch
+**Problem.** Duet messages you first; Botcrew's human had to open the board to learn that a watch
 failed at 03:00 or three jobs dead-lettered. Attention existed but had no outbound voice of its own.
 
 **Scope shipped.**

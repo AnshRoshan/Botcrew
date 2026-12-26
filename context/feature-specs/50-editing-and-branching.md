@@ -2,7 +2,7 @@
 
 **Status: SHIPPED 2026-11-23.**
 
-**Problem.** Every chat product ships edit-and-resend; Arova's transcript was append-only, so a
+**Problem.** Every chat product ships edit-and-resend; Botcrew's transcript was append-only, so a
 mistyped instruction was permanent clutter and a wrong direction could not be re-run from the turn
 before it.
 

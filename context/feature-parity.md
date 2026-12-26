@@ -1,6 +1,6 @@
 # Market brief — rev 2 (2026-10-28)
 
-**Scope.** The always-on agent / agent-workspace market, and Arova's position in it. Arova's own state
+**Scope.** The always-on agent / agent-workspace market, and Botcrew's position in it. Botcrew's own state
 is read from the code on this tree, not from a spec. The root OpenDots `ARCHITECTURE.md` §19 is
 architecture evidence about open-source internals; it is not this document and is not duplicated here.
 
@@ -23,7 +23,7 @@ end. A dated row is allowed to age; an undated row is not.
 
 1. **The category has a price and a shape.** Hosted always-on agents sit at roughly **$15–200 per
    user per month** (Agent 365 $15; Duet/Muse/Spark entry tiers $20; Dots $100+; Grok $30–200; Manus
-   $20–200). Self-hosted agents are **free software plus server and model cost**. Arova is in the
+   $20–200). Self-hosted agents are **free software plus server and model cost**. Botcrew is in the
    second group and has no hosted price.
 2. **Substrate is table stakes, not the differentiator.** A cloud computer, a browser, a connector
    catalogue and a scheduler are now present in every hosted product and in several open-source ones.
@@ -31,18 +31,18 @@ end. A dated row is allowed to age; an undated row is not.
 3. **The unserved position is governed, attributable multi-agent work for a small team that owns the
    stack.** Dots has no dot-to-dot messaging; Grok has peer coordination but no durable per-hop
    record; OpenBot has no agent-to-agent structure; OpenClaw and Hermes are single-agent personal
-   assistants. Arova's orgs, reporting lines, channel, per-hop `delegations`, reviewable memory and
+   assistants. Botcrew's orgs, reporting lines, channel, per-hop `delegations`, reviewable memory and
    per-seat budgets are the only combination in this sample.
 4. **Reliability is the market's open wound.** OSWorld 1.0's best agent is **63.5%** against a
    **72.36%** human baseline; OSWorld 2.0's best agents are around **44%** on 108 long-horizon
    workflows where humans take over an hour; WebVoyager leaders self-report **~89%**. The honest
-   product response is review-first, bounded and auditable — which is what Arova already refuses to
+   product response is review-first, bounded and auditable — which is what Botcrew already refuses to
    fake — but we do not yet have our own measured pass rate.
 5. **What we lack, in market order:** channels beyond a generic webhook (Slack/Teams/Telegram/email
    adapters), real tools and a computer, search with citations, packaging, enterprise governance,
    and a public reliability record. The first, third and sixth are partly closed in this pass (§8).
-6. **The name is not safe yet.** "Arova" is already used by Arova Nexus (AI enterprise IT operations),
-   Arova Technologies (AI automation) and an AROVA DeFi agent. This is a search/category collision,
+6. **The name is not safe yet.** "Botcrew" is already used by Botcrew Nexus (AI enterprise IT operations),
+   Botcrew Technologies (AI automation) and an AROVA DeFi agent. This is a search/category collision,
    not a proven trademark conflict; check before a public launch.
 
 ---
@@ -100,9 +100,9 @@ price of a second agent. Do not quote a per-run figure for a competitor as fact.
 
 **Self-host price.** Free software plus a server (the comparison guides put a small VPS at ~$6/mo)
 plus model usage. The operator pays the model vendor directly. This is the honest alternative to a
-subscription, and it is the one Arova can offer today without building billing.
+subscription, and it is the one Botcrew can offer today without building billing.
 
-**Arova today.** No price and no billing. That is a positioning choice, recorded as D-19: self-host
+**Botcrew today.** No price and no billing. That is a positioning choice, recorded as D-19: self-host
 first; do not invent a hosted price before there is a hosted product.
 
 ---
@@ -121,7 +121,7 @@ product that presents an unverified success as a result is not optimistic; it is
 already sells review layers (Dots auto-review, Duet classifiers, Agent 365 governance) because the
 underlying agent cannot be trusted alone.
 
-**Arova's response, and its gap.** Arova has approvals, a denial breaker, an append-only event
+**Botcrew's response, and its gap.** Botcrew has approvals, a denial breaker, an append-only event
 stream, per-seat budgets and a provenance sentence. It now also has an eval harness that records a
 pass/fail against an expected fragment, and a skipped run when no model is configured. What it does
 not have is a golden-task suite with cost and step metrics, or a published pass rate. Until it does,
@@ -139,7 +139,7 @@ not have is a golden-task suite with cost and step metrics, or a published pass 
   layer over agents it did not build (A). That is evidence that agent inventory, identity, policy and
   audit are purchased separately from the agent itself.
 - **Security is the adoption tax.** Prompt injection, memory poisoning and tool-supply-chain risk are
-  now standard enterprise-agent concerns (C, multiple 2026 guides). Arova's current answer is real but
+  now standard enterprise-agent concerns (C, multiple 2026 guides). Botcrew's current answer is real but
   partial: approvals, a denial breaker, metadata-only desktop audit (planned with the desktop),
   same-origin writes and a per-workspace write bucket, plus a person-only shell sandbox. It has no
   effect ledger for external actions, so it cannot yet claim a full action boundary.
@@ -151,16 +151,16 @@ not have is a golden-task suite with cost and step metrics, or a published pass 
 
 ## 5. Substitutes
 
-The buyer does not only compare Arova to Dots. They compare it to:
+The buyer does not only compare Botcrew to Dots. They compare it to:
 
-| Substitute | Better at | Where Arova differs |
+| Substitute | Better at | Where Botcrew differs |
 |---|---|---|
-| RPA (UiPath) | Deterministic, audited, existing enterprise connectors | Arova is language-first and model-neutral; RPA is brittle for judgment work |
-| Workflow automation (Zapier, Make, n8n) | Cheap triggers, huge connector catalogue, no model required | Arova adds a named team, reviewable memory and a reasoning record |
-| Coding agents (Claude Code, Cursor, Devin) | Code changes with diffs and tests | Arova is for non-code recurring work; it can delegate to a coding tool later |
-| Microsoft 365 Copilot / Agent 365 | Distribution, identity, compliance, existing data | Arova is model-free and self-hosted; it does not require the Microsoft estate |
-| A human virtual assistant | Judgment, accountability, relationships | Arova is cheaper per routine and auditable; it is not a replacement for judgment |
-| OpenClaw / Hermes + cron | Free, local, many channels | Arova adds org structure, per-hop attribution, reviewable memory and a governance view |
+| RPA (UiPath) | Deterministic, audited, existing enterprise connectors | Botcrew is language-first and model-neutral; RPA is brittle for judgment work |
+| Workflow automation (Zapier, Make, n8n) | Cheap triggers, huge connector catalogue, no model required | Botcrew adds a named team, reviewable memory and a reasoning record |
+| Coding agents (Claude Code, Cursor, Devin) | Code changes with diffs and tests | Botcrew is for non-code recurring work; it can delegate to a coding tool later |
+| Microsoft 365 Copilot / Agent 365 | Distribution, identity, compliance, existing data | Botcrew is model-free and self-hosted; it does not require the Microsoft estate |
+| A human virtual assistant | Judgment, accountability, relationships | Botcrew is cheaper per routine and auditable; it is not a replacement for judgment |
+| OpenClaw / Hermes + cron | Free, local, many channels | Botcrew adds org structure, per-hop attribution, reviewable memory and a governance view |
 
 **Read:** the product is not competing on access. It is competing on **structure and evidence**.
 
@@ -206,7 +206,7 @@ the opening.
 ### 6.5 Kill criteria — what would make us lose
 
 1. **The first agent is free inside a plan the buyer already has.** Dots, Duet, Spark and Muse all
-   bundle an agent into a subscription. A paid hosted Arova has no room; staying free/self-host is the
+   bundle an agent into a subscription. A paid hosted Botcrew has no room; staying free/self-host is the
    only defensible version.
 2. **Long-horizon reliability stays below ~50%.** Broad autonomy is not sellable. The product must
    stay review-first and narrow, and the eval suite must show where it is reliable.
@@ -219,7 +219,7 @@ the opening.
 
 ### 6.6 The name
 
-"Arova" is in use by Arova Nexus (arova-ai.com, AI-driven enterprise IT operations), Arova Technologies
+"Botcrew" is in use by Botcrew Nexus (arova-ai.com, AI-driven enterprise IT operations), Botcrew Technologies
 (AI automation) and an AROVA DeFi agent. This is a search/category collision, not a legal conclusion.
 A trademark search and a distinct product name are prudent before a public launch. The CopilotKit/
 OpenDots collision that blocked the root project is not the only naming risk.
@@ -232,7 +232,7 @@ OpenDots collision that blocked the root project is not the only naming risk.
 cell that says **deliberate** means the product refuses the feature in the interface rather than
 pretending.
 
-| Axis | Dots | Duet | Spark | Muse | Grok Bot | Agent 365 | Manus | OpenClaw | Hermes | OpenBot | Arova |
+| Axis | Dots | Duet | Spark | Muse | Grok Bot | Agent 365 | Manus | OpenClaw | Hermes | OpenBot | Botcrew |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Agent entity | 1 dot | Claude agent | Gemini agent | Muse | Many bots | Registry of agents | Hosted tasks | Personal assistant | Personal assistant | Many coworkers | Many seats in orgs |
 | Agent↔agent | No | Not documented | Not documented | Not documented | Peer coordination | n/a | No | No | No | No structure | `consult`/`handoff`, per-hop rows |
@@ -251,7 +251,7 @@ pretending.
 | Model freedom | OpenAI only | Anthropic only | Google only | Meta only | xAI only | n/a | Vendor | Any configured | Local/any | ~15 frameworks | **Any OpenAI-compatible** |
 | Price | $100+ | $20+ | $20+ | Free/$20 | $30+ | $15/user | $20+ | Free + server | Free + server | Free | **Free software** |
 
-**The one-line read:** Arova is behind on substrate (tools, computer, connectors, grounding,
+**The one-line read:** Botcrew is behind on substrate (tools, computer, connectors, grounding,
 multimodal) and ahead on structure, attribution, reviewable memory, model freedom and self-hosting.
 The strategy is to stop treating the first list as the scoreboard and make the second list provable.
 
@@ -307,7 +307,7 @@ infrastructure decision the owner has not made.** This is not a wish list.
   $100+. Higher tiers and extra dots remain unpublished.
 - **Reliability evidence became available.** OSWorld 2.0 and the 2026 OSWorld leaderboard turn "agents
   fail" from an intuition into a number.
-- **Arova built three slices** from the ranking: channels, eval harness, registry (§8.1). It also
+- **Botcrew built three slices** from the ranking: channels, eval harness, registry (§8.1). It also
   fixed the docs' stale "no worker" claim in this pass.
 
 ---
@@ -344,8 +344,8 @@ infrastructure decision the owner has not made.** This is not a wish list.
 - [WebVoyager leaderboard](https://benchlm.ai/benchmarks/webvoyager) (2026-10)
 - [Upstash — 15 agent sandbox providers compared](https://upstash.com/blog/ai-agent-sandbox-providers-compared-2026) (2026-09-17)
 - [Aimultiple — always-on agents compared](https://aimultiple.com/always-on-agents) (2026-09-30)
-- [Arova Nexus](https://arova-ai.com/en/platform/) (name collision)
-- [Tracxn — Arova](https://tracxn.com/d/companies/arova/__-SKsb6iUkNVWMP4-wFA9TP0Ko_W5S0xLZdsFP_Ibzw0) (2026-08-29)
+- [Botcrew Nexus](https://arova-ai.com/en/platform/) (name collision)
+- [Tracxn — Botcrew](https://tracxn.com/d/companies/arova/__-SKsb6iUkNVWMP4-wFA9TP0Ko_W5S0xLZdsFP_Ibzw0) (2026-08-29)
 
 **Dated revision note.** Rev 1's Grok/Dots/OpenBot inventories remain in git history. Their ⚠ flags
 were correct to keep: a secondary claim that cannot be checked is not a fact, and a product page that
@@ -353,7 +353,7 @@ will not load is not evidence.
 
 ---
 
-## Appendix A — Arova today (code-verified 2026-10-28, corrected 2026-10-29)
+## Appendix A — Botcrew today (code-verified 2026-10-28, corrected 2026-10-29)
 
 - **Identity**: cookie workspace for the demo; OIDC sign-in foundation (`users`, `memberships`,
   `sessions`, hashed session token) with owner/member roles; no production auth claim.
@@ -399,7 +399,7 @@ control; 15 parallel jobs. (Tier A/C, 2026-10-13.)
 triggers; X Premium $30–$200. (Tier C, rev 1 2026-10-01.)
 
 **Microsoft Agent 365.** Not an agent: an observe/govern/secure control plane over a registry of
-agents, $15/user/mo, GA 2026-05-01. The existence of this layer is the demand signal for Arova's
+agents, $15/user/mo, GA 2026-05-01. The existence of this layer is the demand signal for Botcrew's
 registry. (Tier A.)
 
 **Manus.** Hosted task agent; credits; free/$20/$40/$200. (Tier C, 2026-10-25.)
@@ -424,7 +424,7 @@ sandbox providers. (Tier A repos, root §19.)
 1. Re-check the price and eligibility of every hosted product; mark the date.
 2. Re-read the OSWorld 1.0/2.0 and WebVoyager leaders; do not compare self-reports to verified runs.
 3. Check whether any tracked product shipped agent-to-agent structure, a reviewable memory editor, or
-   a self-host option. Those are the four claims Arova's position depends on.
-4. Re-run the Arova code inventory (Appendix A) from the tree, not from this document.
+   a self-host option. Those are the four claims Botcrew's position depends on.
+4. Re-run the Botcrew code inventory (Appendix A) from the tree, not from this document.
 5. Update the three kill criteria that can flip: free bundled agent, reliability, self-host structure.
 6. Append a change-log line; do not silently rewrite a dated row.

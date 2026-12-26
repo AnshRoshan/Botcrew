@@ -15,7 +15,7 @@ const SPECS = {
   },
   channelConnection: {
     action: "revokeChannelConnection", key: "connectionId", verb: "Revoke", success: "Slack connection revoked",
-    description: "The Slack connection and its sealed credentials are removed from Arova. New events through this connection stop. This does not uninstall the Slack app or revoke credentials at Slack.",
+    description: "The Slack connection and its sealed credentials are removed from Botcrew. New events through this connection stop. This does not uninstall the Slack app or revoke credentials at Slack.",
   },
   routine: {
     action: "deleteRoutine", key: "routineId", verb: "Delete", success: "Routine deleted",

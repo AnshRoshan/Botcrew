@@ -81,7 +81,7 @@ The original roadmap said structure/accountability/BYOK is a moat. Demand eviden
 | More skills = better | Users care about reliable artifact and channel output | Skills are secondary to execution visibility and delivery |
 | Computer is the next substrate | Security incidents dominate complaints | Computer stays last; scoped credentials/pause/audit first |
 | BYOK is a nice differentiator | Model lock-in is a recurring churn trigger | BYOK becomes a core promise, not an option |
-| Open-source wins by copying UI | Free Cowork clones already exist | Arova must win on controls + accountability |
+| Open-source wins by copying UI | Free Cowork clones already exist | Botcrew must win on controls + accountability |
 
 ## 6. What to build specifically from demand evidence
 

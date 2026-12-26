@@ -18,7 +18,7 @@ Three market signals from the 2026-10-25 refresh converge here:
 - **Kortix (git-as-company):** agents, skills, memory and connectors live in diffable config; changes reach main only via an approved change request.
 - **GitHub Copilot coding agent:** the "Fix with Copilot" loop turns a review comment into a scoped follow-up task on the same artifact — rejection as iteration, not termination.
 
-Arova already has the pieces: approvals with a denial breaker, audit events, provenance, and reviewable memory. But an agent's persona/schedule/budget edits today happen only through the human's direct forms, and the denial breaker refuses bluntly with no path to a corrected retry. This spec extends the org's accountability story from "what did the agent do" to "what did the agent change about itself, and who said yes."
+Botcrew already has the pieces: approvals with a denial breaker, audit events, provenance, and reviewable memory. But an agent's persona/schedule/budget edits today happen only through the human's direct forms, and the denial breaker refuses bluntly with no path to a corrected retry. This spec extends the org's accountability story from "what did the agent do" to "what did the agent change about itself, and who said yes."
 
 ## Scope
 
@@ -47,8 +47,8 @@ New table `change_requests`: `id`, `workspace_id`, `run_id` (nullable — the ru
 
 ## Deep-research amendments (2026-10-25)
 
-- Devin's model is the reference: proposals are allowed, application is human-gated, and shared assets (org-level skills) require a higher approval tier than personal ones. Arova's equivalent: changes to the agent's own config need one approval; changes that affect **other seats or the org** (shared skills, budgets that consume shared daily calls) need the tier the org already enforces for founding/staffing.
-- Kortix's lesson is the *shape* (diffable config + change request), not the storage: Arova keeps Postgres as source of truth with revision rows, not a git repo. A Git-backed export remains a later option (same stance as spec 20).
+- Devin's model is the reference: proposals are allowed, application is human-gated, and shared assets (org-level skills) require a higher approval tier than personal ones. Botcrew's equivalent: changes to the agent's own config need one approval; changes that affect **other seats or the org** (shared skills, budgets that consume shared daily calls) need the tier the org already enforces for founding/staffing.
+- Kortix's lesson is the *shape* (diffable config + change request), not the storage: Botcrew keeps Postgres as source of truth with revision rows, not a git repo. A Git-backed export remains a later option (same stance as spec 20).
 - Copilot's fix-loop lesson: bound the retry. One re-run per comment, budget-capped, explicitly linked. No auto-iteration loops.
 
 ## Value-source gate

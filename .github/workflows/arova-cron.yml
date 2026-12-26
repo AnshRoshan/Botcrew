@@ -1,4 +1,4 @@
-# A free outside clock. GitHub calls your deployed Arova every five minutes (its minimum interval), which
+# A free outside clock. GitHub calls your deployed Botcrew every five minutes (its minimum interval), which
 # claims and runs any routine that has come due — useful on hosts that sleep (Vercel, Render free, etc.).
 # Setup: repo → Settings → Secrets and variables → Actions → add
 #   ARO_URL      e.g. https://arova.example.com   (no trailing slash)

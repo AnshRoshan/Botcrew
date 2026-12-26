@@ -28,7 +28,7 @@ const created = await act("createAgent", { name: "Citer", role: "researcher", ca
 const agentId = created.agent?.id ?? created.agentId;
 assert.ok(agentId, "the agent was created");
 
-const sent = await act("sendMessage", { agentId, stream: false, content: "Research Arova and cite every claim you make." });
+const sent = await act("sendMessage", { agentId, stream: false, content: "Research Botcrew and cite every claim you make." });
 const reply = sent.reply ?? {};
 const metadata = reply.metadata ?? {};
 const sources = Array.isArray(metadata.sources) ? metadata.sources : [];

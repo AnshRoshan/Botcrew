@@ -1,6 +1,6 @@
-# Running Arova 24/7
+# Running Botcrew 24/7
 
-A routine can only fire while **something is awake and watching the clock**. Arova gives you two ways to be
+A routine can only fire while **something is awake and watching the clock**. Botcrew gives you two ways to be
 awake, and you can use both together. The **Automations → 24/7 control room** in the app shows, live, which
 one is actually ticking.
 
@@ -35,7 +35,7 @@ for an existing installation with uploads, follow the backup and verification st
 rebuilding or recreating the old container. Keep both Compose files in future commands after migration.
 
 ```bash
-# From the root of your Arova checkout, on a NEW installation:
+# From the root of your Botcrew checkout, on a NEW installation:
 cp .env.example .env        # set a unique URI-safe POSTGRES_PASSWORD and your application configuration
 export AROVA_ATTACHMENTS_DIR="$HOME/arova-attachments"
 install -d -m 700 "$AROVA_ATTACHMENTS_DIR"

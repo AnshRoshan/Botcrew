@@ -16,7 +16,7 @@ Measurable:
 
 ## Why now
 
-Demand evidence shows users are less angry about imperfect answers than about invisible background spend, fake pause, trapped artifacts, credential exposure and prompt-injection exfiltration. Enterprise platforms are converging on policy + audit + kill switch. Arova cannot add a worker (16), tools (17), channels (21) or a computer (24) without these controls.
+Demand evidence shows users are less angry about imperfect answers than about invisible background spend, fake pause, trapped artifacts, credential exposure and prompt-injection exfiltration. Enterprise platforms are converging on policy + audit + kill switch. Botcrew cannot add a worker (16), tools (17), channels (21) or a computer (24) without these controls.
 
 ## 26a — Task lineage
 
@@ -103,7 +103,7 @@ This adopts the most useful enterprise pattern (AWS temporal policy) without a r
 From `market-deep-dives/07-october-refresh-2026-10-25.md`:
 
 - **Plan-first approval.** Jules (Google) writes a plan and executes only after it is approved; the plan is the approval artifact before any spend. Extend 26g: an approval may authorize a **plan** (stored, versioned) rather than a single action — the approved plan bounds the run's steps, and steps outside the approved plan require a fresh approval. Budget is only spent on approved plans, which makes the daily-budget story fairer.
-- **Checkpoints and rollback.** Replit (one-click rollback to any checkpoint) and Cursor (checkpoint/rollback of agent changes) make reversible work actually reversible. In Arova's terms: a run checkpoints thread/state at each step boundary; `cancel_mode = rollback` restores the checkpoint taken before the write being rolled back. Applies only to writes spec 17 marks reversible; external writes stay interrupt-only.
+- **Checkpoints and rollback.** Replit (one-click rollback to any checkpoint) and Cursor (checkpoint/rollback of agent changes) make reversible work actually reversible. In Botcrew's terms: a run checkpoints thread/state at each step boundary; `cancel_mode = rollback` restores the checkpoint taken before the write being rolled back. Applies only to writes spec 17 marks reversible; external writes stay interrupt-only.
 - **Per-agent autonomy dial.** Replit exposes user-selectable autonomy (high = long self-correcting runs; low = step-wise confirmation). Add one field to the agent config: `autonomy: low | standard | high`. `high` may chain bounded self-corrections within the run budget; `low` requires confirmation at every step boundary; unattended work is always capped at `standard` regardless of the dial. The dial is agent-config, so it becomes reviewable through spec 27.
 - **Trigger-token hardening (audit finding).** The 2026-10-25 code audit found `triggers.token` stored **plaintext** (unique index only). Spec 26's credential boundary must cover it: store a hash, show the token once at creation, refuse plaintext reads. Until this lands, treat the stored token as the honest exception and say so in the UI rather than implying it is protected.
 

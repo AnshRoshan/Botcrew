@@ -24,7 +24,7 @@ Auth VERIFIED: Better Auth; Google/Microsoft/Okta plus admin-registered SAML/OID
 
 Momentum/status: MIT, alpha, ~6.8k stars; memory measured 409 MB idle / 548 MB after snapshot; minimum 2 GB, recommended 4 GB. VERIFIED.
 
-**Critical correction:** routines are implemented in code and local start script, but docs say the shipped image does not run the worker: a stored routine computes next run and appears in UI, "and it never fires." VERIFIED. This is the same product failure mode as Arova's tick-on-GET scheduler.
+**Critical correction:** routines are implemented in code and local start script, but docs say the shipped image does not run the worker: a stored routine computes next run and appears in UI, "and it never fires." VERIFIED. This is the same product failure mode as Botcrew's tick-on-GET scheduler.
 
 ### OpenDots
 VERIFIED: React/Vite + Node API, browser service and supervisor. Uses SQLite for Spaces/page/thread bindings; conversations have **no local store** and require CopilotKit Intelligence. Reuses OpenBot computer services pinned to a revision.
@@ -45,7 +45,7 @@ Momentum/security VERIFIED: ~392.7k stars; advisories include GHSA-2qj5-gwg2-xwc
 
 VERIFIED: CopilotKit self-hosted Intelligence requires a paid Team-self-hosted/Enterprise license, Helm/Kubernetes, Postgres, Redis ≥7, OIDC, ingress/cert-manager. Free hosted/local evaluation is limited. Thus an MIT application can sit on a licensed, non-MIT state plane.
 
-Arova decision: **do not import this dependency shape.** Postgres must remain the single durable source of truth.
+Botcrew decision: **do not import this dependency shape.** Postgres must remain the single durable source of truth.
 
 ## Memory and skills details
 
@@ -67,25 +67,25 @@ VERIFIED from OpenBot deployment docs:
 
 Secondary production logs document ~8 ops-hours/week, $4,920/month at 47k tasks, memory leaks and severity drift after ~200 tasks for OpenClaw-style local deployments. Grade: DOCUMENTED/secondary, not independently reproduced.
 
-## Decisions for Arova
+## Decisions for Botcrew
 
 ### Adopt directly
 1. Single-table job/work-item queue with `FOR UPDATE SKIP LOCKED`, DB-clock lease and attempt cap (refines spec 16).
-2. Typed `initiator` plus a "nobody watching" audit view; Arova already stores initiator but must expose and enforce it.
+2. Typed `initiator` plus a "nobody watching" audit view; Botcrew already stores initiator but must expose and enforce it.
 3. Fail-closed policy semantics for spec 17: missing denies, broken deny denies, malformed config refuses startup.
 4. Two audit rows per forwarded action and self-audited CSV export with formula-injection protection.
 5. Per-seat provider/BYOK accounting as an explicit ownership fact rather than a UI convenience.
 
 ### Integrate rather than build
-1. AG-UI-style event contract for agent-to-UI state, but keep Arova's existing SSE semantics rather than adopt the whole dependency graph.
+1. AG-UI-style event contract for agent-to-UI state, but keep Botcrew's existing SSE semantics rather than adopt the whole dependency graph.
 2. OpenBot's `agent-computer`/supervisor pattern (or a pinned service) for spec 24 instead of building Chromium/container infrastructure.
 3. Better Auth for spec 18 with encrypted storage-adapter wrapping for provider secrets.
 4. Existing MCP + Playwright/browser standards for spec 17/24.
 
 ### Anti-patterns to reject
-1. MIT application code whose durable conversations depend on a licensed external control plane. Arova must remain Postgres-native.
+1. MIT application code whose durable conversations depend on a licensed external control plane. Botcrew must remain Postgres-native.
 2. Treating ownership or visibility columns as isolation. Org/reporting lines are structure, not a security boundary; real authorization must be role/policy enforced.
-3. Showing a scheduled routine as active when nothing can fire it. The current Arova tick-on-GET/Run Now stub is the same class of dishonesty, even when labelled.
+3. Showing a scheduled routine as active when nothing can fire it. The current Botcrew tick-on-GET/Run Now stub is the same class of dishonesty, even when labelled.
 
 ## Corrected matrix read
 

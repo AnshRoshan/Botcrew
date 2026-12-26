@@ -1,7 +1,7 @@
 # Feature 12 — Organisation memory
 
 ## The problem
-Arova produces knowledge and keeps none of it. A brief to a lead leaves attributed posts in the channel; the
+Botcrew produces knowledge and keeps none of it. A brief to a lead leaves attributed posts in the channel; the
 next brief re-reads the transcript inside the token budget and nothing else. Ask the same question twice and
 the org behaves as if it had never worked the first one.
 

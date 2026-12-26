@@ -79,7 +79,7 @@ export async function searchWeb(query: string, profile: SearchProfile, deps: Sea
   const built = buildUrl(profile, q);
   if ("error" in built) return { ok: false, error: built.error };
 
-  const headers: Record<string, string> = { accept: "application/json", "user-agent": "Arova/1.0 (+workspace search tool)" };
+  const headers: Record<string, string> = { accept: "application/json", "user-agent": "Botcrew/1.0 (+workspace search tool)" };
   if (profile.provider === "brave") headers["x-subscription-token"] = profile.apiKey;
   else if (profile.apiKey) headers.authorization = `Bearer ${profile.apiKey}`;
 

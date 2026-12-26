@@ -1,7 +1,7 @@
 # Market gap audit and the next spec list — 2026-11-23
 
 Author: full-repo audit + fresh market research, performed 2026-11-23 (no cached claims; every
-"Arova lacks X" line below was verified against the tree the same day). This document supersedes
+"Botcrew lacks X" line below was verified against the tree the same day). This document supersedes
 §8.2 of `feature-parity.md` (2026-10-28) as the working backlog: several of its items shipped
 since (native Slack adapter, eval suites, the queue), and the market moved again in November.
 
@@ -12,22 +12,22 @@ since (native Slack adapter, eval suites, the queue), and the market moved again
 | Signal | Evidence |
 |---|---|
 | **The big four are now one comparison set.** Dots, Muse, Duet, Gemini Spark — joined by Grok Bot, Manus (Cue), Instinct and OpenClaw — are reviewed side by side; Apple (Siri) is now named in the same comparisons (2026-11-10 piece). | Nov-2026 comparison coverage |
-| **Always-on agents remain geo-fenced.** Muse, Gemini's agent, Dots (personal) and Duet were still closed to UK consumers on 2026-11-01, with uneven access expected through 2027. Self-host is the only path around that fence — a direct Arova advantage. | Nov-2026 access reporting |
+| **Always-on agents remain geo-fenced.** Muse, Gemini's agent, Dots (personal) and Duet were still closed to UK consumers on 2026-11-01, with uneven access expected through 2027. Self-host is the only path around that fence — a direct Botcrew advantage. | Nov-2026 access reporting |
 | **Claude Duet's shape is now public**: a separate app that messages you first, a morning brief, checks your apps in the background, voice input, Claude memory + skills + connected apps. The "proactive morning brief" is a product pattern, not a demo. | Anthropic primary; Zapier explainer 2026-11-04 |
 | **Agent interoperability arrived**: OpenAI Codex CLI `/import` brings setups and chats over from Claude Code or Cursor. Cross-tool import/export is becoming table stakes for tools, not just data. | Nov-2026 release notes |
 | **Reliability ops matured into a named discipline**: golden-task regression suites run continuously in CI, pass rate + **revision rate** as the dashboard pair, incidents promoted into the suite, suites refreshed so they do not drift from production (MLflow guide, harness-with-CI-gates writeups, "stage 3 = evals running continuously"). | MLflow 2026-05; Aug–Sep 2026 harness pieces |
-| **Agent memory became a product category**: Mem0 (LLM-extracted facts reconciled automatically), Zep (temporal knowledge graph + governance), Letta (agents edit their own git-tracked memory). The reviewable-memory position Arova took is now contested from three directions. | Jul–Aug 2026 comparisons |
+| **Agent memory became a product category**: Mem0 (LLM-extracted facts reconciled automatically), Zep (temporal knowledge graph + governance), Letta (agents edit their own git-tracked memory). The reviewable-memory position Botcrew took is now contested from three directions. | Jul–Aug 2026 comparisons |
 | **Observability is a bought layer**: LangSmith / Langfuse / Braintrust sell tracing, cost/latency spans and production evals; a 2026 benchmark names LangSmith the low-overhead leader. Tracing-by-default is now expected in any serious deployment. | Sep–Oct 2026 tool surveys |
 | **Governance is still a paid layer** (Agent 365 at $15/user/mo), and n8n shipped human-in-the-loop controls for AI tool calls — approval UX is now a feature, not a governance afterthought. | vendor pages |
 
 **Steady-state reads that still hold:** reliability remains the open wound (OSWorld 2.0 best ≈44%
 vs 72% human); substrate is table stakes; the unserved position is governed, attributable
-multi-agent work for a small team that owns the stack; the name collision ("Arova" is occupied by
+multi-agent work for a small team that owns the stack; the name collision ("Botcrew" is occupied by
 three other companies) is still unresolved and still blocks public launch (D-26).
 
 ---
 
-## 2. The audit — what Arova has and lacks, code-verified 2026-11-23
+## 2. The audit — what Botcrew has and lacks, code-verified 2026-11-23
 
 **Has and verified live:** durable queue + worker (enqueue/claim/lease/retry/dead-letter,
 heartbeats, pause/resume, retention sweep), orgs/consults/handoffs with per-hop delegations,
@@ -70,7 +70,7 @@ problem, scope, acceptance. Order is market-value × buildable-here, re-ranked f
 today's evidence.
 
 ### Spec 42 — Multimodal input and files
-**Problem.** Every competitor's chat accepts images and files; Arova's seats are text-bound, so
+**Problem.** Every competitor's chat accepts images and files; Botcrew's seats are text-bound, so
 whole job classes (screenshot review, invoice reading, document Q&A) are impossible. The gateway
 actively excludes image models.
 **Scope.** `messages.attachments` (stored bytes under the workspace's own storage dir, mime+size
@@ -95,7 +95,7 @@ OAuth apps stay out until the owner decides on real OAuth clients; the tab says 
 registry passes a "no lies" test (a connector shown must answer a real request or show its refusal).
 
 ### Spec 44 — Proactive digest
-**Problem.** Duet messages you first; Arova's human must open the board to learn that a watch
+**Problem.** Duet messages you first; Botcrew's human must open the board to learn that a watch
 failed at 03:00 or three jobs dead-lettered. Attention exists but has no outbound voice of its own.
 **Scope.** A scheduled digest job (cadence per workspace, default weekday morning in the
 workspace's timezone): attention open/urgent, goals paused by the ladder, jobs dead-lettered since
@@ -107,7 +107,7 @@ names what a person should look at first; pause/kill and the fatigue rule apply 
 
 ### Spec 45 — Reliability ops loop
 **Problem.** The 2026 reliability playbook is continuous evals: pass rate + revision rate as
-dashboard pair, regression gate in CI, incidents promoted into the suite. Arova's suites are
+dashboard pair, regression gate in CI, incidents promoted into the suite. Botcrew's suites are
 run-on-demand with a single pass-rate number — the market claim ("honest") is still not measured.
 **Scope.** Suite history rows (every suite run stored with its counts), a pass-rate trend line per
 suite and per seat, `npm run evals -- --suite X` CLI gate for CI (exit non-zero below threshold),
@@ -127,7 +127,7 @@ weekly cost per seat in the registry. Estimated-vs-reported stays visible.
 the usage table; no pricing configured → the UI says costs are unpriced rather than showing $0.
 
 ### Spec 47 — Governance pack
-**Problem.** Agent 365 sells governance as a layer; Arova has two roles and env-only retention.
+**Problem.** Agent 365 sells governance as a layer; Botcrew has two roles and env-only retention.
 Self-host teams still need viewer separation, policy admin and retention in the product.
 **Scope.** Roles extended to owner/operator/viewer (viewer reads the board, cannot POST actions;
 operator runs but cannot manage people/connections); retention policies per workspace in Settings
@@ -138,7 +138,7 @@ is what the worker enforces (no env drift); enforcement toggle flips the cookie 
 documented restart.
 
 ### Spec 48 — Memory capture loop
-**Problem.** Mem0's core is capture-with-reconciliation; Arova only proposes memories from org
+**Problem.** Mem0's core is capture-with-reconciliation; Botcrew only proposes memories from org
 briefs. Regular conversations — where the real decisions are said — propose nothing.
 **Scope.** Post-reply memory proposals: the distiller (already built for channels, `MEMORY_SYSTEM`)
 runs as an optional bounded pass over a seat thread's turn pair, producing candidate notes into the
@@ -160,7 +160,7 @@ delivery retries per policy and lands in the digest; no adapter pretends inbound
 does not perform.
 
 ### Spec 50 — Conversation editing and branching
-**Problem.** Every chat product ships edit-and-resend; Arova's transcript is append-only, so a
+**Problem.** Every chat product ships edit-and-resend; Botcrew's transcript is append-only, so a
 mistyped instruction is permanent clutter and a wrong direction cannot be re-run from the turn
 before it.
 **Scope.** Edit-and-resend on a user turn: the original is kept (append-only is an invariant), the
@@ -182,7 +182,7 @@ refuses a foreign or partial file with the reason.
 secrets never appear in any export; the audit-only default is unchanged.
 
 ### Spec 52 — Voice input
-**Problem.** Duet ships voice; Arova's board is text-only at the input.
+**Problem.** Duet ships voice; Botcrew's board is text-only at the input.
 **Scope.** Browser microphone capture (MediaRecorder) → transcription via an env-driven provider
 (the same `<NAME>_BASE_URL/_API_KEY` pattern — Whisper-compatible endpoints only) → text into the
 existing send path; transcription errors refuse out loud; nothing is stored beyond the text.

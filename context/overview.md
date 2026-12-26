@@ -1,6 +1,6 @@
-# Arova — project overview
+# Botcrew — project overview
 
-Arova is a fullstack AI-agent workspace built with Next.js App Router, PostgreSQL, Drizzle ORM, Tailwind CSS, and a provider-neutral Chat Completions gateway. It is a product workspace, not a static landing page.
+Botcrew is a fullstack AI-agent workspace built with Next.js App Router, PostgreSQL, Drizzle ORM, Tailwind CSS, and a provider-neutral Chat Completions gateway. It is a product workspace, not a static landing page.
 
 ## Current experience
 

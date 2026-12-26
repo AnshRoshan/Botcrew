@@ -13,7 +13,7 @@ const same = (a: string, b: string) => {
 
 /**
  * An outside clock. Anything that can make an HTTP request on a timetable — Vercel Cron, a GitHub Actions
- * schedule, cron-job.org, a crontab line, a Cloudflare Worker — keeps Arova's routines firing even when this
+ * schedule, cron-job.org, a crontab line, a Cloudflare Worker — keeps Botcrew's routines firing even when this
  * server only wakes up for requests.
  *
  *   curl -X POST https://your-host/api/cron -H "Authorization: Bearer $CRON_SECRET"

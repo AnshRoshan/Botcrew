@@ -1,5 +1,5 @@
 ---
-name: Arova — The Midnight Edition
+name: Botcrew — The Midnight Edition
 description: An agent workbench where graphite surfaces step toward the reader, a midnight light layer carries the depth, one azure family does the interactive work, and each room owns one hue on the rail and across its stage.
 colors:
   void: "#07080d"
@@ -226,13 +226,13 @@ semantic success, warning and fault colours throughout.
   An internal scroller may contain secondary navigation at narrow widths.
 
 
-# Design System: Arova — The Midnight Edition
+# Design System: Botcrew — The Midnight Edition
 
 ## Overview
 
 **Creative North Star: "The Instrument Panel, after dark"**
 
-Arova is not a dashboard wearing a dark theme; it is an instrument bench. A permanent icon rail owns navigation at the far left, a contextual section panel owns the list you are working through beside it, the fluid work surface carries the single title of whatever you opened — one seat's thread, or one organisation's channel — and the activity board — summoned from the rail, closed by default — is a printer that only emits rows the server actually stored. The world is graphite: neutral surfaces step toward the reader and ink stays neutral. Colour is rationed to four jobs — one azure family for interaction, green/amber/red for a stored state, a fixed set of identity tints for *which agent*, and one hue per room for *where you are*. Depth is carried by a midnight light layer — aurora, glass, gradient, edge and lift — that sits on top of the graphite steps without replacing them. Nothing implies work that did not happen.
+Botcrew is not a dashboard wearing a dark theme; it is an instrument bench. A permanent icon rail owns navigation at the far left, a contextual section panel owns the list you are working through beside it, the fluid work surface carries the single title of whatever you opened — one seat's thread, or one organisation's channel — and the activity board — summoned from the rail, closed by default — is a printer that only emits rows the server actually stored. The world is graphite: neutral surfaces step toward the reader and ink stays neutral. Colour is rationed to four jobs — one azure family for interaction, green/amber/red for a stored state, a fixed set of identity tints for *which agent*, and one hue per room for *where you are*. Depth is carried by a midnight light layer — aurora, glass, gradient, edge and lift — that sits on top of the graphite steps without replacing them. Nothing implies work that did not happen.
 
 Density is the aesthetic. This is a working tool read every day by one operator who wants to continue, not tour. The surfaces are dark and close together; hairlines and surface steps do the structural work, and the light layer adds atmosphere without adding furniture. The identity tints are led by the avatar glyph, not the hue — the hue is a secondary marker precisely because there are only three and they cannot carry the whole identity load.
 

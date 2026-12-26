@@ -10,7 +10,7 @@ Measurable: a query whose wording differs from a stored note still retrieves it 
 
 ## Why now
 
-Memory is table stakes in the reviewed set: Grok Bot, Dots, Claude, OpenMuse, OpenClaw, Gemini Memory Bank, OpenBot (pgvector). Arova's org-scoped, reviewable memory is a differentiator, but keyword-only recall is a visible ceiling and capture is manual.
+Memory is table stakes in the reviewed set: Grok Bot, Dots, Claude, OpenMuse, OpenClaw, Gemini Memory Bank, OpenBot (pgvector). Botcrew's org-scoped, reviewable memory is a differentiator, but keyword-only recall is a visible ceiling and capture is manual.
 
 ## Scope
 
@@ -44,7 +44,7 @@ A small fixture set of org questions with expected notes; measure recall@k and f
 - Keep memory as "what the org knows"; do not merge with spec 23 skills ("how work is done") (`market-deep-dives/01`).
 - Store note revisions and evidence like a mini version-control record: source run, author, valid_from/invalid_at, supersedes, diff/history and one-click forget.
 - Optional Git-backed export/mirror is a useful later pattern, but the database remains source of truth.
-- pgvector is the only external memory rail worth integrating. Do not adopt Mem0, Zep, Letta or an external vector DB; each adds extraction/ hosting/ lock-in that conflicts with Arova's Postgres/BYOK boundary.
+- pgvector is the only external memory rail worth integrating. Do not adopt Mem0, Zep, Letta or an external vector DB; each adds extraction/ hosting/ lock-in that conflicts with Botcrew's Postgres/BYOK boundary.
 - Hybrid semantic retrieval is optional and mode-visible. A deployment without `vector` must still work via keyword, and the UI must state which mode is running.
 - Capture remains proposals + human review by default. Automatic self-editing memory is an anti-pattern for this product.
 
@@ -52,7 +52,7 @@ A small fixture set of org questions with expected notes; measure recall@k and f
 
 From `market-deep-dives/07-october-refresh-2026-10-25.md` — a dependency-free middle path exists before any embedding commitment:
 
-- **Postgres-native fusion first.** Mem0's 2026 retrieval is multi-signal: semantic + **BM25 keyword + entity matching**, with temporal ranking. The keyword and entity halves are implementable in Arova's existing Postgres (`to_tsvector` ranking already live; entity matching via extracted names/terms stored on the note, matched with `pg_trgm`, which the server can install). Try **keyword + entity + recency fusion before adding an embeddings provider**; measure with 20f's fixtures and only add the embedding path if the fixture recall is genuinely insufficient. The UI still states which mode is active.
+- **Postgres-native fusion first.** Mem0's 2026 retrieval is multi-signal: semantic + **BM25 keyword + entity matching**, with temporal ranking. The keyword and entity halves are implementable in Botcrew's existing Postgres (`to_tsvector` ranking already live; entity matching via extracted names/terms stored on the note, matched with `pg_trgm`, which the server can install). Try **keyword + entity + recency fusion before adding an embeddings provider**; measure with 20f's fixtures and only add the embedding path if the fixture recall is genuinely insufficient. The UI still states which mode is active.
 - **Temporal validity on every note.** Graphiti's default — every fact carries a validity window. Extend `memories` with nullable `valid_from` / `valid_to`; retrieval excludes notes whose window has lapsed and provenance states it. This upgrades the existing supersede chain from "a newer note exists" to "this fact stopped being true at T".
 - **Extraction cost discipline.** Mem0 moved to single-pass ADD-only extraction (one LLM call, no update/delete decisions by the model). Keep capture to one call that proposes candidates; all correction stays human, which matches 20c as written.
 

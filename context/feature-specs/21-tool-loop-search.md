@@ -56,7 +56,7 @@ Every model turn is counted through `recordUsage`; every tool call writes a `too
 
 Agent → Capabilities → **Tool loop** checkbox. While the loop runs, the live entry says
 `using web_search` and shows a running/completed card. The final reply is stored with `toolsUsed` and
-`sources`; the thread renders `Sources: [1] Arova docs` under the answer.
+`sources`; the thread renders `Sources: [1] Botcrew docs` under the answer.
 
 ## Limits
 
@@ -75,8 +75,8 @@ Agent → Capabilities → **Tool loop** checkbox. While the loop runs, the live
 - `npm test` **232/232**; `tsc --noEmit` and `npm run build` green.
 - **Live fixture (no vendor key):** a local OpenAI-compatible model + search server
   (`.impeccable/tool-loop-fixture.mjs`) returned a `web_search` call, then a final answer. The SSE
-  contained `tool running/completed` and a `delta` "Arova is a workspace [1]."; the stored message had
-  `toolsUsed:["web_search"]` and `sources:[{title:"Arova docs",url:"https://example.com/arova"}]`;
+  contained `tool running/completed` and a `delta` "Botcrew is a workspace [1]."; the stored message had
+  `toolsUsed:["web_search"]` and `sources:[{title:"Botcrew docs",url:"https://example.com/arova"}]`;
   `events` had `web_search: ok (4ms)`; usage was 2 calls with reported tokens; the UI showed the
   answer, the Sources link, and the tool-loop composer note.
 - **Not verified:** a real vendor model and a real SearXNG/Brave endpoint. The fixture proves the

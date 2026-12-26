@@ -36,7 +36,7 @@ Research date: **2026-10-20**. Primary sources: vendor docs and GitHub. Labels: 
 
 VERIFIED: streamable HTTP is the preferred transport, SSE is legacy, stdio is local. Cline, Cursor and GitHub converge here. Zapier exposes the same integration surface as skill + npm module + CLI + stdio MCP, with agentic vs managed modes.
 
-Arova decision: spec 17 HTTP-first MCP transport is correct. Do not invent a new transport. Later expose selected Arova capabilities as a streamable-HTTP MCP server, subject to the same policy gateway.
+Botcrew decision: spec 17 HTTP-first MCP transport is correct. Do not invent a new transport. Later expose selected Botcrew capabilities as a streamable-HTTP MCP server, subject to the same policy gateway.
 
 ## Pricing signal
 
@@ -48,11 +48,11 @@ VERIFIED/DOCUMENTED:
 - n8n charges by execution while users/workflows are unlimited.
 - Relevance sells unlimited agents/users with custom credits and enterprise controls.
 
-Signal: users pay for **throughput in understandable units** (task, execution, session, concurrency), not opaque token counts. Arova should expose both estimated token cost and a human-facing "task/run" count, while keeping raw accounting internally.
+Signal: users pay for **throughput in understandable units** (task, execution, session, concurrency), not opaque token counts. Botcrew should expose both estimated token cost and a human-facing "task/run" count, while keeping raw accounting internally.
 
 ## Direct competition vs component supply
 
-Direct competitors for Arova's seat: none of the coding-agent products combine organization structure, durable channel, org memory and BYOK. They compete for delegated software work.
+Direct competitors for Botcrew's seat: none of the coding-agent products combine organization structure, durable channel, org memory and BYOK. They compete for delegated software work.
 
 Components/patterns to draw from:
 - LangSmith Deployment → thread/run/checkpoint/cancel grammar.
@@ -114,4 +114,4 @@ Adopt Roo/Cursor mode idea: a skill's tool grants intersect with both seat capab
 3. Maximum wall-clock per job (suggest 15 min chat-like work, configurable long tasks later).
 4. Human cost unit: "runs today" + estimated tokens, not credits.
 5. Whether "don't ask again" is available at all in v1.
-6. Whether Arova exposes itself as an MCP server in v1 (recommend later, after gateway).
+6. Whether Botcrew exposes itself as an MCP server in v1 (recommend later, after gateway).

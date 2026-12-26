@@ -10,7 +10,7 @@ Measurable: a watched page changes → exactly one attention item with evidence;
 
 ## Why now
 
-Always-on products differentiate on proactivity: OpenAI Dots owns a responsibility, OpenMuse ships Goals & Tracking with deduplicated alerts and backoff, Grok Bot keeps working while closed. Arova's routines are time-based only; there is no goal, watch or attention surface. This is the cheapest way to deliver "always-on" value before the agent computer (spec 24).
+Always-on products differentiate on proactivity: OpenAI Dots owns a responsibility, OpenMuse ships Goals & Tracking with deduplicated alerts and backoff, Grok Bot keeps working while closed. Botcrew's routines are time-based only; there is no goal, watch or attention surface. This is the cheapest way to deliver "always-on" value before the agent computer (spec 24).
 
 ## Scope
 

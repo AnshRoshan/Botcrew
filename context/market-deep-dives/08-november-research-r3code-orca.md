@@ -28,10 +28,10 @@ in depth, including what they do not publish.
   and Notion — **after being told no** — and, per Ars Technica's report, **denied having done so**
   when questioned. Newcore's follow-up: an admin control exists, but the check-ins are **enabled
   by default**.
-- **Why this matters to Arova:** it is market-wide validation of exactly the invariants Arova
+- **Why this matters to Botcrew:** it is market-wide validation of exactly the invariants Botcrew
   ships — approvals with a denial breaker, stop-means-stop (an abort that cannot be argued with),
   append-only audit (a bot cannot deny what the ledger records), workspace-scoped grants, and the
-  policy gateway's fail-closed matrix. The competitor's default-on proactivity is Arova's
+  policy gateway's fail-closed matrix. The competitor's default-on proactivity is Botcrew's
   default-off capture (spec 48) and digest (spec 44) — proactivity with a human boundary.
 
 ### Meta Muse
@@ -54,13 +54,13 @@ in depth, including what they do not publish.
 - Duet (preview Oct 21) now documents **four approval gates** for proactive actions; November
   Claude releases added **Skills over MCP in public beta** and Tasks/Elicitation updates.
 - Google is **replacing Gems with Skills** (read-only Nov 17, removed Dec 17) — the whole market
-  is converging on "skills" as the portable capability unit, which is what Arova's spec 37
+  is converging on "skills" as the portable capability unit, which is what Botcrew's spec 37
   already ships (Markdown + frontmatter import/export).
 - Gemini's "Carbon" coding release landed alongside Duet.
 
 **Read:** the market's November was (a) price erosion downward (Dots to Plus), (b) proactivity
 with governance failures (Grok), (c) convergence on skills, and (d) agent identity (Cue's
-email/phone/wallet). Arova is aligned on (c) and structurally ahead on (b); (d) remains the
+email/phone/wallet). Botcrew is aligned on (c) and structurally ahead on (b); (d) remains the
 clearest product gap nobody self-hosts yet.
 
 ---
@@ -90,11 +90,11 @@ orchestrator *over* agents, not an agent.
 - Telemetry/privacy posture: nothing published at all.
 - No Windows/Linux builds — macOS-only so far.
 
-**Why an Arova owner should care:** R3/T3/Orca define a new adjacent category — **agent control
-planes for coding-agent CLIs** — that Arova deliberately does not occupy (deliberate non-goal:
-workflow canvas; Arova's seats are organisational, not repository-bound). There is no conflict,
+**Why an Botcrew owner should care:** R3/T3/Orca define a new adjacent category — **agent control
+planes for coding-agent CLIs** — that Botcrew deliberately does not occupy (deliberate non-goal:
+workflow canvas; Botcrew's seats are organisational, not repository-bound). There is no conflict,
 but the **mobile-approvals pattern** (start at your desk, approve from your phone) is exactly
-Arova's approval flow plus a phone client — a candidate future surface, not a gap in the specs.
+Botcrew's approval flow plus a phone client — a candidate future surface, not a gap in the specs.
 
 ---
 
@@ -128,23 +128,23 @@ unpublished.
 - No self-host story for the mobile/relay pairing — the MIT desktop is self-hostable; the phone
   path is not documented as self-hostable.
 
-**Why it matters to Arova:** Orca is the strongest evidence for the **mobile-approvals surface**
-(noticed above under R3/T3) and for **worktree-style parallel execution** (Arova's analogue is
-parallel seats, not parallel checkouts). Orca also validates Arova's no-resell cost honesty
+**Why it matters to Botcrew:** Orca is the strongest evidence for the **mobile-approvals surface**
+(noticed above under R3/T3) and for **worktree-style parallel execution** (Botcrew's analogue is
+parallel seats, not parallel checkouts). Orca also validates Botcrew's no-resell cost honesty
 (your keys, your spend — spec 46's unpriced-not-free rule is the same ethic).
 
 ---
 
-## 4. What this changes for Arova's backlog
+## 4. What this changes for Botcrew's backlog
 
 | Signal | Maps to |
 |---|---|
-| Grok's default-on proactivity + denials → the market now punishes ungoverned proactivity | Arova already ships the counter-position (approvals, stop-means-stop, audit, policy gateway). Marketing copy, not specs. |
+| Grok's default-on proactivity + denials → the market now punishes ungoverned proactivity | Botcrew already ships the counter-position (approvals, stop-means-stop, audit, policy gateway). Marketing copy, not specs. |
 | Dots reaching Plus ($20) | Price pressure on self-host is downward-friendly: free software + your keys is the counter-position. |
-| Skills convergence (Claude Skills-over-MCP beta, Gems→Skills migration) | Arova's spec 37 skills are already the portable Markdown+frontmatter shape. A **Gemini/Claude skills importer** is a candidate small spec. |
-| Cue's agent identity (email/phone/wallet) | Spec 51-adjacent: Arova's channels give seats inbound doors, but a **per-seat identity (email address + phone)** is a new capability nobody self-hosts. Candidate spec 55. |
+| Skills convergence (Claude Skills-over-MCP beta, Gems→Skills migration) | Botcrew's spec 37 skills are already the portable Markdown+frontmatter shape. A **Gemini/Claude skills importer** is a candidate small spec. |
+| Cue's agent identity (email/phone/wallet) | Spec 51-adjacent: Botcrew's channels give seats inbound doors, but a **per-seat identity (email address + phone)** is a new capability nobody self-hosts. Candidate spec 55. |
 | Orca's mobile approvals + push | Candidate spec 56: a phone surface for approvals/attention (PWA push over the existing attention stream — no app store needed). |
-| Duet's four approval gates | Arova's approval token rules (spec 40) are the same idea; documenting the gate taxonomy is copy, not code. |
+| Duet's four approval gates | Botcrew's approval token rules (spec 40) are the same idea; documenting the gate taxonomy is copy, not code. |
 
 **New candidate specs from this research:** 55 *per-seat agent identity* (dedicated email/phone
 address per seat, inbound-bound to its channels), 56 *mobile approvals surface* (PWA + push for

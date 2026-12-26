@@ -3,7 +3,7 @@
 ## The problem
 
 A governance buyer asks a simple set of questions: who exists, who owns them, what can they do, what
-did they last do, and what is waiting on a human? Arova had the rows but no read model. Microsoft sells
+did they last do, and what is waiting on a human? Botcrew had the rows but no read model. Microsoft sells
 Agent 365 at $15/user/mo as an observe/govern/secure layer over agents it did not build; the demand for
 this view is already priced by someone else.
 

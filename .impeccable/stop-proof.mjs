@@ -33,7 +33,7 @@ const controller = new AbortController();
 const response = await fetch(`${BASE}/api/board`, {
   method: "POST",
   headers,
-  body: JSON.stringify({ action: "sendMessage", agentId, content: "Research Arova and cite what you find.", stream: true }),
+  body: JSON.stringify({ action: "sendMessage", agentId, content: "Research Botcrew and cite what you find.", stream: true }),
   signal: controller.signal,
 });
 const reader = response.body.getReader();
@@ -70,7 +70,7 @@ const assistant = board.messages.filter(message => message.agentId === agentId &
 const stoppedAudit = board.events.filter(event => event.agentId === agentId && event.type === "chat.stopped");
 
 assert.equal(assistant.length, 1, "only the greeting is stored — no cancelled answer and no invented provider failure");
-assert.ok(!assistant.some(message => /Arova is a workspace|provider error|Provider returned/i.test(message.content)), "a stopped loop stores neither an answer nor a fake error");
+assert.ok(!assistant.some(message => /Botcrew is a workspace|provider error|Provider returned/i.test(message.content)), "a stopped loop stores neither an answer nor a fake error");
 assert.equal(stoppedAudit.length, 1, "the record says the reader stopped it");
 assert.ok(stats.aborted >= 1, "the model call in flight was aborted at the provider, not left to finish");
 assert.ok(stats.calls <= 4, `no extra turn was bought after the stop (calls: ${stats.calls})`);

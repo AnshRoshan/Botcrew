@@ -70,7 +70,7 @@ function readScalar(value: string): string {
 }
 
 function writeToolList(grants: string[]): string {
-  // A normal identifier list remains compatible with existing Arova exports.
+  // A normal identifier list remains compatible with existing Botcrew exports.
   return grants.every(grant => /^[A-Za-z_][A-Za-z0-9_.:/-]*$/.test(grant)) ? grants.join(", ") : metadataJson(grants);
 }
 

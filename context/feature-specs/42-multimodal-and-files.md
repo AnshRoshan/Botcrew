@@ -3,7 +3,7 @@
 **Status: SHIPPED 2026-11-23 (upload door, refs, vision content parts, text inline; a live
 vision-model round needs a key and is recorded for the pass-final sweep).**
 
-**Problem.** Every competitor's chat accepts images and files; Arova's seats were text-bound, and
+**Problem.** Every competitor's chat accepts images and files; Botcrew's seats were text-bound, and
 the gateway actively excluded image models.
 
 **Scope shipped.**

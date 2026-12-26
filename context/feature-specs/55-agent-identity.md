@@ -4,7 +4,7 @@
 local notice is what gets stored without one).**
 
 **Problem.** The Cue pattern — every agent carries its own identity (email, phone, computer) — had
-no self-hosted analogue. In Arova, mail and automations could reach an *organisation* (channels,
+no self-hosted analogue. In Botcrew, mail and automations could reach an *organisation* (channels,
 triggers), never a *seat*.
 
 **Scope shipped.**

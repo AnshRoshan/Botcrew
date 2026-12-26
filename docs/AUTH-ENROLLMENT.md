@@ -1,6 +1,6 @@
 # Required-sign-in enrollment
 
-Arova's deployment keeps its one-workspace, signed-in identity model. A configured OIDC provider authenticates a person; it does not, by itself, authorize that person to join the workspace.
+Botcrew's deployment keeps its one-workspace, signed-in identity model. A configured OIDC provider authenticates a person; it does not, by itself, authorize that person to join the workspace.
 
 ## Configure a new production deployment
 

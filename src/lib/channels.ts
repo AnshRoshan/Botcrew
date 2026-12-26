@@ -43,14 +43,14 @@ export function redactTarget(raw: string): string {
   return redactStoredChannelTarget(raw);
 }
 
-/** One sentence a human can read in Slack without opening Arova. */
+/** One sentence a human can read in Slack without opening Botcrew. */
 export function channelEventText(event: ChannelEvent): string {
   const who = event.agentName ? ` · ${event.agentName}` : "";
   const org = event.teamName ? ` (${event.teamName})` : "";
-  if (event.kind === "approval") return `Arova${org} · ${event.title}${who}\nNeeds your decision: ${event.summary}`;
-  if (event.kind === "test") return `Arova${org} · test delivery${who}\n${event.summary}`;
+  if (event.kind === "approval") return `Botcrew${org} · ${event.title}${who}\nNeeds your decision: ${event.summary}`;
+  if (event.kind === "test") return `Botcrew${org} · test delivery${who}\n${event.summary}`;
   if (event.kind === "digest") return event.summary;
-  return `Arova${org} · ${event.title}${who}\n${event.status}: ${event.summary}`;
+  return `Botcrew${org} · ${event.title}${who}\n${event.status}: ${event.summary}`;
 }
 
 /**
@@ -93,7 +93,7 @@ export async function deliverToChannel(
   if (channel.kind === "email") {
     if (!deps.smtpConfig) return { ok: false, status: "REFUSED", detail: "No SMTP configuration — point the channel at a vault credential holding it." };
     if (!/^\S+@\S+\.\S+$/.test(channel.target)) return { ok: false, status: "REFUSED", detail: "The target is not an email address." };
-    const sent = await sendMail(deps.smtpConfig, { to: channel.target, subject: `Arova · ${event.title}`, text: channelEventText(event) }, { timeoutMs: deps.timeoutMs });
+    const sent = await sendMail(deps.smtpConfig, { to: channel.target, subject: `Botcrew · ${event.title}`, text: channelEventText(event) }, { timeoutMs: deps.timeoutMs });
     return { ok: sent.ok, status: sent.ok ? "DELIVERED" : "FAILED", detail: sent.detail };
   }
   if (channel.kind === "telegram") {

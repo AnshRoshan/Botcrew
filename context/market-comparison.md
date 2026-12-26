@@ -4,41 +4,41 @@ Research date: **2026-10-20**, completed as a **two-pass study**. Pass 1 mapped 
 
 This remains a **documented product read**, not a hands-on benchmark: every material claim comes from a vendor page, repository, official advisory or dated user report. Where a vendor itself labels something alpha, template or roadmap, this document says so. Re-check before citing after a release.
 
-Method: agent-reach Exa search → official product docs/pricing/security pages → GitHub READMEs/architecture/verification docs → Hacker News/GitHub issue/advisory evidence → cross-check against Arova's code-verified inventory in `context/feature-parity.md` §1 and `context/architecture.md`.
+Method: agent-reach Exa search → official product docs/pricing/security pages → GitHub READMEs/architecture/verification docs → Hacker News/GitHub issue/advisory evidence → cross-check against Botcrew's code-verified inventory in `context/feature-parity.md` §1 and `context/architecture.md`.
 
 ---
 
 ## 1. Executive verdict
 
-The market has converged on four things Arova does **not** have yet:
+The market has converged on four things Botcrew does **not** have yet:
 
 1. **An always-on runtime** — work continues when the laptop is closed.
 2. **A computer per agent** — browser, files and terminal, often a persistent container with human takeover.
 3. **Real connectors** — MCP, OAuth apps, or thousands of integrations, with approvals for writes.
 4. **A way to meet the user** — mobile, Slack, email, calls, not only a web tab.
 
-Arova's differentiators are still real and under-served by the market:
+Botcrew's differentiators are still real and under-served by the market:
 
 - **Explicit organisation structure** — reporting lines, bench, lead staffing, a durable org channel with attributed posts. Most competitors ship "bots" or "coworkers"; almost none ship an org chart with governance over who may found, staff and speak.
 - **Accountability by construction** — provenance, stored-run backing, honest refusals, sample labels, denial breaker, per-seat budgets. The market is moving toward governance, but mostly at the enterprise control-plane layer, not inside the agent's own conversation.
 - **Provider neutrality and BYOK** — any OpenAI-compatible endpoint per seat. Hosted products lock the model; open-source templates vary. This is a cost and sovereignty advantage.
 
-**Verdict:** Arova should not become a worse clone of Grok Bot or Dots. It should become **the accountable agent organisation**: self-hosted, model-agnostic, with real org structure, durable memory, approvals, budgets and provenance — and it must close the four substrate gaps above to be credible.
+**Verdict:** Botcrew should not become a worse clone of Grok Bot or Dots. It should become **the accountable agent organisation**: self-hosted, model-agnostic, with real org structure, durable memory, approvals, budgets and provenance — and it must close the four substrate gaps above to be credible.
 
-Pass 2 sharpened that conclusion: the market's biggest complaints are not weak answers; they are **invisible sub-agent work, uncontrollable spend, fake pause, credential exposure, prompt-injection-driven exfiltration and opaque credits**. Arova can turn accountability from copy into infrastructure: durable work lineage, per-run cost, kill switch, scoped credentials, reviewable memory, and a policy gateway. The strategic sequence is in §8.
+Pass 2 sharpened that conclusion: the market's biggest complaints are not weak answers; they are **invisible sub-agent work, uncontrollable spend, fake pause, credential exposure, prompt-injection-driven exfiltration and opaque credits**. Botcrew can turn accountability from copy into infrastructure: durable work lineage, per-run cost, kill switch, scoped credentials, reviewable memory, and a policy gateway. The strategic sequence is in §8.
 
 ---
 
 ## 2. The four market archetypes
 
-| Archetype | Products | What wins | What Arova should take |
+| Archetype | Products | What wins | What Botcrew should take |
 |---|---|---|---|
 | **Hosted always-on teammate** | Grok Bot, OpenAI Dots, Manus, Genspark, Claude Cowork, Lindy | Zero setup, own computer, proactive work, multi-surface | Background work, per-agent computer, proactive attention, channel reach |
 | **Self-hosted agent workspace** | OpenDots, OpenBot, OpenMuse, OpenClaw, OpenHands | Control, BYO model, governance, MIT templates, fast iteration | Worker + policy gateway + MCP + channel adapters, not the whole computer stack |
 | **Enterprise agent platform** | Microsoft Copilot Studio / Agent 365, Google Gemini Enterprise | Identity, policy, audit, agent registry, observability, SSO | Agent identity, policy-as-code, audit, evaluation, tenancy |
 | **Workflow automation agent** | Zapier Agents, Lindy | Connector breadth, triggers, reliability at scale | Connector catalogue via integration, not hand-built |
 
-Arova today is a **self-hosted agent workspace with an org model** — closest to OpenBot/OpenDots in shape, but with a stronger structure and a much weaker substrate.
+Botcrew today is a **self-hosted agent workspace with an org model** — closest to OpenBot/OpenDots in shape, but with a stronger structure and a much weaker substrate.
 
 ---
 
@@ -70,7 +70,7 @@ Arova today is a **self-hosted agent workspace with an org model** — closest t
 
 **What it is:** An open-source template for always-on AI coworkers, each with its own computer, available on web and mobile. Built on CopilotKit + AG-UI. Features: Spaces for working documents, specialist Dots with roles/instructions/tools, per-Dot computers (browser profile + files persist, human takeover, terminal output, per-Dot browser/file/shell permissions), review-before-save cards, MCP connections with read-only auto-run and approve-to-run writes, Composio connected apps (Gmail, Calendar), text + realtime calls, and Slack via Channels SDK. Conversations require CopilotKit Intelligence (hosted, local Docker, or licensed self-hosted).
 
-**What it does well:** The closest open-source analogue to Arova's ambition. Per-Dot computer + review cards + MCP + Slack + voice + mobile is a very complete template. It borrows OpenBot's computer supervisor rather than rebuilding it.
+**What it does well:** The closest open-source analogue to Botcrew's ambition. Per-Dot computer + review cards + MCP + Slack + voice + mobile is a very complete template. It borrows OpenBot's computer supervisor rather than rebuilding it.
 
 **What to learn:** **Review-before-save** is a strong pattern for writes. Per-tool read/write classification (read-only runs, writes pause) is simple and effective. Reuse an existing computer supervisor instead of building one. Slack/voice are not optional in this category.
 
@@ -84,7 +84,7 @@ Arova today is a **self-hosted agent workspace with an org model** — closest t
 
 **What to learn:** Build one **policy gateway** through which every tool call passes. Audit before and after. Make the computer a separate service behind a supervisor. Treat auth and tenancy as foundation, not a later feature.
 
-**Where it is weak:** Heavy dependency on Docker + licensed CopilotKit Intelligence; alpha. Pass 2 confirms one Postgres `work_items` queue with `SKIP LOCKED`, DB-clock leases, fail-closed policy, two-row audit, initiator assertions and per-Bot computer isolation—excellent patterns. But deployment docs warn routines may be stored/computed/displayed while the shipped image does not run the worker: "it never fires." It also lacks Arova's explicit org chart, bench, org memory and reviewable org record.
+**Where it is weak:** Heavy dependency on Docker + licensed CopilotKit Intelligence; alpha. Pass 2 confirms one Postgres `work_items` queue with `SKIP LOCKED`, DB-clock leases, fail-closed policy, two-row audit, initiator assertions and per-Bot computer isolation—excellent patterns. But deployment docs warn routines may be stored/computed/displayed while the shipped image does not run the worker: "it never fires." It also lacks Botcrew's explicit org chart, bench, org memory and reviewable org record.
 
 ### 3.5 OpenMuse (CopilotKit) — MIT, alpha
 
@@ -150,7 +150,7 @@ Arova today is a **self-hosted agent workspace with an org model** — closest t
 
 **What it is:** Ecosystem for AI-driven development: Agent Canvas (browser client/control center), Software Agent SDK, Agent Server (REST/WebSocket execution), Automation Server (scheduled/event-driven automation), Sandbox Server (sandbox control plane), Cloud and Enterprise. CLI and local GUI.
 
-**What it does well:** Clean separation of **client / agent server / automation server / sandbox server**. This is the architecture Arova needs for background work and tool execution. Open-source core + commercial cloud/enterprise is a proven business shape.
+**What it does well:** Clean separation of **client / agent server / automation server / sandbox server**. This is the architecture Botcrew needs for background work and tool execution. Open-source core + commercial cloud/enterprise is a proven business shape.
 
 **What to learn:** Split the worker, the execution API and the sandbox control plane. Make automation a server, not a `after()` hook. Offer self-host and managed from the same core.
 
@@ -204,7 +204,7 @@ Legend: **●** strong / shipped as a core capability · **◐** partial, alpha,
 
 | Product | Always-on | Agent computer | Connectors | Org structure | Durable memory | Skills / learning | Scheduling | Human oversight | Governance / audit | Auth / tenancy | BYOK / model choice | Surfaces | Self-host |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Arova** | — | — | — | ● | ◐ | ◐ | ◐ | ● | ◐ | — | ● | ◐ web | ● MIT |
+| **Botcrew** | — | — | — | ● | ◐ | ◐ | ◐ | ● | ◐ | — | ● | ◐ web | ● MIT |
 | Grok Bot | ● | ◐ shared per user | ● | ● peer/group | ◐ team notes | ● demo | ● | ● | ◐ enterprise-gated | ● | — | ● desktop/mobile/voice | — |
 | OpenAI Dots | ● | ● | ● | ◐ | — opaque | ◐ | ● | ● | ● auto-review | ● | — | ● web/mobile/desktop/Slack/Teams | — |
 | OpenDots | ◐ | ● | ● MCP/Composio | ◐ specialists | ◐ licensed plane | ◐ | ◐ | ● review cards | ◐ | ◐ owner | ● | ● web/mobile/Slack/voice | ● MIT |
@@ -223,15 +223,15 @@ Legend: **●** strong / shipped as a core capability · **◐** partial, alpha,
 
 Reading the matrix after pass 2:
 
-- Arova is still the **only product with a top score in "org structure" and no score in always-on / computer / connectors / auth**. The strategic conclusion survives, but the gap urgency shifts: the market is not only lacking structure; it is failing on **visible spend, real pause, artifact delivery and credential boundaries**.
-- "Agent computer" is not one design. Grok Bot shares one per user, Claude Cowork destroys one per session, OpenBot isolates one per Bot, Devin offers local/outpost/dedicated execution. Persistent state is valuable but expands blast radius; Arova should start with scoped execution and artifacts, not a permanent browser profile.
+- Botcrew is still the **only product with a top score in "org structure" and no score in always-on / computer / connectors / auth**. The strategic conclusion survives, but the gap urgency shifts: the market is not only lacking structure; it is failing on **visible spend, real pause, artifact delivery and credential boundaries**.
+- "Agent computer" is not one design. Grok Bot shares one per user, Claude Cowork destroys one per session, OpenBot isolates one per Bot, Devin offers local/outpost/dedicated execution. Persistent state is valuable but expands blast radius; Botcrew should start with scoped execution and artifacts, not a permanent browser profile.
 - Memory is becoming a **reviewable file/context substrate**, not automatically a vector database. Devin's Git-backed Markdown and Lindy's versioned files are the most credible documented patterns.
-- The open-source cluster is strong on governance but brittle on durable state: OpenDots depends on licensed Intelligence, OpenMuse defaults to a non-shared PGlite/in-process worker, OpenBot's shipped-image worker has a documented firing caveat, and OpenClaw has no durable queue. A Postgres-native worker is still a real Arova advantage.
+- The open-source cluster is strong on governance but brittle on durable state: OpenDots depends on licensed Intelligence, OpenMuse defaults to a non-shared PGlite/in-process worker, OpenBot's shipped-image worker has a documented firing caveat, and OpenClaw has no durable queue. A Postgres-native worker is still a real Botcrew advantage.
 - Connector breadth is won by MCP, OAuth adapters, channel SDKs and existing integration graphs, not custom code.
 
 ---
 
-## 5. Where Arova leads, is at parity, and trails
+## 5. Where Botcrew leads, is at parity, and trails
 
 ### Leads
 1. **Organisation as a first-class object.** Teams, reporting lines, bench, lead staffing, creator tier, org channel, attributed posts, summons ceiling, budget/no-report stop rows. No reviewed competitor has this combination.
@@ -253,7 +253,7 @@ Reading the matrix after pass 2:
 7. **No skills that are saved objects.** Prompt-level skills only; no learn-by-demonstration, no shareable workflow.
 8. **No proactive goals/attention.** Routines are time-based; no watches, no change detection, no attention inbox.
 9. **No scale posture.** Board returns every message/memory/trigger; no pagination, retention, rate limits or route tests.
-10. **No trust runtime.** Demand evidence shows the market's worst failures are invisible sub-agents, spend without caps, fake pause, credential leakage, prompt-injection exfiltration and trapped artifacts. Arova has provenance in chat but not yet a parent/child task tree, kill switch, single-use approval token, run artifacts, egress allowlist or scoped credential runtime.
+10. **No trust runtime.** Demand evidence shows the market's worst failures are invisible sub-agents, spend without caps, fake pause, credential leakage, prompt-injection exfiltration and trapped artifacts. Botcrew has provenance in chat but not yet a parent/child task tree, kill switch, single-use approval token, run artifacts, egress allowlist or scoped credential runtime.
 11. **No observability/eval.** Events and usage exist, but no traces, per-run cost, eval harness, or agent identity.
 
 ---
@@ -276,7 +276,7 @@ Pass 2 changed the ranking: autonomy must be visible, stoppable, priced and audi
 | 2 | **Tool execution plane + MCP + policy gateway** | OpenBot fail-closed gateway; Cline/MAF approval middleware; Claude connector annotations; streamable-HTTP MCP consensus | Real tools need one deny/execute/audit chokepoint | 17 |
 | 3 | **Auth, sessions, membership, roles** | OpenBot Better Auth; Cowork/Devin enterprise identity; every hosted team product | No principal means no real team boundary or permission model | 18 |
 | 4 | **Spend, pause, kill and artifact controls** | Dots invisible sub-agent spend; pause failures; Manus/Lindy credit complaints; Cursor/Codex/Copilot reviewable outputs | Demand evidence says opaque work and runaway cost destroy trust faster than missing features | 26 |
-| 5 | **Board scale: pagination, retention, indexes, route tests** | All production products; Arova returns all rows | The first real workspace will hit payload and memory limits | 19 |
+| 5 | **Board scale: pagination, retention, indexes, route tests** | All production products; Botcrew returns all rows | The first real workspace will hit payload and memory limits | 19 |
 
 ### P1 — parity and compounding value
 
@@ -297,7 +297,7 @@ Pass 2 changed the ranking: autonomy must be visible, stoppable, priced and audi
 | 13 | **Mobile/PWA + voice** | Dots/Grok/Lindy/OpenMuse/OpenDots/OpenClaw | Strong reach after trust substrate is credible | later |
 | 14 | **Observability and eval beyond traces** | Gemini simulation/AutoRaters; LangSmith feedback; CrewAI tests | Needed to improve quality safely | 19 later |
 
-## 6.1 What Arova must not build
+## 6.1 What Botcrew must not build
 
 - A second OpenClaw with 40+ channel adapters before auth, policy and pause are safe.
 - A browser/VM fleet. Integrate E2B, Browserbase or an OpenBot-style computer service behind `SandboxProvider`.
@@ -313,7 +313,7 @@ Pass 2 changed the ranking: autonomy must be visible, stoppable, priced and audi
 
 **"The accountable agent organisation."**
 
-Arova is not the agent with the biggest computer, and should not try to be. It is the workspace where a team of agents has **roles, reporting lines, a durable channel, reviewable memory, explicit permissions and an audit trail** — and where you can bring your own model and run it yourself.
+Botcrew is not the agent with the biggest computer, and should not try to be. It is the workspace where a team of agents has **roles, reporting lines, a durable channel, reviewable memory, explicit permissions and an audit trail** — and where you can bring your own model and run it yourself.
 
 Three moat pillars:
 1. **Structure** — org chart, lead/creator tiers, bench, channel, per-seat budgets. Extend with skills, goals and per-seat memory.
@@ -327,7 +327,7 @@ Things to integrate rather than build:
 - **Channel adapters** (Slack first, then email) rather than native apps or 40 integrations.
 - **Existing skill/agent interchange conventions** rather than a bespoke DSL.
 
-The product's core must remain local-first: Postgres for durable state, server-side credentials, explicit policy decisions, traceable runs and artifacts. Open-source templates have proven that MIT app code can still become captive to a licensed thread/observability plane; Arova should avoid that trade.
+The product's core must remain local-first: Postgres for durable state, server-side credentials, explicit policy decisions, traceable runs and artifacts. Open-source templates have proven that MIT app code can still become captive to a licensed thread/observability plane; Botcrew should avoid that trade.
 
 Explicit non-goals for the next wave:
 - 1,000+ connectors built in-house.
@@ -365,16 +365,16 @@ Recommended first implementation order: **25 → 16 → 26/17 → 18 → 19.** S
 A third pass re-checked all 15 tracked products for news since 2026-10-01 and scanned the products the first two passes missed. Full evidence and source URLs: `market-deep-dives/07-october-refresh-2026-10-25.md`. Summary of what changed:
 
 **Market direction.**
-1. The category is consolidating around **one durable agent per person**: Google collapsed its enterprise agent SKUs into a single "Gemini agent" (Oct 8, private preview) with its own account, permissions and a spend cap; Anthropic dissolved Cowork into chat and **removed local execution** (Oct 6); Zapier dissolved Agents into "AI by Zapier" (Oct 6–7); Dots still cannot delegate dot-to-dot. Arova's named-agent org model is now validated from the other direction by CopilotKit's coworker line and Grok's Team Bots.
-2. **Self-hosting became a marketed enterprise feature** — and Arova has its first direct open-source competitor of the same shape.
-3. **Governance primitives are table stakes everywhere:** per-agent identity + spend caps (Gemini), approval cards (Dots/OpenDots/Devin), recovery provenance (OpenClaw 10.7), secret redaction and SARIF audit exports (Devin). Arova's approvals/provenance/budgets match the direction exactly.
+1. The category is consolidating around **one durable agent per person**: Google collapsed its enterprise agent SKUs into a single "Gemini agent" (Oct 8, private preview) with its own account, permissions and a spend cap; Anthropic dissolved Cowork into chat and **removed local execution** (Oct 6); Zapier dissolved Agents into "AI by Zapier" (Oct 6–7); Dots still cannot delegate dot-to-dot. Botcrew's named-agent org model is now validated from the other direction by CopilotKit's coworker line and Grok's Team Bots.
+2. **Self-hosting became a marketed enterprise feature** — and Botcrew has its first direct open-source competitor of the same shape.
+3. **Governance primitives are table stakes everywhere:** per-agent identity + spend caps (Gemini), approval cards (Dots/OpenDots/Devin), recovery provenance (OpenClaw 10.7), secret redaction and SARIF audit exports (Devin). Botcrew's approvals/provenance/budgets match the direction exactly.
 4. **Memory moved a generation** (Devin cross-session memory with nightly refinement, Oct 9); capture-from-work is now expected, not optional.
 5. **Reliability of long-running work is the new battleground** — replay-safe recovery (OpenClaw), crash-recovery-by-reply (Devin), hung-stream timeouts (OpenHands).
 
 **New entrants.**
-- **CopilotKit Soar (Oct 22)** — self-hosted AI coworkers (single machine → Kubernetes), Slack/Teams reach, any agent/model, white-label, powered by OpenBot. The most important new entrant: same shape as Arova with far stronger distribution. Arova's remaining unique ground: explicit org chart/reporting lines/bench, reviewable org memory, honest refusals, per-seat budgets, no licensed plane.
+- **CopilotKit Soar (Oct 22)** — self-hosted AI coworkers (single machine → Kubernetes), Slack/Teams reach, any agent/model, white-label, powered by OpenBot. The most important new entrant: same shape as Botcrew with far stronger distribution. Botcrew's remaining unique ground: explicit org chart/reporting lines/bench, reviewable org memory, honest refusals, per-seat budgets, no licensed plane.
 - **Kortix (ex-Suna)** — open-source "AI operating system" with **git-as-company**: agent definitions, skills and memory are diffable config reaching main only via approved change requests; per-tool Allow/Ask/Block gates; server-side credential brokering.
-- **Sim** — Apache-2.0 agent workspace on Arova's exact stack (Next.js + Drizzle + Postgres + Zod); proof the stack carries the full feature set; 5,400+ actions / 520+ triggers; a `doctor` setup pattern worth copying.
+- **Sim** — Apache-2.0 agent workspace on Botcrew's exact stack (Next.js + Drizzle + Postgres + Zod); proof the stack carries the full feature set; 5,400+ actions / 520+ triggers; a `doctor` setup pattern worth copying.
 - Also scanned: Dify (license traps), Coze Studio + Coze Loop, AutoGPT (zombie), LangGraph/Flowise, coding agents (Copilot coding agent's review-fix loop, Replit checkpoints + autonomy dial, Jules plan-first gate, Cursor cloud agents), memory/sandbox/MCP-gateway primitives, A2A and AG-UI protocols, n8n/Activepieces/Windmill.
 
 **Effect on the spec list (all amendments dated 2026-10-25 in each spec):**
@@ -383,7 +383,7 @@ A third pass re-checked all 15 tracked products for news since 2026-10-01 and sc
 - Spec 26 gains **plan-first approval** (the plan is the approval artifact before spend), **checkpoints/rollback** for reversible writes, a **per-agent autonomy dial**, and trigger-token hashing (the 2026-10-25 audit found `triggers.token` stored plaintext).
 - New **spec 27 — reviewable self-modification and feedback loops**: agents propose edits to their own config (persona/schedule/budget/skills) as diffable change requests a human approves; threaded review comments spawn bounded re-runs; a per-agent autonomy dial. Independently validated by Devin's shared-skill proposals pending admin approval and Kortix's change-request flow.
 
-Arova's unique ground after pass 3 (unchanged lead, sharpened): org chart/reporting lines/bench, reviewable org memory, honest-substrate refusals, per-seat budgets, provenance, no licensed plane. What got harder: CopilotKit Soar competes head-on for "open-source accountable coworkers" with much better distribution (Slack/Teams/K8s) — reaching spec 21 (channels) and 18 (auth) matters more than it did on 2026-10-20.
+Botcrew's unique ground after pass 3 (unchanged lead, sharpened): org chart/reporting lines/bench, reviewable org memory, honest-substrate refusals, per-seat budgets, provenance, no licensed plane. What got harder: CopilotKit Soar competes head-on for "open-source accountable coworkers" with much better distribution (Slack/Teams/K8s) — reaching spec 21 (channels) and 18 (auth) matters more than it did on 2026-10-20.
 
 ---
 

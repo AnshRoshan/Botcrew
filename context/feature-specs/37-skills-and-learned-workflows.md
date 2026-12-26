@@ -12,7 +12,7 @@ Measurable: a completed run can be turned into a draft skill with its steps and 
 
 ## Why now
 
-Grok Bot learns a workflow from a demonstration and reruns it on a schedule; Genspark saves shareable skills; Lindy has watch-and-learn; OpenBot has automatic learning. Arova has prompt-level skills only (`src/lib/skills.ts`), with no saved object, no versioning and no learning loop.
+Grok Bot learns a workflow from a demonstration and reruns it on a schedule; Genspark saves shareable skills; Lindy has watch-and-learn; OpenBot has automatic learning. Botcrew has prompt-level skills only (`src/lib/skills.ts`), with no saved object, no versioning and no learning loop.
 
 ## Scope
 
@@ -24,7 +24,7 @@ Grok Bot learns a workflow from a demonstration and reruns it on a schedule; Gen
 - **Manually:** an editor with name, instructions, inputs, granted tools, and a test run.
 - **From a conversation:** the agent can propose a skill; a human reviews it.
 
-**Import a local SKILL.md.** In **Integrations → Skills → Import SKILL.md**, paste the Markdown and choose **Import as draft**. Only the top-level name, description and instruction text are saved. The importer accepts the simple, single-line frontmatter that Arova exports (including quoted scalar fields); it does not interpret a skill directory or fetch linked files. File-supplied grants, status, identities, scope and version are never restored. A collision does not overwrite another skill. The local limits are 8,000 characters total, 120 for the name, 300 for description and 4,000 for instructions.
+**Import a local SKILL.md.** In **Integrations → Skills → Import SKILL.md**, paste the Markdown and choose **Import as draft**. Only the top-level name, description and instruction text are saved. The importer accepts the simple, single-line frontmatter that Botcrew exports (including quoted scalar fields); it does not interpret a skill directory or fetch linked files. File-supplied grants, status, identities, scope and version are never restored. A collision does not overwrite another skill. The local limits are 8,000 characters total, 120 for the name, 300 for description and 4,000 for instructions.
 
 Open **Review draft** to inspect the saved instructions, scope and grants. **Activate reviewed version** applies the displayed revision across its indicated scope; losing a race with an edit requires a fresh review. Imports start with workspace-wide scope and no tool grants. A user may deliberately assign grants through the normal skill edit policy separately. Existing active skills and immutable versions are not migrated.
 
@@ -52,7 +52,7 @@ Skills are data, not code: no arbitrary JS/shell inside a skill. Tool grants are
 
 ## Deep-research amendments (2026-10-20)
 
-- Choose the portable **Markdown + frontmatter** payload used across agent-skill ecosystems rather than a bespoke step DSL. This gives Arova import/export compatibility without owning a workflow format.
+- Choose the portable **Markdown + frontmatter** payload used across agent-skill ecosystems rather than a bespoke step DSL. This gives Botcrew import/export compatibility without owning a workflow format.
 - Skills answer "how to work"; memory answers "what to know." Do not merge them (`market-deep-dives/01`, CrewAI split).
 - A skill is a capability bundle: inputs + instructions + tool grants + permission mode + version. Effective grant is `skill ∩ seat ∩ workspace policy`; a skill cannot widen access.
 - A run may be drafted into a skill, but a human reviews target hosts/tools and activates. Grok's recording UX is valuable; autonomous activation is not.

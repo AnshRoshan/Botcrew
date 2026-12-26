@@ -24,7 +24,7 @@ scored task shows no percentage. `SKIPPED` and `ERROR` stay out of the rate,
 matching spec 17.
 
 Ten tasks is enough for the first suite. The owner names the prompts. The
-software does not generate a leaderboard or compare Arova to OSWorld.
+software does not generate a leaderboard or compare Botcrew to OSWorld.
 
 ## Out of scope
 

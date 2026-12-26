@@ -1,4 +1,4 @@
-# Arova agent operating contract
+# Botcrew agent operating contract
 
 ## Session start (tiered reading)
 Always read: `context/overview.md`, `context/workflow-rules.md`, `context/progress-tracker.md`, `memory.md`.
@@ -32,7 +32,7 @@ Work on one feature unit at a time. Record while working: progress tracker, deci
 - `npm run build` — compiles without a live database
 - `npm run dev` → `http://localhost:3000`; healthcheck `GET /api/health`
 - `npm run db:check` — proves `DATABASE_URL` targets a database this project owns (spec 39b)
-- `npm run db:start` — cold-starts Arova's dedicated local Postgres (port 5544); the shared instance on 5432 belongs to other projects and is not ours
+- `npm run db:start` — cold-starts Botcrew's dedicated local Postgres (port 5544); the shared instance on 5432 belongs to other projects and is not ours
 - `npm run worker` — the durable-job worker (spec 30); needs `DATABASE_URL`
 - `npx drizzle-kit push` — only after `npm run db:check` passes
 

@@ -10,7 +10,7 @@ A genuinely empty Compose database volume applies the numbered `drizzle/*.sql` s
 
 ## Existing installation
 
-Follow the [always-on upgrade procedure](ALWAYS-ON.md), including a verified database archive and attachment backup/restore rehearsal. Keep schedulers, web application writes and queue workers stopped while applying the reviewed migration to the intended Arova-owned database.
+Follow the [always-on upgrade procedure](ALWAYS-ON.md), including a verified database archive and attachment backup/restore rehearsal. Keep schedulers, web application writes and queue workers stopped while applying the reviewed migration to the intended Botcrew-owned database.
 
 1. Check ownership with `npm run db:check`. Confirm the database has all required baseline tables/columns through 0009; the ownership check is **not** a schema/version check. If the starting schema is unknown, stop and reconcile it before applying any SQL.
 2. Check the catalog on an isolated restored clone using a trusted PostgreSQL client:

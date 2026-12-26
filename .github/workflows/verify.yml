@@ -1,4 +1,4 @@
-name: Verify Arova
+name: Verify Botcrew
 
 on:
   push:

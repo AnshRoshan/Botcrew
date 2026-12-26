@@ -1,12 +1,12 @@
 # Deep dive 09 — December research: personal agents, the self-hosted cohort, standards and substrate (researched 2026-12-20)
 
 Full-web research pass (Exa search via agent-reach, Jina reader, GitHub CLI, vendor primary pages),
-answering the owner's ask: *what can Arova still implement, judged against similar products — and
+answering the owner's ask: *what can Botcrew still implement, judged against similar products — and
 what is missing or bad?* It continues `08-november-research-r3code-orca.md` and feeds
 `market-gaps-2026-12-20.md` (the backlog). Every product claim carries a source URL and, where
 available, a publish date; sources are tagged **A** vendor/primary, **B** research or benchmark,
-**C** press/blog/hands-on. `[GAP: …]` marks a feature Arova did not have when this was written
-(checked against the tree the same day). "Arova today" lines were verified by reading the code.
+**C** press/blog/hands-on. `[GAP: …]` marks a feature Botcrew did not have when this was written
+(checked against the tree the same day). "Botcrew today" lines were verified by reading the code.
 
 This file has four parts, each written as the research happened:
 
@@ -48,27 +48,27 @@ Launches: Grok Bot beta 2026-08-11 · Muse 2026-09-08 · Dots 2026-09-29 (DevDay
 | Claude Duet | Anthropic | Duet app iOS/Android/claude.ai (+ Mac since Dec 10) | 6,000+ connectors/plugins in Claude Marketplace; cloud browser fallback | morning briefing, account checks every few hours | Pro/Max/Ultra/Team since 2026-12-10 |
 | Town | Town | Town app, own @town.com email, Slack, WhatsApp, Telegram | 50+ integrations + custom MCP servers | stock + custom routines on schedules and triggers | free (30 chats/mo) then $15–$199/mo |
 
-### Per-product features (feature → Arova has? )
+### Per-product features (feature → Botcrew has? )
 
 #### Instinct
 - No app at all: text/call only. Reachable anywhere texts work (CarPlay, watch). [GAP: no iMessage/WhatsApp/SMS/voice-call front-ends]
-- Login **Vault** (excluded from model training by terms). Arova: credential vault — comparable.
+- Login **Vault** (excluded from model training by terms). Botcrew: credential vault — comparable.
 - **Pays with one-time Link cards / Shop Pay**. [GAP: payments]
-- **Trusted Network: coordinates with other people's agents, encrypted file sharing between them.** [GAP: cross-owner agent-to-agent; Arova federation is a non-goal D-15.3]
+- **Trusted Network: coordinates with other people's agents, encrypted file sharing between them.** [GAP: cross-owner agent-to-agent; Botcrew federation is a non-goal D-15.3]
 - Hands-on (Verge 2026-10-09, tier C): https://www.theverge.com/tech/1008254/instinct-agent-ai-hands-on-muse-dots — connectors: Google Workspace, Slack, Notion; good at vague instructions; volunteers relevant info unasked; missed a prerequisite hidden in a pop-up.
 - Watch-outs (Willow): prompt-injection success, email sent without approval, inbox data kept after disconnect; training on data ON by default.
 
 #### Grok Bot
-- "Chief of staff" Bot coordinating specialist Bots; Bots message each other, share context in threads, work in group chats. Arova: lead/specialist orgs + consult/handoff — comparable.
-- **Routine learned from one demo.** Arova: NL routine proposals — partial.
-- **Per-Bot usage allowance** separate from plan limits. Arova: per-workspace daily budget + per-run cost — partial [GAP: per-seat budget caps? verify]
+- "Chief of staff" Bot coordinating specialist Bots; Bots message each other, share context in threads, work in group chats. Botcrew: lead/specialist orgs + consult/handoff — comparable.
+- **Routine learned from one demo.** Botcrew: NL routine proposals — partial.
+- **Per-Bot usage allowance** separate from plan limits. Botcrew: per-workspace daily budget + per-run cost — partial [GAP: per-seat budget caps? verify]
 - Works through apps' own screens (GUI). [GAP: GUI browser]
 - Dec 18 changelog (Desktop 1.13.1+, tier A: https://grok.com/product/bot/changelog) — notable items:
   - **Read aloud** (TTS) of a reply, stop reading. [GAP: TTS]
   - **Persistent "background"**: give a Bot a link/file/text to keep, removable later. [GAP: per-seat reference files]
-  - **Skills that carry a folder of files** from its computer; open, edit, **Roll back**; a skill change **waits for review** (approve keeps text files); Bot's Library lists saved skills; a skill named in a reply opens read-only; skill keeps edits made in another chat. Arova: skills = Markdown + frontmatter, drafts→activation — [GAP: skill file attachments, versioned rollback, in-reply skill links]
+  - **Skills that carry a folder of files** from its computer; open, edit, **Roll back**; a skill change **waits for review** (approve keeps text files); Bot's Library lists saved skills; a skill named in a reply opens read-only; skill keeps edits made in another chat. Botcrew: skills = Markdown + frontmatter, drafts→activation — [GAP: skill file attachments, versioned rollback, in-reply skill links]
   - **Point and Chat**: pick what's under the pointer on your screen and chat about it (chips on the draft). [GAP: screen-context input]
-  - **Ask a team Bot to create a new Bot** on your account. Arova: roster proposals require Create team — comparable, by design.
+  - **Ask a team Bot to create a new Bot** on your account. Botcrew: roster proposals require Create team — comparable, by design.
   - Teams channel: Bot hears every post in a channel (routines on posts that do not @mention it) after admin approval. [GAP: channel routines without mention — verify]
   - Slack workspace access switch (let non-team members use the team's Bots). [GAP: external sharing]
   - **Admin "Send to bot" insight** when a Bot keeps waking another Bot for nothing, so the Bot fixes it. [GAP: admin feedback on wasted wake-ups → self-fix]
@@ -86,7 +86,7 @@ Launches: Grok Bot beta 2026-08-11 · Muse 2026-09-08 · Dots 2026-09-29 (DevDay
 - **Watch its browser as it works.** [GAP: visible browsing]
 - **Sentinel agent on the same machine must approve anything Muse sends to the internet.** [GAP: independent reviewer agent]
 - Never sees passwords/payment methods (secure storage it can use but cannot read).
-- **Per-app access levels (e.g. read-only email vs read+send).** Arova: policy gateway + capabilities — partial [GAP: per-connector access level UI]
+- **Per-app access levels (e.g. read-only email vs read+send).** Botcrew: policy gateway + capabilities — partial [GAP: per-connector access level UI]
 - Long-term goals → action plans; builds small custom tools on the fly. [GAP: goal→plan decomposition; tool-building]
 - Pays via Link one-time card with purchase protection. [GAP: payments]
 - Dec 10 (tier A: https://business.meta.com/news/more-ways-to-grow-your-small-business-with-muse/): business connectors (HubSpot, Adobe, Zendesk, Hootsuite); plans posts in your voice; **"review what Muse got done and approve the next steps in one place"** [GAP: catch-up review + approve-next-steps surface]; Muse in Meta One professional plans: more usage, **dedicated workspace, access for your team**.
@@ -94,12 +94,12 @@ Launches: Grok Bot beta 2026-08-11 · Muse 2026-09-08 · Dots 2026-09-29 (DevDay
 - Watch-outs: less insight than Dots; cannot read plan details from receipts; Shop Pay/1Password/full VM encryption "coming".
 
 #### Dots
-- **Own cloud computer + browser you can inspect at any time**; activity view to stop any running task. Arova: stop-means-stop — comparable; [GAP: inspectable computer]
+- **Own cloud computer + browser you can inspect at any time**; activity view to stop any running task. Botcrew: stop-means-stop — comparable; [GAP: inspectable computer]
 - **Message or call you in ChatGPT, Slack or Teams with progress and questions.**
-- **Custom Rules: allow / require approval / block specific actions.** Arova: policy gateway — partial [GAP: user-authored natural-language rules]
+- **Custom Rules: allow / require approval / block specific actions.** Botcrew: policy gateway — partial [GAP: user-authored natural-language rules]
 - Proactive research is **read-only** (can look for ways to help, cannot send/change/browse while away).
-- Sign in with 1Password; pay with ChatGPT Wallet; **use your own laptop when you allow it** (Arova's local sandbox is the analogue).
-- Dec 2: on Plus; Pro in EEA/UK/CH. Dec 8 + Dec 15 (tier A: https://help.openai.com/en/articles/6825453-chatgpt-release-notes): **Email your dot — a claimed email address; forward threads/attachments; CC it; it emails back; on Plus/Pro/Business it can email third parties from its own address, read replies, compare offers; only you can instruct it; CCs you by default; pre-approved sends skip asking; enterprise: off by default, admin enables.** Arova: per-seat inboxes (inbound only) — [GAP: outbound email from a seat's own address, thread-following, CC-by-default policy]
+- Sign in with 1Password; pay with ChatGPT Wallet; **use your own laptop when you allow it** (Botcrew's local sandbox is the analogue).
+- Dec 2: on Plus; Pro in EEA/UK/CH. Dec 8 + Dec 15 (tier A: https://help.openai.com/en/articles/6825453-chatgpt-release-notes): **Email your dot — a claimed email address; forward threads/attachments; CC it; it emails back; on Plus/Pro/Business it can email third parties from its own address, read replies, compare offers; only you can instruct it; CCs you by default; pre-approved sends skip asking; enterprise: off by default, admin enables.** Botcrew: per-seat inboxes (inbound only) — [GAP: outbound email from a seat's own address, thread-following, CC-by-default policy]
 - Dec 15: iPhone Reminders, Contacts, Home (smart home), Alarms via plugins. Dec 17: **Apple Watch app** (messages, dictation, voice call from the watch).
 - Watch-outs: ~$100/mo; lives in ChatGPT sidebar; Codex/Work tasks share usage.
 
@@ -107,8 +107,8 @@ Launches: Grok Bot beta 2026-08-11 · Muse 2026-09-08 · Dots 2026-09-29 (DevDay
 - **Out of research preview 2026-12-10** (tier A: https://claude.com/changelog/claude-duet-out-of-research-preview and https://claude.com/resources/articles/claude-duet-waitlist-lifted). iOS, Android, **Mac**, web; Pro/Max/Ultra/Team (Team on 2026-12-17, owners opt in); not EEA/UK/CH.
 - Four stated improvements: **finishes more of the work · interrupts you less often · integrates more deeply with other Claude products · shows you more of what it's doing.**
 - Checks with you before important actions (send email, purchase) **but not for a task you scheduled**. [GAP: scheduled-task pre-authorization is explicit]
-- Morning brief: priorities, overnight updates, **prep for the day's meetings**; through the day tells you **what's urgent and what can wait**. Arova digest: model-free, no meeting prep, no urgent-vs-can-wait triage. [GAP: prioritised digest, meeting prep]
-- "Hand it objectives instead of straightforward tasks" — long-running objectives. Arova: goals — comparable.
+- Morning brief: priorities, overnight updates, **prep for the day's meetings**; through the day tells you **what's urgent and what can wait**. Botcrew digest: model-free, no meeting prep, no urgent-vs-can-wait triage. [GAP: prioritised digest, meeting prep]
+- "Hand it objectives instead of straightforward tasks" — long-running objectives. Botcrew: goals — comparable.
 - **Tee up drafts in the apps you use; you control what gets sent.** [GAP: drafts staged in target app]
 - **Delivers larger jobs as files: research briefs, financial models, slide decks, dashboards.** [GAP: artifact generation]
 - Payments, signing, deleting always need approval; **moving money blocked even if approved**; health + finance categories blocked by default. [GAP: hard-blocked action class + sensitive-category defaults]
@@ -131,22 +131,22 @@ Launches: Grok Bot beta 2026-08-11 · Muse 2026-09-08 · Dots 2026-09-29 (DevDay
 ### Operator hands-on ranking (Dagny / Will Holtz, 2026-12-14, tier C)
 Source: https://www.dagnyai.com/blog/how-i-rank-the-five-personal-ai-assistants-i-use
 Ranks: productivity+orchestration Grok Bot > Duet · interface Duet > Instinct · browsing Dots > Muse · creative Duet > Dots · everyday Instinct > Grok Bot.
-- Uses **functional agents as leads** (finance, ops, GTM, legal) + "Hummy" chief-of-staff Bot; goes back to "the same functional agent lead I worked through the problem with"; asks an agent **"What were we waiting on again?"** → Arova's seat/org model is exactly this (structural match).
-- **"I can actually see what my Grok Bots are learning"** — visible learning builds trust. Arova: reviewable memory/skills (match).
+- Uses **functional agents as leads** (finance, ops, GTM, legal) + "Hummy" chief-of-staff Bot; goes back to "the same functional agent lead I worked through the problem with"; asks an agent **"What were we waiting on again?"** → Botcrew's seat/org model is exactly this (structural match).
+- **"I can actually see what my Grok Bots are learning"** — visible learning builds trust. Botcrew: reviewable memory/skills (match).
 - Bots **onboard each other**; keep "Training Log" entries so other bots' plans link to sources.
 - Duet: **multi-dimensional task list** — drill into a single slide, come back to one line; **progress circle / "waiting on your input"** → "whether I'm waiting on Claude or Claude's waiting on me." [GAP: waiting-on-me / waiting-on-you triage across threads]
 - Persistence vs proactivity: Instinct and Dots "too persistent", turned Muse notifications off; **wants agents to come back only on an exception or when a human touch is needed.** [GAP: escalation-only-on-exception policy]
 - **Graduated autonomy**: explicit about where bots check first, more autonomy as trust grows. [GAP: per-seat trust ladder]
 - "I filed a ticket" beats "did you ever file that ticket?" — taking the next step.
 - **Artifacts**: Duet + presentation skill → 13-slide draft in Claude Artifacts; team refines slides together; **brand guidelines followed across assistants.** [GAP: deck/doc artifacts; brand/voice guidelines as shared memory]
-- **Token cost**: Duet burns far more tokens than Claude Code for the same task → retreats to Claude Code. (Arova's cost attribution is the counter-position.)
-- Dots: **"start with whatever I've selected on my screen"**; coordinates across Grok Bot and Claude via Slack; **Codex shared LinkedIn/X writing skills with a Grok Bot in Slack** → cross-vendor skill portability + agent-to-agent over Slack. [GAP: expose Arova seats/skills to other assistants (MCP server / A2A)]
+- **Token cost**: Duet burns far more tokens than Claude Code for the same task → retreats to Claude Code. (Botcrew's cost attribution is the counter-position.)
+- Dots: **"start with whatever I've selected on my screen"**; coordinates across Grok Bot and Claude via Slack; **Codex shared LinkedIn/X writing skills with a Grok Bot in Slack** → cross-vendor skill portability + agent-to-agent over Slack. [GAP: expose Botcrew seats/skills to other assistants (MCP server / A2A)]
 - Muse: **watch it scroll Etsy in the conversation; "go back a few and show me more like that one."** [GAP: live visible browsing with steering]
 - **Grok Bots make voice calls** (to customer service).
 - **Multiplayer AI**: connected his Instinct to his mom's. [GAP: cross-user assistant-to-assistant]
 - **"Why a tuned Grok Bot setup doesn't just travel"** (https://www.dagnyai.com/blog/why-a-tuned-grok-bot-setup-doesnt-just-travel) — moving a tuned setup to another company is hard. [GAP: portable seat package export/import]
 - Grok Bots write what they learn to **Notion** so Claude Duet can continue the work. [GAP: external knowledge-base sync]
-- Left **OpenClaw** quickly: "I'd granted too much access without a clear way to audit or manage permissions." → validates Arova's positioning.
+- Left **OpenClaw** quickly: "I'd granted too much access without a clear way to audit or manage permissions." → validates Botcrew's positioning.
 - Dagny is building "a side project along the lines of T3 or Orca to help coordinate these agents."
 - Models: GPT-6.3 Astra shipped (visuals leap); Grok Bots "light on reasoning and planning".
 
@@ -155,19 +155,19 @@ Sources: https://docs.withwillow.ai/scout/ · https://withwillow.ai/scout/
 A **governance gateway for personal agents**: connects the assistant you already use (Instinct, Muse, Grok Bot, Dots, Town, Duet) to work apps (Gmail, GCal, Slack, Notion, GitHub, Jira, Salesforce…).
 - Holds sign-ins; **agent never sees a password or key** ("a key card, not your keys").
 - **Per-tool mode: run freely / only in a session you started / ask every time; data-changing tools start in "ask".** [GAP: per-tool run modes incl. session-only]
-- **Approve from your phone** (requests ring the phone). Arova: PWA push — comparable.
+- **Approve from your phone** (requests ring the phone). Botcrew: PWA push — comparable.
 - **Guards: prompt-injection shield on by default; mask secrets and personal data before they reach the model.** [GAP: prompt-injection shield; PII/secret redaction in prompts]
 - **Safety score** — rates what the assistant can do; one-click fix per recommendation. [GAP: workspace safety score]
-- **Everything logged**: every sign-in, session and tool call in an activity view. Arova: audit + tool_calls ledger — comparable.
+- **Everything logged**: every sign-in, session and tool call in an activity view. Botcrew: audit + tool_calls ledger — comparable.
 - "Skip the 16-checkbox permission" — per-task scoped access.
 
 ### User-complaint benchmark: Feedback Bench (tier B)
 Source: https://www.feedbackbench.com/agents/dots.md (built 2026-12-14; 15 weeks of feedback from 2026-08-31)
 Dots — why people leave:
-- **One slow, crowded chat**: all projects in a single conversation; hard to follow; freezes on phones. (Arova: per-seat threads — strength.)
-- **"It reports on the work instead of finishing it"** (ranked 13/13 on getting tasks done): status updates, must ask again, **unfinished work marked complete**, **ignores conditions users set**. (Arova: "never describe unexecuted work as complete" — strength to keep proving.)
+- **One slow, crowded chat**: all projects in a single conversation; hard to follow; freezes on phones. (Botcrew: per-seat threads — strength.)
+- **"It reports on the work instead of finishing it"** (ranked 13/13 on getting tasks done): status updates, must ask again, **unfinished work marked complete**, **ignores conditions users set**. (Botcrew: "never describe unexecuted work as complete" — strength to keep proving.)
 - **Alerts fail and it waits to be told** (1.7× other agents): alerts that never fire; cloud computer often unavailable; unprompted suggestions miss.
-- Paying: allowance praised; price complained; **"agent spends usage on overhead and costly choices"**; **plan contents / usage meters unclear**. (Arova: cost attribution — strength; [GAP: usage forecast / clear meters].)
+- Paying: allowance praised; price complained; **"agent spends usage on overhead and costly choices"**; **plan contents / usage meters unclear**. (Botcrew: cost attribution — strength; [GAP: usage forecast / clear meters].)
 
 ### More Grok Bot changelog items (Dec 15–16, tier A: https://grok.com/product/bot/changelog — 68 updates)
 - Usage cards as a member approaches each limit: **"Request upgrade" / "Request higher limit"** (admin-managed per-member limits). [GAP: per-member limits + top-up request]
@@ -177,7 +177,7 @@ Dots — why people leave:
 - **Team admin switches per capability class**: "Phone calls" switch (stop Bots placing calls, answering the texting line, registering caller ID). [GAP: admin capability switches]
 - **Enterprise/org policy overrides workspace settings** ("Managed by your organization": local connector modes, localhost allowlist, remote triggers). [GAP: org-level policy layer]
 - **Outbound secret detection**: a message that is only a hardware-key code asks "Looks like a security key press" and sends only after Send anyway. [GAP: outbound secret/OTP scrub]
-- "Ask your Bot to turn drafts off/on → it shows a card and the setting changes only when you tap it" (agent cannot change settings silently). Arova: spec 41 — match.
+- "Ask your Bot to turn drafts off/on → it shows a card and the setting changes only when you tap it" (agent cannot change settings silently). Botcrew: spec 41 — match.
 - "A browser run that only partly finished can be sent back to keep working" (resume partial work). [GAP: resume partial browser/agent work]
 - "Checks whether an interrupted action already went through so it never pays twice" (idempotent side-effects). [GAP: exactly-once side-effect guard]
 - "When your Bot's model is not available… the Bot answers on another model instead of the turn failing." [GAP: provider fallback]
@@ -227,8 +227,8 @@ Built 2026-12-14; 13 agents; 53 criteria in 9 areas; window 2026-08-31 → 2026-
 - **Hark** (Hark Labs, rank 3): gets real tasks done before asked; "best designed app"; "easily passes bot checks that Claude Duet fails"; complaints: allowance runs out, support.
 - **Wabi** (acts unprompted), **Fo** by Wajo (makes phone calls for you), **Poke** by The Interaction Company (iMessage, fun but unreliable).
 
-#### What the complaints imply for Arova (design principles → backlog)
-1. Setup must not be a hobby; updates must not break working installs. 2. Never lose an agent's files. 3. No silent failure — every stall surfaces. 4. Context separated by purpose (Arova's seats/orgs answer this). 5. Fast, uncluttered UI. 6. Picking a model must be trivial. 7. Verify before claiming done; never false-report. 8. Notification hygiene: no stale reminders; escalate only on exceptions. 9. Predictable usage + token efficiency. 10. Guardrails must not refuse ordinary work; refusals must explain and be appealable.
+#### What the complaints imply for Botcrew (design principles → backlog)
+1. Setup must not be a hobby; updates must not break working installs. 2. Never lose an agent's files. 3. No silent failure — every stall surfaces. 4. Context separated by purpose (Botcrew's seats/orgs answer this). 5. Fast, uncluttered UI. 6. Picking a model must be trivial. 7. Verify before claiming done; never false-report. 8. Notification hygiene: no stale reminders; escalate only on exceptions. 9. Predictable usage + token efficiency. 10. Guardrails must not refuse ordinary work; refusals must explain and be appealable.
 
 ---
 
@@ -252,7 +252,7 @@ Feedback Bench 1.1 (tier B) ranks **Hermes Agent #2** and **OpenClaw #4** of 13 
 - Desktop app (macOS, Windows, Linux) + iPhone/Android apps + CLI/TUI; **one-line install** (`curl … | bash` / `iex (irm …install.ps1)`); native Windows, no WSL needed.
 - Any model (Nous Portal, OpenRouter, OpenAI, own endpoint); switch with `hermes model`.
 - **Front-ends: Telegram, Discord, Slack, WhatsApp, Signal, CLI from one gateway process; voice-memo transcription; cross-platform conversation continuity** (start on laptop, continue on phone). [GAP: Discord/WhatsApp/Signal; conversation hand-off between devices]
-- **Closed learning loop**: agent-curated memory with periodic nudges; **autonomous skill creation after complex tasks; skills self-improve during use; FTS5 session search + LLM summarisation for cross-session recall.** Arova: memory proposals, skill drafts — comparable; [GAP: full-text search across all threads with summarised recall]
+- **Closed learning loop**: agent-curated memory with periodic nudges; **autonomous skill creation after complex tasks; skills self-improve during use; FTS5 session search + LLM summarisation for cross-session recall.** Botcrew: memory proposals, skill drafts — comparable; [GAP: full-text search across all threads with summarised recall]
 - **Cron scheduler with delivery to any platform**, natural-language automations, unattended.
 - **Isolated subagents for parallel workstreams**, each with its own provider/model/limits chosen in Settings. [GAP: ephemeral subagents with own model/budget]
 - **Six terminal backends: local, Docker, SSH, Modal, Daytona, Vercel Sandbox** (+ plugins). [GAP: pluggable execution backends]
@@ -287,14 +287,14 @@ Feedback Bench 1.1 (tier B) ranks **Hermes Agent #2** and **OpenClaw #4** of 13 
 - **Render A2UI (agent-to-user UI) resources returned by MCP tools** (#12703). [GAP: generative UI from MCP]
 - Define an OS sandbox boundary for shell and tool subprocesses (#12805).
 - Consistent reasoning configuration/output across providers (#10821). **Collapse tool calls in a turn into a compact summary** (#11926); **where long tool outputs live** (#12704). [GAP: tool-call folding, tool-output storage]
-- **Scheduled runs that fail mid-stream recorded as successful** (#11051 — the false-report bug Arova's invariants forbid); retryable provider errors retried with backoff + UI feedback (#10917); session storage interface; sessions WAL growth under concurrency; cannot delete chats in Desktop.
+- **Scheduled runs that fail mid-stream recorded as successful** (#11051 — the false-report bug Botcrew's invariants forbid); retryable provider errors retried with backoff + UI feedback (#10917); session storage interface; sessions WAL growth under concurrency; cannot delete chats in Desktop.
 
 ### What this cohort says users need (→ backlog principles)
-1. **Install and onboarding must be trivial** (one-liner, wizard, desktop app). Arova today: clone + env + Postgres + drizzle push.
+1. **Install and onboarding must be trivial** (one-liner, wizard, desktop app). Botcrew today: clone + env + Postgres + drizzle push.
 2. **Be where people talk** — WhatsApp/Discord/Signal/iMessage/SMS matter; phone continuity matters.
 3. **Robustness is the differentiator in practice**: no memory leaks, WAL hygiene, clean shutdown, safe restarts and updates, nothing silently lost.
 4. **Resource observability**: load/memory per process, paired machines (OpenClaw Systems page).
-5. Egress control and secret masking are top asks — Arova's SSRF policy + vault already exist; make them visible and per-seat.
+5. Egress control and secret masking are top asks — Botcrew's SSRF policy + vault already exist; make them visible and per-seat.
 6. Skills are shared through marketplaces; skills-over-MCP is becoming a standard.
 7. Tool-call clutter and long tool outputs need folding and storage.
 8. Memory needs consolidation ("dreaming") and must not lose recalled entries.
@@ -319,7 +319,7 @@ Changes since 2025-11-25:
 - SSE resumability/redelivery removed — a broken stream loses the in-flight request; client must re-issue with a new request id.
 - **AROVA TODAY: `src/lib/mcp.ts` pins `MCP_PROTOCOL_VERSION = "2025-06-18"` and opens with `initialize`** — two revisions behind. → backlog: MCP client upgrade (server/discover, stateless requests, resultType, MRTR elicitation, tasks extension, subscriptions/listen); handle servers that only speak the new revision.
 - Security (tier B): **"MCPJacking"** (Air Security, 2026-08-27: https://www.air.security/blog-posts/mcpjacking) — 155 entries in the official MCP Registry pointed at expired domains; researchers registered them and got "full remote prompt execution on every agent that trusted them". "An MCP registry entry proves little about who controls the server behind it today." Also "Same Name, Different Server: silent drift in the MCP ecosystem" (arXiv 2609.14119, 2026-09). → backlog: connector trust — pin origin, record tool-list + description hashes, detect drift/rug-pull, warn before first call after a change.
-- Enterprise shape (tier A, Salesforce 2026-12-02: https://www.salesforce.com/news/stories/agents-pricing-packaging-update/): the **Salesforce MCP Server exposes four tools — Discover (find skills/operations), Describe (load instructions), Dispatch (do), Dispatch read-only** — "progressive-disclosure MCP". → Arova's MCP client/registry should support this Discover→Describe→Dispatch pattern.
+- Enterprise shape (tier A, Salesforce 2026-12-02: https://www.salesforce.com/news/stories/agents-pricing-packaging-update/): the **Salesforce MCP Server exposes four tools — Discover (find skills/operations), Describe (load instructions), Dispatch (do), Dispatch read-only** — "progressive-disclosure MCP". → Botcrew's MCP client/registry should support this Discover→Describe→Dispatch pattern.
 
 #### Agent Skills (tier A/B)
 - **Agent Skills joined the Agentic AI Foundation (AAIF) on 2026-10-22** (https://aaif.io/blog/agent-skills-as-a-bridge-we-can-ship-while-agent-standards-mature, 2026-12-16). Repo: github.com/agentskills/agentskills.
@@ -332,7 +332,7 @@ Changes since 2025-11-25:
 #### Agent-to-agent / client protocols (tier C: https://blog.pollack.ai/acp-has-left-the-editor-acplandscape/, 2026-12-08)
 - **ACP** (Agent Client Protocol): 60 new clients since October, only 5 editors — dev environments outside the editor and **chat/messaging apps** are the growth; registry 46 agents (Amazon, Google, Meta among vendors); 182 PR queue. React UI in 65 of 90 clients; **AG-UI used in 3**; "ACP → AG-UI" reference bridge exists.
 - A2A: signed Agent Cards as identity (CSA). AG-UI (CopilotKit) — OpenBot emits `openbot.parts-not-loaded` as an AG-UI CUSTOM event.
-- → backlog (medium/low): expose Arova seats as an **MCP server / ACP agent** so other assistants (Dots, Duet, Grok Bot, Claude Code) can delegate to them; ACP client to drive external agents. Cross-vendor skill + agent interop is what operators already hack together over Slack (Dagny).
+- → backlog (medium/low): expose Botcrew seats as an **MCP server / ACP agent** so other assistants (Dots, Duet, Grok Bot, Claude Code) can delegate to them; ACP client to drive external agents. Cross-vendor skill + agent interop is what operators already hack together over Slack (Dagny).
 
 #### Computer use / GUI browser — the one unimplemented substrate item
 - **AROVA TODAY**: `src/lib/sandbox.ts` provider contract already has `graphical`, `snapshots`, `takeover`, `multiScreen`, `pty` flags; local OS + WSL providers set them false and `browser()`/`stream()` throw "no GUI browser stream. Use a desktop provider for view/takeover." → the seam exists; a provider is missing.
@@ -345,7 +345,7 @@ Changes since 2025-11-25:
   | **screen-relay** (github.com/berryk/screen-relay) | **Desktop streaming + control for humans and agents**: watch a desktop in a browser, click/type/screenshot from the shell; up to 120 fps | Linux VM, sandbox or container | Apache-2.0 — **0★, first pushed Nov 2026: reference only** | closest in shape to "watch + take over" |
   | **E2B Desktop / E2B Embed** (e2b-dev/desktop 1,591★, pushed 2026-12-18; e2b.dev/open-source) | MicroVM sandbox with graphical desktop; stream a window; SDK JS/Python | **E2B Embed = whole stack on one Linux machine (Docker Compose), "even runs on a laptop"** | Apache-2.0 | stronger isolation; heavier; Linux/KVM |
   | **browser-use 1.0.12** (PyPI 2026-12-08; MIT) | Agent **writes Python in a persistent REPL against raw CDP**; local Chrome (`Browser('chromium')`) or cloud; CLI + MCP server | Python ≥3.11 | MIT | "pin exact version — releases break things"; cloud key needed for defaults |
-  | **Playwright/CDP directly (no extra product)** | `Page.startScreencast` frames + accessibility/DOM text snapshot + `Input.dispatch*` — a watchable, drivable browser with no VNC | runs natively on Windows and in WSL2/Docker | Apache-2.0 | **lightest and most mature; browser-only, no desktop; everything under Arova's control** |
+  | **Playwright/CDP directly (no extra product)** | `Page.startScreencast` frames + accessibility/DOM text snapshot + `Input.dispatch*` — a watchable, drivable browser with no VNC | runs natively on Windows and in WSL2/Docker | Apache-2.0 | **lightest and most mature; browser-only, no desktop; everything under Botcrew's control** |
 - **Recommendation (my judgement):** build the Browser provider on Playwright/CDP first — it needs no new runtime beyond Chromium, works on Windows and WSL2, and maps 1:1 onto the existing `SandboxProvider` contract (`browser()` returns a stream URL from the screencast, snapshots = a11y/DOM text + screenshot, takeover = live view + input passthrough). Step up to E2B Desktop/Embed only if isolation between seats becomes a requirement. Use qdesk/screen-relay as design references only.
 - Hosted-only (not self-host): Browserbase/Stagehand, Hyperbrowser, Kernel, Cloudflare Browser Rendering, Vercel Sandbox, Daytona, Scrapybara, Modal. Hermes offers local, Docker, SSH, Modal, Daytona, Vercel Sandbox as terminal backends.
 - → backlog: **Browser provider** behind the existing contract (browser-only first via CDP screencast or qdesk; snapshots = screenshot + accessibility/DOM text; takeover = stream URL), per-app + time-boxed permissions, connector→browser→screen routing order.
@@ -377,15 +377,15 @@ Changes since 2025-11-25:
 - Comparisons (tier C): vibecompare.io (2026-12-07), crosswalk.to (2026-12-19), cmdbrief.com (2026-12-05), gitta.io (2026-10-21).
 - → borrow: cross-workspace thread list with Done state; task board for agent work; inline confirmations; link previews with PR/CI status; presence + multiplayer prompting.
 
-### W6. Capability vendors vs Arova's home-grown layers
-- **Model gateway**: **LiteLLM** (self-hosted OSS): 140+ providers, virtual keys, rate limits, budgets, load balancing, retries/fallbacks, exact + semantic response caching, provider-side prompt caching, spend logs, Prometheus, OTel, inline PII guardrails, Evals API, LLM-as-judge guardrail; speaks `/chat/completions`, `/messages`, `/responses`, MCP, A2A. **OpenRouter** (hosted): `/chat/completions`, `/messages`, `/responses`; auto pricing; fallbacks; trace export. (Arize gateway comparison 2026-08-27.) → Arova is OpenAI-compatible, so **LiteLLM/OpenRouter already work as a provider base URL**; backlog: first-class "gateway provider" docs, per-seat model fallback, automatic pricing import, prompt-caching passthrough.
-- **Memory** (tier C, agentmemory.to 2026-12-18): Mem0 (extracted facts; Apache-2.0 lib + server; OSS lacks graph/decay/Dream) · Zep/Graphiti (facts on graph edges with end dates; CE deprecated; reference servers unauthenticated) · **Letta (Markdown memory files in a git repo per agent — "MemFS"; root files always in prompt; every edit a commit; Apache-2.0 local)** · Supermemory (document-tied memories; local binary free to 10k docs). **Three of four now run a background "dream" consolidation pass** (Letta's dreaming subagents review recent conversations every few steps or on compaction). → Arova: reviewable notes + temporal validity + supersede chains ≈ Zep dates + Letta history, but **keyword/trigram only (no embeddings), no entity linking, no background consolidation, no per-person profile memory.**
+### W6. Capability vendors vs Botcrew's home-grown layers
+- **Model gateway**: **LiteLLM** (self-hosted OSS): 140+ providers, virtual keys, rate limits, budgets, load balancing, retries/fallbacks, exact + semantic response caching, provider-side prompt caching, spend logs, Prometheus, OTel, inline PII guardrails, Evals API, LLM-as-judge guardrail; speaks `/chat/completions`, `/messages`, `/responses`, MCP, A2A. **OpenRouter** (hosted): `/chat/completions`, `/messages`, `/responses`; auto pricing; fallbacks; trace export. (Arize gateway comparison 2026-08-27.) → Botcrew is OpenAI-compatible, so **LiteLLM/OpenRouter already work as a provider base URL**; backlog: first-class "gateway provider" docs, per-seat model fallback, automatic pricing import, prompt-caching passthrough.
+- **Memory** (tier C, agentmemory.to 2026-12-18): Mem0 (extracted facts; Apache-2.0 lib + server; OSS lacks graph/decay/Dream) · Zep/Graphiti (facts on graph edges with end dates; CE deprecated; reference servers unauthenticated) · **Letta (Markdown memory files in a git repo per agent — "MemFS"; root files always in prompt; every edit a commit; Apache-2.0 local)** · Supermemory (document-tied memories; local binary free to 10k docs). **Three of four now run a background "dream" consolidation pass** (Letta's dreaming subagents review recent conversations every few steps or on compaction). → Botcrew: reviewable notes + temporal validity + supersede chains ≈ Zep dates + Letta history, but **keyword/trigram only (no embeddings), no entity linking, no background consolidation, no per-person profile memory.**
 - **Observability**: see W3 (Langfuse MIT core, Phoenix ELv2) — export, don't build.
 - **Voice**: see W3 — dictation is cheap ($0.017/min live transcription); calls are $0.05/min (Live) or token-priced (Realtime).
-- **Sustainability pattern across the cohort**: open-source self-host core + **optional cloud/relay for pairing and mobile** (OpenBot Cloud, Orca relay, Hermes portal, OpenClaw nodes) — relevant to Arova decision D-30 (self-host vs hosted): the relay for mobile push/pairing is the usual paid layer.
+- **Sustainability pattern across the cohort**: open-source self-host core + **optional cloud/relay for pairing and mobile** (OpenBot Cloud, Orca relay, Hermes portal, OpenClaw nodes) — relevant to Botcrew decision D-30 (self-host vs hosted): the relay for mobile push/pairing is the usual paid layer.
 
 ### Unknowns / not verified in this pass
-- Whether `@anthropic-ai/sandbox-runtime` now exposes any display API (not checked); whether Playwright's Chromium runs headless inside Arova's WSL bubblewrap provider (not tested).
+- Whether `@anthropic-ai/sandbox-runtime` now exposes any display API (not checked); whether Playwright's Chromium runs headless inside Botcrew's WSL bubblewrap provider (not tested).
 - MCP Registry GA status and GA date (only the security analyses were read).
 - OpenAI Responses API / computer-use tool changes in Nov–Dec 2026 (not read).
 - Nov–Dec Microsoft Ignite 2026 announcement list (search rate-limited).
@@ -403,7 +403,7 @@ reached through web search — thread titles are quoted, but their URLs were not
 ## 4.1 Unknowns from the first pass, resolved
 
 - **`@anthropic-ai/sandbox-runtime` has no display capability.** Latest is 0.0.84 (published
-  2026-12-18; Arova has 0.0.81). The README describes macOS Seatbelt, a Windows `srt-sandbox`
+  2026-12-18; Botcrew has 0.0.81). The README describes macOS Seatbelt, a Windows `srt-sandbox`
   user plus WFP filters ("Windows: Alpha — uses a bundled `srt-win.exe` helper"), `allowPty`
   (macOS only) and `allowNestedUserNamespaces` (Linux). No display, GUI, browser or VNC API
   anywhere. The browser must be a separate provider. (tier A: npm registry, read 2026-12-21)
@@ -412,7 +412,7 @@ reached through web search — thread titles are quoted, but their URLs were not
   2025-10-24; no general-availability announcement found. (tier A:
   https://blog.modelcontextprotocol.io/posts/2025-09-08-mcp-registry-preview/,
   https://github.com/modelcontextprotocol/registry)
-- **OpenTelemetry GenAI conventions exist and map onto Arova almost 1:1.** Repo
+- **OpenTelemetry GenAI conventions exist and map onto Botcrew almost 1:1.** Repo
   `open-telemetry/semantic-conventions-genai`; every span is at **Development** status:
   `gen_ai.client.inference` (a model call), `gen_ai.execute_tool`, `gen_ai.invoke_agent.internal`
   (an in-process agent invocation — a run), `gen_ai.plan.internal`, `gen_ai.retrieval`,
@@ -440,7 +440,7 @@ reached through web search — thread titles are quoted, but their URLs were not
   licence key through sales). Braintrust's self-host terms were not found. The freely
   self-hostable trace targets are Langfuse (MIT core) and Phoenix (Elastic License 2.0).
   (tier A: https://docs.langchain.com/langsmith/self-hosted)
-- **Still unverified:** whether Playwright's Chromium runs inside Arova's WSL/bubblewrap
+- **Still unverified:** whether Playwright's Chromium runs inside Botcrew's WSL/bubblewrap
   provider (a test for spec 62); pgvectorscale on Windows; sandbox-vendor pricing.
 
 ## 4.2 Making thin specs concrete
@@ -451,9 +451,9 @@ The 2026 pattern, used by Anthropic's own Office skills and by Hermes Agent's bu
 previews with **LibreOffice headless** (`soffice --headless --convert-to pdf`), and verifies by
 re-parsing. Python: `python-docx`, `openpyxl`/`XlsxWriter`, `python-pptx`. Node: `docx.js`,
 `PptxGenJS`, `ExcelJS`, `Docxtemplater`. `loro-agent` writes a SHA-256 provenance sidecar next to
-each artifact — the same idea as Arova's provenance rows. **Security:** "Document Conversion Is
+each artifact — the same idea as Botcrew's provenance rows. **Security:** "Document Conversion Is
 RCE With a Progress Bar" (PandaStack) — converting *untrusted* documents needs strong isolation,
-not just a container; this applies to Arova's existing upload parsing (spec 42) too.
+not just a container; this applies to Botcrew's existing upload parsing (spec 42) too.
 (tier A/C: https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool,
 https://arxiv.org/html/2612.13448v1,
 https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/skills/bundled/productivity/productivity-microsoft-office.md,
@@ -506,7 +506,7 @@ https://www.pandastack.ai/blog/microvm-untrusted-document-conversion-isolation)
 Per-minute list prices read 2026-11-22 (tier C: https://speakvora.com/speech-to-text-api-pricing):
 **Groq Whisper Large v3 Turbo $0.04 an hour** (10-second minimum per request), DeepInfra Whisper
 Large v3 Turbo $0.0002 a minute, Deepgram Nova-3 $0.0043 a minute; OpenAI `gpt-live-transcribe`
-$0.017 a minute. Groq and DeepInfra serve the OpenAI-compatible transcription shape Arova already
+$0.017 a minute. Groq and DeepInfra serve the OpenAI-compatible transcription shape Botcrew already
 speaks → dictation is effectively a configuration matter today.
 
 ### Connector brokers (decision 87)
@@ -519,7 +519,7 @@ speaks → dictation is effectively a configuration matter today.
 | **Pipedream** | Component code (source-available) | Hosted only |
 
 ### Push and the phone (spec 56 follow-on)
-ntfy — itself an installed-PWA product — documents the same limits Arova's web push has: iOS needs
+ntfy — itself an installed-PWA product — documents the same limits Botcrew's web push has: iOS needs
 the home-screen install (Safari 16.4+), desktop generally needs the browser or app open, and a
 self-hosted server must configure Web Push. ntfy topics are one HTTP POST away, which makes an
 **ntfy channel** the cheapest extra path to a person's phone. (tier A:
@@ -530,7 +530,7 @@ The documented judge failure modes are **position bias, verbosity and self-prefe
 https://arxiv.org/html/2412.05579v2); a 2026 best-practice framework exists ("LLJ Cards",
 https://arxiv.org/html/2609.24516v1); Princeton's 2026 review argues agent evaluation needs
 **trajectory-level** assessment, not static question answering
-(https://sage.cs.princeton.edu/trends/emerging-trends-paper.pdf). → Arova's substring scoring
+(https://sage.cs.princeton.edu/trends/emerging-trends-paper.pdf). → Botcrew's substring scoring
 stays the deterministic baseline; if a judge is added, rubric plus trajectory checks, with the
 judge's verdict stored as its own row.
 
@@ -563,7 +563,7 @@ regulation-ai.eu, Saviynt — reached through search summaries.)
   around MCP/A2A — identity (AWS workload identities and delegated credentials; Google
   SPIFFE-based attested identity), policy at the gateway, memory, code execution, observability
   and evaluation; Google's Gemini Enterprise app is where employees "discover, share and run
-  agents". The field note's conclusion is Arova's thesis: "MCP and A2A alone do not create a
+  agents". The field note's conclusion is Botcrew's thesis: "MCP and A2A alone do not create a
   production control plane. The architectural value comes from adding identity, policy, discovery,
   rate limits, evidence and lifecycle around those protocols." And on memory: define topics,
   retention, deletion, isolation and provenance "before enabling automatic persistence".

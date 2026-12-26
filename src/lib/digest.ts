@@ -75,5 +75,5 @@ export function renderDigest(workspaceName: string, facts: DigestFacts, now: Dat
   const body = factsSections.length
     ? [...factsSections.flatMap(s => [`${s.heading}:`, ...s.lines]), queueLine].join(NL)
     : ["Everything the ladder watches is quiet.", queueLine].join(NL);
-  return [`Arova digest · ${workspaceName} · ${now.toISOString().slice(0, 10)}${when}`, body].join(NL);
+  return [`Botcrew digest · ${workspaceName} · ${now.toISOString().slice(0, 10)}${when}`, body].join(NL);
 }

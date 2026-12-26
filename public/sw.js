@@ -5,8 +5,8 @@
  */
 self.addEventListener("push", event => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "Arova", body: event.data ? event.data.text() : "" }; }
-  event.waitUntil(self.registration.showNotification(data.title || "Arova", {
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: "Botcrew", body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(data.title || "Botcrew", {
     body: data.body || "",
     icon: "/icon.svg",
     badge: "/icon.svg",

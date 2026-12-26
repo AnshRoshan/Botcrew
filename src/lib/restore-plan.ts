@@ -83,7 +83,7 @@ export type RestorePlan = {
 export function buildRestorePlan(input: unknown, now = new Date()): RestorePlan {
   const body = record(input, "Export");
   if (body.kind !== "arova-export" || (body.version !== 1 && body.version !== 2) || body.mode !== "full") {
-    return fail("Export", "a supported full Arova v1 or v2 JSON export is required; audit exports cannot be restored.");
+    return fail("Export", "a supported full Botcrew v1 or v2 JSON export is required; audit exports cannot be restored.");
   }
   const workspace = record(body.workspace, "workspace");
   const title = nonempty(workspace.name, "Imported workspace", "workspace.name").trim();

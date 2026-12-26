@@ -2,7 +2,7 @@
 
 ## The problem
 
-Arova can record a run but cannot tell anyone outside the browser that it happened. The market brief
+Botcrew can record a run but cannot tell anyone outside the browser that it happened. The market brief
 (§8) ranks this as the first distribution gap: every hosted competitor has Slack/Teams/WhatsApp/voice,
 and every self-host competitor has 20–50 adapters. A colleague who only reads Slack never sees the
 result of a routine.

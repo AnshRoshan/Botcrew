@@ -27,7 +27,7 @@ export async function persistVerifiedSignIn(database: Pick<typeof db, "transacti
   const { issuer, identity } = input;
   try {
     return await database.transaction(async (tx): Promise<Result> => {
-      // Arova application namespace (AROV, slot 1). No session/user/workspace write on a denied path.
+      // Botcrew application namespace (AROV, slot 1). No session/user/workspace write on a denied path.
       await lockMembershipMutations(tx);
       const [known] = await tx.select({ id: users.id }).from(users)
         .where(and(eq(users.issuer, issuer), eq(users.subject, identity.subject))).limit(1);

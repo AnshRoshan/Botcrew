@@ -228,7 +228,7 @@ export function canConsult(consultedIds: string[], maxHops: number): boolean {
 /** The peer is a specialist answering one question, not a chatbot continuing the thread. */
 export function buildPeerPrompt(peer: RosterAgent & { name: string }, question: string, askerName: string): string {
   return withProvenance([
-    `You are ${peer.name}, ${peer.role}, in the Arova workspace. ${peer.instructions}`,
+    `You are ${peer.name}, ${peer.role}, in the Botcrew workspace. ${peer.instructions}`,
     `${askerName} is consulting you on one question as part of a larger answer.`,
     "Answer only that question from your own expertise, in 160 words or fewer. Do not greet, do not ask for context you could assume.",
     "You have no browser, filesystem, connected apps, or tool execution. Never claim to have looked anything up or performed an action. Say plainly when something cannot be verified.",

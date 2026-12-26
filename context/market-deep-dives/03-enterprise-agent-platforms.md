@@ -19,7 +19,7 @@ Sources: https://docs.cloud.google.com/gemini-enterprise-agent-platform/govern �
 
 - Strongest policy architecture in cluster: SPIFFE agent IDs, mTLS/DPoP, Agent Registry, Agent Gateway, default-deny unified access policies, Model Armor scanning prompts **and tool responses**, plain-language semantic governance, custom authorization engines, isolated sandbox sessions, Memory Bank, AutoRaters, online eval, synthetic simulation, unified trace/topology. VERIFIED.
 - Business edition starts around $21/seat/month; Standard/Plus add residency/CMEK/VPC-SC/audit/regulatory controls; grounding pricing is explicit. VERIFIED.
-- This is a platform stack Arova should study, not become.
+- This is a platform stack Botcrew should study, not become.
 
 ### AWS Bedrock AgentCore
 Sources: https://aws.amazon.com/bedrock/agentcore/pricing/ · https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/registry.html · https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-a2a.html
@@ -55,7 +55,7 @@ Source: https://writer.com/plans/
 
 - Sells governance/observability/auditability, orchestration/approvals and Knowledge Graph, but is a content-workflow product rather than a general agent control plane. DOCUMENTED.
 
-## 80/20 architecture for Arova
+## 80/20 architecture for Botcrew
 
 Do **not** adopt the enterprise stack. Adopt the seven minimal primitives:
 
@@ -72,4 +72,4 @@ Do **not** adopt the enterprise stack. Adopt the seven minimal primitives:
 - Rails: AWS AgentCore policy/registry/gateway concepts, Google A2A/MCP interoperability.
 - Competitors for the work surface: Microsoft, Google, Salesforce, ServiceNow EmployeeWorks, Writer.
 - Separate lane: Sierra (customer-facing CX).
-- Prerequisite: none of the enterprise patterns matter without real auth and a principal. Arova's biggest blocker is not policy grammar; it is principal identity.
+- Prerequisite: none of the enterprise patterns matter without real auth and a principal. Botcrew's biggest blocker is not policy grammar; it is principal identity.

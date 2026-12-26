@@ -38,7 +38,7 @@ The working position is **self-host first** (D-19): free software plus the opera
 
 ## Brand Commitments
 
-Named Arova, with a calm, plain-spoken voice in its own copy ("Make room for the work that matters", "Arova can make mistakes. Review important actions."). DM Sans body and Manrope headings are incumbent and stay unless the user replaces them.
+Named Botcrew, with a calm, plain-spoken voice in its own copy ("Make room for the work that matters", "Botcrew can make mistakes. Review important actions."). DM Sans body and Manrope headings are incumbent and stay unless the user replaces them.
 
 ## Evidence on Hand
 

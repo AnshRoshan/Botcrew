@@ -44,7 +44,7 @@ function main(args: string[]): number {
     const report = installationPreflight(readConfiguration(args.includes("--env-only")));
     if (args.includes("--json")) console.log(JSON.stringify(report, null, 2));
     else {
-      console.log("Arova installation doctor — configuration only");
+      console.log("Botcrew installation doctor — configuration only");
       console.log("No credentials, endpoints, or environment values are printed. No runtime checks or fixes were attempted.\n");
       for (const row of report.checks) console.log(`${row.id.padEnd(16)} ${row.state.padEnd(22)} ${row.blocker ? "[BLOCKER] " : ""}${row.nextCheck}`);
       console.log(`\nRequired configuration blockers: ${report.blockers}. Configured-unverified is not production readiness.`);

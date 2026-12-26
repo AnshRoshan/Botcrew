@@ -4,11 +4,11 @@
 
 ## Goal
 
-A fresh developer can get Arova running locally with a database this project owns, pass every gate, create an empty workspace, and verify the real app in a browser without the agent ever reading or creating a secret.
+A fresh developer can get Botcrew running locally with a database this project owns, pass every gate, create an empty workspace, and verify the real app in a browser without the agent ever reading or creating a secret.
 
 Measurable first-run success:
 1. `npm run typecheck`, `npm test`, `npm run lint` and `npm run build` pass.
-2. `npx drizzle-kit push` creates exactly Arova's 15 tables in a verified owned database.
+2. `npx drizzle-kit push` creates exactly Botcrew's 15 tables in a verified owned database.
 3. `GET /api/health` returns 200 `{ok:true}`.
 4. Opening `http://localhost:3000` creates one empty workspace and no sample agents.
 5. `GET /api/board` returns a workspace with zero agents, messages, routines and runs.
@@ -63,7 +63,7 @@ Implement `npm run db:check` as a small Node script that connects using `DATABAS
 3. classify the database as `empty`, `arova-only`, or `foreign`;
 4. exit non-zero for `foreign`.
 
-Expected Arova tables after the existing schema is pushed:
+Expected Botcrew tables after the existing schema is pushed:
 `workspaces`, `teams`, `agents`, `messages`, `routines`, `runs`, `run_steps`, `approvals`, `connections`, `sandboxes`, `events`, `model_usage`, `delegations`, `memories`, `triggers`.
 
 `arova-only` means every existing public table is on that list. `empty` means no public tables. `foreign` means any table outside the list. The script must never run `DROP`, truncate, alter data, or use `--force`.

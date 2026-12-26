@@ -64,7 +64,7 @@ const selected = await read(`(() => {
 await wait(1200);
 const readReport = () => read(`(() => {
   const entries = [...document.querySelectorAll('.entry')];
-  const entry = entries.find(el => /Arova is a workspace/.test(el.textContent || ""));
+  const entry = entries.find(el => /Botcrew is a workspace/.test(el.textContent || ""));
   if (!entry) return { found: false, entries: entries.length };
   const hints = [...entry.querySelectorAll('.hint')].map(el => ({ text: el.textContent.trim(), color: getComputedStyle(el).color }));
   return {

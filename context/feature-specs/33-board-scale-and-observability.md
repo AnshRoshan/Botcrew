@@ -10,7 +10,7 @@ Measurable: a board read returns a bounded page (default 50 messages per open th
 
 ## Why now
 
-Every reviewed product operates at real volume; Arova currently returns every message, memory and trigger row per workspace. The 2026-10-20 sync already flagged pagination as the first thing that will hurt a real workspace. Observability is also how Arova proves its accountability claim.
+Every reviewed product operates at real volume; Botcrew currently returns every message, memory and trigger row per workspace. The 2026-10-20 sync already flagged pagination as the first thing that will hurt a real workspace. Observability is also how Botcrew proves its accountability claim.
 
 ## Scope
 

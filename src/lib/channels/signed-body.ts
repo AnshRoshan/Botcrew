@@ -1,4 +1,4 @@
-// These endpoints carry normalized JSON text events, never attachment bytes. This is Arova's
+// These endpoints carry normalized JSON text events, never attachment bytes. This is Botcrew's
 // generous envelope allowance, not a claim about any provider's maximum delivery size.
 export const MAX_SIGNED_WEBHOOK_BYTES = 1024 * 1024;
 

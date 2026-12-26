@@ -41,12 +41,12 @@ try {
   console.log(`db:check — public tables (${names.length}): ${names.join(", ") || "(none)"}`);
 
   if (ownership === "empty") {
-    console.log("db:check — EMPTY: no public tables. A push creates Arova's schema.");
+    console.log("db:check — EMPTY: no public tables. A push creates Botcrew's schema.");
   } else if (ownership === "arova-only") {
-    console.log(`db:check — AROVA-ONLY: every table is Arova's${missing.length ? ` (missing: ${missing.join(", ")})` : " (schema complete)"}.`);
+    console.log(`db:check — AROVA-ONLY: every table is Botcrew's${missing.length ? ` (missing: ${missing.join(", ")})` : " (schema complete)"}.`);
   } else {
     const foreign = names.filter((name) => !(AROVA_TABLES as readonly string[]).includes(name));
-    console.error(`db:check — FOREIGN: table(s) Arova does not own: ${foreign.join(", ")}.`);
+    console.error(`db:check — FOREIGN: table(s) Botcrew does not own: ${foreign.join(", ")}.`);
     console.error("db:check — refusing. Point DATABASE_URL at a database this project owns; never push here.");
     process.exit(1);
   }

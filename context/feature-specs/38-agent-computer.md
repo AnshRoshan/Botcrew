@@ -12,7 +12,7 @@ Measurable: a seat opens an allowed page, takes a screenshot, saves a file, and 
 
 ## Why now
 
-The market treats a per-agent computer as the defining capability: Grok Bot, OpenAI Dots, OpenMuse, OpenBot, OpenDots, Genspark, Claude Cowork (files/Chrome), Devin/OpenHands (dev sandboxes). Arova's `sandbox.ts` deliberately refuses; that is honest but it caps the product at conversation and prompt-level tools. This spec closes the gap without building a browser or a VM fleet.
+The market treats a per-agent computer as the defining capability: Grok Bot, OpenAI Dots, OpenMuse, OpenBot, OpenDots, Genspark, Claude Cowork (files/Chrome), Devin/OpenHands (dev sandboxes). Botcrew's `sandbox.ts` deliberately refuses; that is honest but it caps the product at conversation and prompt-level tools. This spec closes the gap without building a browser or a VM fleet.
 
 ## Scope
 
@@ -40,7 +40,7 @@ Computer panel with live screen, browser URL, files, terminal output, activity f
 
 ## Deep-research amendments (2026-10-20)
 
-- Market computers are not one design: Grok shares one per user, Cowork is ephemeral per session, OpenBot uses one per Bot, Cursor/E2B use microVMs, Browserbase supplies managed takeover. Arova must name its isolation model explicitly.
+- Market computers are not one design: Grok shares one per user, Cowork is ephemeral per session, OpenBot uses one per Bot, Cursor/E2B use microVMs, Browserbase supplies managed takeover. Botcrew must name its isolation model explicitly.
 - **Never use Grok Bot's shared user-wide browser/files as the target model.** Use one session per workspace+seat, with an isolated profile, TTL and no inherited credentials by default.
 - Local adapter: Docker container with browser + files; shell off by default.
 - Production adapter: E2B for terminal/files, Browserbase only when managed browser/takeover is required. Daytona's OSS repository is archived, so keep it contract-fallback only.

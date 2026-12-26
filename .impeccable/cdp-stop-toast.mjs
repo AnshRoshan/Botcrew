@@ -63,7 +63,7 @@ const typed = await read(`(() => {
   const textarea = document.querySelector('.composer textarea');
   if (!textarea) return false;
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-  setter.call(textarea, 'Research Arova and cite what you find.');
+  setter.call(textarea, 'Research Botcrew and cite what you find.');
   textarea.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 })()`);

@@ -12,7 +12,7 @@ Research date: **2026-10-20**. Labels: **D** documented from vendor source · **
 - Allow once / always allow / deny; independent Auto Review model; unattended approvals expire around 10 minutes. Enterprise controls: org enable, network controls, team secrets, action recording (90 days), OTel, MCP allowlist, audit, SCIM, admin computer kill. ISO 27001/42001 claimed; default residency is US. D
 - No Grok Bot API/BYOK; only connectors/MCP allowlist. I
 
-**Correction to first pass:** the market's headline agent computer is not necessarily one computer per agent. Grok Bot explicitly shares one computer across a user's Bots and warns about it. Arova's per-seat isolation is therefore a genuine differentiator—if it exists. **Do not copy:** gating real controls behind enterprise plans.
+**Correction to first pass:** the market's headline agent computer is not necessarily one computer per agent. Grok Bot explicitly shares one computer across a user's Bots and warns about it. Botcrew's per-seat isolation is therefore a genuine differentiator—if it exists. **Do not copy:** gating real controls behind enterprise plans.
 
 ## OpenAI Dots
 
@@ -82,4 +82,4 @@ Research date: **2026-10-20**. Labels: **D** documented from vendor source · **
 6. Approval is mode-aware: act alone / pre-approved / ask / hand off, not a generic yes/no.
 7. Unattended approvals must expire (Grok Bot ~10 min is a useful default).
 8. Add Test Run + Pending Confirmation before full automation.
-9. Do not copy enterprise-only governance. Arova should ship core policy/audit/self-hosted by default.
+9. Do not copy enterprise-only governance. Botcrew should ship core policy/audit/self-hosted by default.

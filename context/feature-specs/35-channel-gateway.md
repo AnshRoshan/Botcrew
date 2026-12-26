@@ -12,7 +12,7 @@ Measurable: a Slack mention of the org's handle creates a channel post and a bri
 
 ## Why now
 
-The market meets users where they work: OpenDots ships Slack and calls, OpenClaw ships 20+ channels, Lindy ships Slack/email/phone, Dots notifies across ChatGPT surfaces. Arova's only external ingress is a bearer-token HTTP trigger; a web tab is not a channel strategy.
+The market meets users where they work: OpenDots ships Slack and calls, OpenClaw ships 20+ channels, Lindy ships Slack/email/phone, Dots notifies across ChatGPT surfaces. Botcrew's only external ingress is a bearer-token HTTP trigger; a web tab is not a channel strategy.
 
 ## Scope
 
@@ -43,7 +43,7 @@ Integrations pane: connection status, install/connect, sender allow-list, org ma
 ## Deep-research amendments (2026-10-20)
 
 - Every external message is untrusted input and must be wrapped/annotated before becoming a prompt (`market-deep-dives/05`, Cowork exfiltration incident).
-- Guard writes in **all** surfaces. Lindy's channel-boundary gap—shared Slack guarded while DM/web/SMS are not—is an anti-pattern Arova must not repeat.
+- Guard writes in **all** surfaces. Lindy's channel-boundary gap—shared Slack guarded while DM/web/SMS are not—is an anti-pattern Botcrew must not repeat.
 - Approval buttons and pause/cancel links are part of the channel adapter, not an afterthought.
 - Preserve per-channel thread context and map each external thread to the org channel; Dots/OpenDots prove continuity matters.
 - Verify provider signatures and event IDs; store external delivery IDs for idempotency and status.

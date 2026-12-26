@@ -54,7 +54,7 @@ verification that never happened.
   answer cites `[1]`, `[3]` and invents `[9]` → stored metadata `sources` indices `[1,2,3]` with URLs
   a/b/c in discovery order, `citations {cited:[1,3], unresolved:[9], uncited:[2]}`, both tool calls
   audited, report survives reload. Script: `.impeccable/citation-proof.mjs`.
-- Real Chrome, 1440×900 and 390×844: `Sources: [1] Arova docs · [2] Arova notes · [3] Arova pricing`,
+- Real Chrome, 1440×900 and 390×844: `Sources: [1] Botcrew docs · [2] Botcrew notes · [3] Botcrew pricing`,
   the `[9]` warning in `rgb(232,178,92)` (the waiting token), no horizontal overflow, `CONSOLE: []`.
   Script: `.impeccable/cdp-citations.mjs`.
 - A real search provider and a vendor model remain unverified here (no key), exactly as spec 21 records.

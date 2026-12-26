@@ -151,7 +151,7 @@ Correctness policy: **budget exhaustion mid-brief must post a visible row naming
 - **A reasoning block is not always leading.** The report post opens with its own attribution line, so `splitReasoning`'s anchored regex left the raw `<think>`/`</think>` tags inside what the reader was shown as the answer. It now finds a *closed* block anywhere and keeps every block folded; an *unclosed* block still only counts at the front, because "Use `<think>` to wrap notes" is prose, not reasoning. `markdown.test.ts` pins both halves.
 
 ## D-16: memory, a turn ceiling that means it, a denial breaker, and an inbound brief — 2026-10-01
-Trigger: the parity study (`context/feature-parity.md`) ranked the gaps between Arova and Grok / OpenAI Dots, and the user said to close them all. Three of the four were buildable inside this repo; the fourth (real tool execution) needs infrastructure the user has not chosen, so it stays refused rather than faked.
+Trigger: the parity study (`context/feature-parity.md`) ranked the gaps between Botcrew and Grok / OpenAI Dots, and the user said to close them all. Three of the four were buildable inside this repo; the fourth (real tool execution) needs infrastructure the user has not chosen, so it stays refused rather than faked.
 
 Options considered (memory): per-seat private memory / one global workspace memory / **org-scoped notes over the channel**. Chosen: org-scoped, because the user's own words were "each organization should have its own memory… should not lead to other places", and because the channel is the only place in the product that already produces attributable claims worth keeping.
 Lost alternative: vector embeddings — `vector` is not available on this Postgres (probed), so a semantic claim would need a server package the user has not agreed to. `to_tsvector` + a GIN expression index is zero-dependency and honest, and the UI says "keyword" rather than implying understanding.
@@ -175,7 +175,7 @@ Reversibility: memory is one table and one retrieval call in `planReply`; the ce
 ## D-17: the OpenBot reference, the three steals, and the sign-in shape — 2026-10-01
 Trigger: the user asked to check "openclaw", but the link was `github.com/CopilotKit/openbot` = **OpenBot** (a different project from the `openclaw` lobster assistant). When a name and a URL disagree, the URL wins and the difference is said out loud. Read from the repo/docs, not press, so `context/feature-parity.md` gained a third dated section (§7).
 
-The verdict given to the user: neither side is "far better" — they win opposite halves. OpenBot (and Dots/Grok behind it) is the better **product** (real computers, browsers, shells, accounts = substrate); Arova is the better **argument** (orgs, reporting lines, consult/handoff with per-hop rows, the durable channel, per-seat budgets, any-endpoint = structure). OpenBot has **no** agent-to-agent structure, so the §4 lead survives the third reference. "Far better and not implementable here": the per-Bot container — needs a Docker supervisor and an accepted risk class, so it stays §5.5, refused not faked.
+The verdict given to the user: neither side is "far better" — they win opposite halves. OpenBot (and Dots/Grok behind it) is the better **product** (real computers, browsers, shells, accounts = substrate); Botcrew is the better **argument** (orgs, reporting lines, consult/handoff with per-hop rows, the durable channel, per-seat budgets, any-endpoint = structure). OpenBot has **no** agent-to-agent structure, so the §4 lead survives the third reference. "Far better and not implementable here": the per-Bot container — needs a Docker supervisor and an accepted risk class, so it stays §5.5, refused not faked.
 
 **The three steals** were chosen by "small, testable, no dependency, no credentials" and built together as Feature 14 (spec `14-openbot-steals.md`), one unit each, failing test first:
 - Standing **provenance sentence** (`src/lib/provenance.ts`), appended after seat instructions and skills by the deployment, so no seat can argue it away — the OpenBot platform-wide block.
@@ -204,26 +204,26 @@ Reversibility: every change is inside `globals.css` + `identity.test.ts` + docs;
 Correctness policy: unchanged — colour still only ever means interaction, a stored state, an identity, or a room; nothing added implies an action the server did not record. Evidence: `.impeccable/shots-before/` vs `.impeccable/shots-after/` (same workspace, per-file md5, `CONSOLE: []`, no overflow at 1440×900 or 390×844).
 
 ## D-19: self-host first; do not invent a hosted price — 2026-10-28
-Trigger: the market brief rev 2 (`context/feature-parity.md` §0, §6). Hosted "agent with its own computer" is now a commodity at $15–200/user/mo, and the first agent is usually bundled into a plan the buyer already has (Dots, Duet, Spark, Muse). The unserved position is governed, attributable multi-agent work for a small team that owns the stack; Arova already has the structure and record, and has no billing, no multi-tenant SaaS and no hosted price.
+Trigger: the market brief rev 2 (`context/feature-parity.md` §0, §6). Hosted "agent with its own computer" is now a commodity at $15–200/user/mo, and the first agent is usually bundled into a plan the buyer already has (Dots, Duet, Spark, Muse). The unserved position is governed, attributable multi-agent work for a small team that owns the stack; Botcrew already has the structure and record, and has no billing, no multi-tenant SaaS and no hosted price.
 
 Options considered: (A) **self-host first**, free software plus the operator's model/server cost, no hosted price until a hosted product exists; (B) hosted SaaS now, which needs billing, quotas, row-level isolation, production auth and a support desk before the first customer; (C) both at once, which is two products and one team. Chosen: A.
 
-Why not B: it enters a market where the marginal price of the first agent is zero inside an existing plan, while Arova's substrate (no computer, no connectors) is behind. Why not C: the same focus problem, plus two auth models to keep honest. A is reversible: the app is already a single-operator workspace with a cookie/session boundary, and a hosted pilot can be added later without changing the domain model.
+Why not B: it enters a market where the marginal price of the first agent is zero inside an existing plan, while Botcrew's substrate (no computer, no connectors) is behind. Why not C: the same focus problem, plus two auth models to keep honest. A is reversible: the app is already a single-operator workspace with a cookie/session boundary, and a hosted pilot can be added later without changing the domain model.
 
 Root `OpenDots` decision D-30 (self-host tool vs hosted service) remains the owner's call; this is the working answer that lets the product move without inventing billing. Reverses when: a paid hosted pilot is requested, or self-host adoption produces a support demand the operator wants to productize, or the kill criteria in §6.5 fire.
 Evidence: market brief §0–§6; `README.md` runbook is already a self-host path; no billing schema or price in the tree.
 
 ## D-20: channels are a contract, not an OAuth project — 2026-10-28
-Trigger: the market brief ranks external channels as the first distribution gap. Every hosted competitor has Slack/Teams/WhatsApp/voice; Arova had only the browser.
+Trigger: the market brief ranks external channels as the first distribution gap. Every hosted competitor has Slack/Teams/WhatsApp/voice; Botcrew had only the browser.
 
-Options considered: (A) **generic HTTPS webhook + per-channel inbound token**, which Slack incoming webhooks satisfy without an OAuth install; (B) Slack Events API/OAuth install first, which needs an app, credentials and a verification flow; (C) pull-only notifications (the user checks Arova), which does not close the gap. Chosen: A.
+Options considered: (A) **generic HTTPS webhook + per-channel inbound token**, which Slack incoming webhooks satisfy without an OAuth install; (B) Slack Events API/OAuth install first, which needs an app, credentials and a verification flow; (C) pull-only notifications (the user checks Botcrew), which does not close the gap. Chosen: A.
 
 Why: it is a real delivery path today, with the same SSRF policy as `web_fetch`, a delivery ledger and a token scoped to one org. Slack/Teams/Telegram/email become adapters behind the contract. Cost: one `channels` table, one `channel_deliveries` ledger, one inbound route, and a best-effort `notifyChannels` hook on routine/brief completion and approval requests. Delivery failure never changes the run's status; it is a row and a `lastError`.
 
 Reversibility: delete the table/route/hook; the run/audit path is unchanged. Evidence: spec 16; `src/lib/channels.ts` 9 tests; live `DELIVERED` (httpbin.org), live `FAILED` (example.com 405), inbound run + 429 cooldown.
 
 ## D-21: an eval is a substring check, not a model judge — 2026-10-28
-Trigger: the market brief's reliability evidence (OSWorld 1.0 63.5% vs human 72.36%; OSWorld 2.0 ~44% long-horizon). Arova had no measurement of its own, so "honest" was a design claim.
+Trigger: the market brief's reliability evidence (OSWorld 1.0 63.5% vs human 72.36%; OSWorld 2.0 ~44% long-horizon). Botcrew had no measurement of its own, so "honest" was a design claim.
 
 Options considered: (A) **one prompt, one expected fragment, a case-insensitive substring score**; (B) an LLM judge, which adds a second model call, a second bill and an unreplayable opinion; (C) no harness until a full golden-task suite exists. Chosen: A.
 
@@ -232,7 +232,7 @@ Why: it is cheap, replayable and exactly as narrow as it looks; the UI says "sub
 Cost: one `eval_tasks` table, one `eval_results` table, one action, one UI tab. Reversibility: delete the tables/action/UI; no existing path depends on them. Evidence: spec 17; `src/lib/evals.ts` 4 tests; live `SKIPPED` with no model key and a stored audit run.
 
 ## D-22: the registry is a read model with exact SQL aggregates — 2026-10-28
-Trigger: Agent 365 proves that observe/govern/secure is a paid layer; Arova had the rows and no view. The board's run/approval windows are 60 rows, which would undercount.
+Trigger: Agent 365 proves that observe/govern/secure is a paid layer; Botcrew had the rows and no view. The board's run/approval windows are 60 rows, which would undercount.
 
 Options considered: (A) **a read model over existing tables with exact group-by aggregates**; (B) reuse the board's 60-row window, which is cheap but lies about counts; (C) a materialized `registry` table, which is a second source of truth and goes stale; (D) a health score, which invents a judgement the data cannot support. Chosen: A.
 
@@ -241,7 +241,7 @@ Why: no new table, no score, no fabricated time — an agent with no run says "n
 Cost: one pure module, one board query group, one Settings tab. Reversibility: remove the module/query/tab; no write path changes. Evidence: spec 18; `src/lib/registry.ts` 4 tests; live registry matched the runs created by the eval and inbound tests.
 
 ## D-23: local-os is an opt-in execution provider, never a desktop — 2026-10-28
-Trigger: the market/sandbox research on Claude Code's `@anthropic-ai/sandbox-runtime`, and the user's "implement all these stuff". The package is Apache-2.0, wraps arbitrary processes with Seatbelt/bubblewrap/WFP, and needs no Docker or VM. It can close the "the agent cannot run anything" gap for a self-hosted Arova without an E2B key.
+Trigger: the market/sandbox research on Claude Code's `@anthropic-ai/sandbox-runtime`, and the user's "implement all these stuff". The package is Apache-2.0, wraps arbitrary processes with Seatbelt/bubblewrap/WFP, and needs no Docker or VM. It can close the "the agent cannot run anything" gap for a self-hosted Botcrew without an E2B key.
 
 Options considered: (A) **opt-in `local-os` provider behind the existing `SandboxProvider` slot**, default off, shell/files only; (B) make it the default provider; (C) keep E2B-only until the desktop works; (D) wrap the model's own tool calls in it. Chosen: A.
 
@@ -249,7 +249,7 @@ Why not B: a shell on the host is high risk; enabling it by default would surpri
 
 Implementation: `LocalOsSandboxProvider` capabilities `{graphical:false, pty:true, snapshots:false, takeover:false, persistentHome:true, multiScreen:false}`; per-agent workspace under `.arova/sandboxes/<agentId>`; server-side `srt-settings.json`; network allowlist empty by default; `.env`/credentials denied by path; CLI run through `process.execPath`, not a host shell; `browser`/`stream` refuse; `runSandboxCommand` is a real run + step + audit; `AROVA_SANDBOX_PROVIDER=local-os` turns it on.
 
-Why not the library API: the CLI is one process per command and avoids a global `SandboxManager` lifecycle; the provider can move to the library later if concurrency demands it. Why not a browser: srt can wrap a headless Chromium only with its own sandbox disabled, macOS Chromium is currently broken, and Arova's desktop tier needs GUI/view/takeover anyway.
+Why not the library API: the CLI is one process per command and avoids a global `SandboxManager` lifecycle; the provider can move to the library later if concurrency demands it. Why not a browser: srt can wrap a headless Chromium only with its own sandbox disabled, macOS Chromium is currently broken, and Botcrew's desktop tier needs GUI/view/takeover anyway.
 
 Cost: one module, one action, one Integrations tab, one test file. Reversibility: unset the env var; the provider is inert, and `disable` is a config change. Evidence: spec 19; `src/lib/sandbox.test.ts` 9 tests; live fail-closed refusal on Windows; config schema accepted; direct WSL2 bwrap primitive passed. A successful command on this host is still unverified until the one-time `npx srt windows-install`.
 

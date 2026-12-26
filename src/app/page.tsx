@@ -1266,13 +1266,13 @@ export default function Workbench() {
 
   if (loading) return <div style={{ display: "grid", placeItems: "center", height: "100dvh" }}><span className="mark"><Sparkles size={15} /></span><p style={{ color: "var(--ink-2)", fontSize: 13, marginTop: 12 }}>Opening your workspace…</p></div>;
   if (!data && signInProviders !== null) return <main className="blank" style={{ margin: "clamp(16px, 6vw, 64px) auto", maxWidth: 480 }} aria-labelledby="signin-heading">
-    <h1 id="signin-heading">Sign in to Arova</h1>
+    <h1 id="signin-heading">Sign in to Botcrew</h1>
     {authNotice && <p role="alert">{authNotice}</p>}
     <p>{signInProviders.length ? "Sign in to open your workspace." : "Sign-in is required, but no provider is configured. Ask your administrator to enable a sign-in provider."}</p>
     {signInProviders.length > 0 && <div className="blank-actions">{signInProviders.map(p => <a key={p.name} className="primary" href={`/api/auth/start?provider=${encodeURIComponent(p.name)}`}>Sign in with {p.label}</a>)}</div>}
     {!signInProviders.length && <button className="ghost" onClick={() => { setLoading(true); void load(); }}>Check again</button>}
   </main>;
-  if (!data) return <div className="blank" style={{ margin: 40 }}><h3>Arova could not open</h3><p>{toast ?? "The workspace did not load."}</p><button className="primary" onClick={load}>Try again</button></div>;
+  if (!data) return <div className="blank" style={{ margin: 40 }}><h3>Botcrew could not open</h3><p>{toast ?? "The workspace did not load."}</p><button className="primary" onClick={load}>Try again</button></div>;
 
   const realRuns = data.runs.filter(r => !isSample(r));
   const upcoming = data.routines.filter(r => r.enabled && r.nextRunAt && new Date(r.nextRunAt).getTime() > nowMs).sort((x, y) => String(x.nextRunAt).localeCompare(String(y.nextRunAt))).slice(0, 5);
@@ -1369,7 +1369,7 @@ export default function Workbench() {
       if (item.right > frame.right - 2) dock.scrollLeft += item.right - frame.right + 2;
       else if (item.left < frame.left + 2) dock.scrollLeft -= frame.left + 2 - item.left;
     }}>
-      <button className="rail-logo" title={`Arova · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path d="M3 25 15 4h4l10 21h-6L16.5 11 9 25ZM12.6 22l2.4-4.4h5l2.1 4.4Z" fill="currentColor" /></svg><span>Arova</span></button>
+      <button className="rail-logo" title={`Botcrew · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><Bot size={29} aria-hidden="true" /><span>Botcrew</span></button>
       <div className="rail-items">
         {railItems.map(item => <button key={item.id} className={`rail-btn ${section === item.id ? "on" : ""}`} style={{ ["--sec" as string]: sectionColor(item.id) }} title={item.label} aria-label={item.label} aria-current={section === item.id ? "page" : undefined} onClick={e => goSection(item.id, e.currentTarget)}>
           <item.icon size={19} strokeWidth={1.8} />

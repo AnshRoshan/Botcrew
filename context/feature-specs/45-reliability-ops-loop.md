@@ -4,7 +4,7 @@
 owner's cron/CI call).**
 
 **Problem.** The 2026 reliability playbook is continuous evals — pass rate plus revision rate as
-the dashboard pair, a regression gate in CI, incidents promoted into the suite. Arova's suites ran
+the dashboard pair, a regression gate in CI, incidents promoted into the suite. Botcrew's suites ran
 on demand and kept only their latest counts, so "honest by design" was still not "honest and
 measured".
 

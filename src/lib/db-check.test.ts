@@ -4,7 +4,7 @@ import { AROVA_TABLES, classifyTables, missingArovaTables } from "./db-check.ts"
 
 /**
  * Spec 25b: before any `drizzle-kit push`, the target database must be proven ours.
- * `empty` = no public tables; `arova-only` = every existing table is one Arova owns;
+ * `empty` = no public tables; `arova-only` = every existing table is one Botcrew owns;
  * `foreign` = anything else. `foreign` must refuse the push; the classifier is the
  * decision, and this file is where its meaning is pinned.
  */
@@ -25,13 +25,13 @@ test("no public tables is empty", () => {
   assert.equal(classifyTables([]), "empty");
 });
 
-test("every table on the Arova list is arova-only — all 15 or a pushed subset", () => {
+test("every table on the Botcrew list is arova-only — all 15 or a pushed subset", () => {
   assert.equal(classifyTables([...AROVA_TABLES]), "arova-only");
   assert.equal(classifyTables(["workspaces", "agents"]), "arova-only");
   assert.equal(classifyTables(["workspaces"]), "arova-only");
 });
 
-test("any table outside the list is foreign — even one, even alongside Arova tables", () => {
+test("any table outside the list is foreign — even one, even alongside Botcrew tables", () => {
   assert.equal(classifyTables(["app_users"]), "foreign");
   assert.equal(classifyTables([...AROVA_TABLES, "app_db_leftovers"]), "foreign");
 });

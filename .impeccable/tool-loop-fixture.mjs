@@ -18,12 +18,12 @@ const DELAY_MS = 1200;
 const stats = { calls: 0, delayed: 0, aborted: 0 };
 const RESULTS = {
   one: [
-    { title: "Arova docs", url: "https://example.com/a", content: "Arova is a workspace for named agents." },
-    { title: "Arova notes", url: "https://example.com/b", content: "Notes on the bench." },
+    { title: "Botcrew docs", url: "https://example.com/a", content: "Botcrew is a workspace for named agents." },
+    { title: "Botcrew notes", url: "https://example.com/b", content: "Notes on the bench." },
   ],
   two: [
-    { title: "Arova pricing", url: "https://example.com/c", content: "Pricing is unannounced." },
-    { title: "Arova docs", url: "https://example.com/a", content: "Arova is a workspace for named agents." },
+    { title: "Botcrew pricing", url: "https://example.com/c", content: "Pricing is unannounced." },
+    { title: "Botcrew docs", url: "https://example.com/a", content: "Botcrew is a workspace for named agents." },
   ],
 };
 const server = createServer((request, response) => {
@@ -68,7 +68,7 @@ const server = createServer((request, response) => {
               }
             : {
                 id: "fixture", object: "chat.completion",
-                choices: [{ index: 0, message: { role: "assistant", content: "Arova is a workspace [1]. Pricing is unannounced [3]. Nothing supports [9]." }, finish_reason: "stop" }],
+                choices: [{ index: 0, message: { role: "assistant", content: "Botcrew is a workspace [1]. Pricing is unannounced [3]. Nothing supports [9]." }, finish_reason: "stop" }],
                 usage: { prompt_tokens: 140, completion_tokens: 20 },
               };
         // The loop's later turns wait, so a reader's Stop has a real window to abort one in flight.

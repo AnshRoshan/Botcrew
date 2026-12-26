@@ -3,7 +3,7 @@
 **Status: SHIPPED 2026-11-23 (roles, retention UI, sign-in enforcement; scheduled audit export
 joins the digest in a later slice).**
 
-**Problem.** Agent 365 sells governance at $15/user/mo; Arova had two roles, env-only retention,
+**Problem.** Agent 365 sells governance at $15/user/mo; Botcrew had two roles, env-only retention,
 and a demo cookie that could not be turned off.
 
 **Scope shipped.**
