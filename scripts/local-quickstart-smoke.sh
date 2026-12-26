@@ -126,6 +126,12 @@ for endpoint in ready health; do
     python3 -c 'import json,sys; assert json.load(sys.stdin) == {"ok": True}'
 done
 curl -fsS --max-time 15 http://127.0.0.1:3000/ >/dev/null
+# The runtime image must include and serve the full third-party font notices.
+for notice in README.txt dm-sans.txt jetbrains-mono.txt manrope.txt; do
+  curl -fsS --max-time 15 "http://127.0.0.1:3000/licenses/fonts/$notice" |
+    cmp - "public/licenses/fonts/$notice" || fail "font notice missing or changed: $notice"
+done
+echo "PASS exact font notices served by local runtime"
 [[ "$("${stack[@]}" exec -T -e PGCONNECT_TIMEOUT=5 db psql -X -v ON_ERROR_STOP=1 -U arova -d arova -Atqc 'SELECT count(*) FROM public.worker_heartbeats')" == 0 ]] || fail "worker heartbeat present"
 echo "PASS fresh local-only Compose overlay, host HTTP readiness/health/workbench and worker absent"
 
