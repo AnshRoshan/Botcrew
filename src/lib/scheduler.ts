@@ -121,11 +121,12 @@ export function nextRunAt(label: string, timeZone: string, after: Date | null): 
   const origin = partsOf(after, timeZone);
   if (!origin) return null;
   for (let day = 0; day < 400; day++) {
-    const probe = new Date(Date.UTC(origin.y, origin.mo - 1, origin.d + day, 12, 0));
-    const wall = partsOf(probe, timeZone);
-    if (!wall) return null;
-    if (schedule.weekdays && !schedule.weekdays.includes(wall.weekday)) continue;
-    const found = zonedToInstant(wall.y, wall.mo, wall.d, schedule.hour!, schedule.minute, timeZone);
+    // UTC carries the calendar fields only, rolling over month/year without
+    // applying an offset. Projecting this carrier into the target zone again
+    // would advance dates in UTC+12 to UTC+14 and could skip a weekly run.
+    const wall = new Date(Date.UTC(origin.y, origin.mo - 1, origin.d + day));
+    if (schedule.weekdays && !schedule.weekdays.includes(isoWeekday(wall.getTime()))) continue;
+    const found = zonedToInstant(wall.getUTCFullYear(), wall.getUTCMonth() + 1, wall.getUTCDate(), schedule.hour!, schedule.minute, timeZone);
     if (!found || !found.exact) continue; // a DST-absent wall clock: skip the day rather than invent it
     if (found.instant.getTime() > after.getTime()) return found.instant;
   }

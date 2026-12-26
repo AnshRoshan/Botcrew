@@ -109,3 +109,29 @@ test("enabling a routine requires a real next occurrence, unlike a preview", () 
   assert.equal(utc(routineNextRunAt("Every day at 8:00 AM", "Asia/Kolkata", now)), "2026-03-03T02:30:00.000Z");
   assert.equal(utc(routineNextRunAt("Every day at 2:30 AM", "America/New_York", at("2026-03-08T05:00:00Z"))), "2026-03-09T06:30:00.000Z");
 });
+
+test("next: do not skip today's wall-clock occurrence in UTC+12 through UTC+14", () => {
+  // Thursday 18:00 UTC is Friday 07:00 in Auckland (summer time).
+  const now = at("2026-01-01T18:00:00Z");
+  for (const label of ["Every day at 8:00 AM", "Weekdays at 8:00 AM", "Every Friday at 8:00 AM"]) {
+    assert.equal(utc(nextRunAt(label, "Pacific/Auckland", now)), "2026-01-01T19:00:00.000Z", label);
+  }
+  assert.equal(utc(routineNextRunAt("Every day at 9:00 AM", "Pacific/Kiritimati", at("2026-01-01T16:00:00Z"))), "2026-01-01T19:00:00.000Z");
+  assert.equal(utc(nextRunAt("Every day at 6:30 AM", "Pacific/Fiji", at("2026-01-01T18:00:00Z"))), "2026-01-01T18:30:00.000Z");
+});
+
+test("next: advancing local calendar days still respects midnight, weekends and strict-after", () => {
+  const due = at("2026-01-01T19:00:00Z");
+  assert.equal(utc(nextRunAt("Every day at 8:00 AM", "Pacific/Auckland", due)), "2026-01-02T19:00:00.000Z");
+  assert.equal(utc(nextRunAt("Weekdays at 8:00 AM", "Pacific/Auckland", due)), "2026-01-04T19:00:00.000Z");
+  assert.equal(utc(nextRunAt("Every Friday at 8:00 AM", "Pacific/Auckland", due)), "2026-01-08T19:00:00.000Z");
+  // Friday 23:00 UTC is Friday 11:00 in the westernmost fixed-offset zone.
+  assert.equal(utc(nextRunAt("Every day at 12:00 PM", "Etc/GMT+12", at("2026-01-02T23:00:00Z"))), "2026-01-03T00:00:00.000Z");
+});
+
+test("next: local month and year rollover in the same calendar", () => {
+  const due = at("2026-12-31T00:00:00Z"); // New Zealand local time: Dec 31, 13:00
+  assert.equal(utc(nextRunAt("Every day at 9:00 AM", "Pacific/Auckland", due)), "2026-12-31T20:00:00.000Z");
+  const lateJanuary = at("2026-01-31T00:00:00Z");
+  assert.equal(utc(nextRunAt("Every day at 9:00 AM", "Pacific/Kiritimati", lateJanuary)), "2026-01-31T19:00:00.000Z");
+});
