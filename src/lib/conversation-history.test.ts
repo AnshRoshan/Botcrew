@@ -17,3 +17,22 @@ test("cursor advances by scanned rows, even if a bounded page has no matches",as
  r=await readConversation({execute:async()=>({rows:[{id:C,text:"x",more:true}]})},A,{kind:"seat",subjectId:S,recordId:C,offset:0});
  assert.equal("record" in r&&r.record?.nextOffset,RECORD_CHUNK);
 });
+
+test("handoff is an explicit, single-conversation view with no search/cursor mixing",()=>{
+  const request=(extra:Record<string,string>)=>historyRequest(new URLSearchParams({kind:"seat",subjectId:S,view:"handoff",...extra}));
+  assert.ok(request({}).success);
+  for(const extra of [{q:"secret"},{view:"all"},{recordId:C},{beforeId:C},{offset:"5"},{kind:"all"}] as Record<string,string>[])assert.equal(request(extra).success,false);
+});
+test("handoff is chronological, bounded and plain text; only projected fields and partial status leave the reader",async()=>{
+  const rows=Array.from({length:21},(_,i)=>({role:i%2===0?"assistant":"user",createdAt:new Date(Date.UTC(2025,0,1,3,0,30-i)),text:i===0?"🟪".repeat(2001):i===1?"draft\u001b\u202e note":"row "+i,partial:i===1, secretMetadata:"NEVER_INCLUDE"}));
+  const handoff=await readConversation({execute:async()=>({rows})},A,{kind:"seat",subjectId:S,view:"handoff"});
+  assert.ok("handoff" in handoff && handoff.handoff);
+  const text=handoff.handoff;
+  assert.match(text,/Earlier messages are not included/);
+  assert.ok(text.indexOf("row 19")<text.indexOf("row 10"));
+  assert.ok(!text.includes("row 20")&&!text.includes("NEVER_INCLUDE"));
+  assert.equal(text.match(/🟪/gu)?.length,2000);
+  assert.match(text,/partial reply\ndraft note/);
+  assert.match(text,/Message shortened/);
+  assert.deepEqual(await readConversation({execute:async()=>({rows:[]})},A,{kind:"team",subjectId:S,view:"handoff"}),{kind:"team",subjectId:S,handoff:null});
+});

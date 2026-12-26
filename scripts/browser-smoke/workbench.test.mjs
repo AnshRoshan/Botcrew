@@ -265,6 +265,9 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         assert.match(request.headers()["content-type"], /^application\/x-www-form-urlencoded/);
         const input = Object.fromEntries(new URLSearchParams(request.postData()));
         read.push(input); assert.equal(input.kind, "seat"); assert.equal(input.subjectId, id);
+        if (input.view === "handoff") {
+          return route.fulfill({ json: { workspaceId: board.workspace.id, kind: "seat", subjectId: id, handoff: "Recent conversation\n\nSynthetic saved message\n" } });
+        }
         if (input.q === "late reply") {
           seen(); await pause;
           return route.fulfill({ json: { workspaceId: board.workspace.id, matches: [{ id: recordId, author: "Assistant", createdAt: syntheticDate, snippet: "Old context must not appear" }], scanned: 1, next: null } }).catch(() => {});
@@ -286,7 +289,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await page.locator("#section-panel").getByRole("button", { name: /Desk/ }).first().click();
       const composer = page.getByRole("textbox", { name: "Message Desk", exact: true });
       if (role === "owner") await composer.fill("Unsent draft must survive");
-      await page.getByText("Search saved conversation", { exact: true }).click();
+      await page.getByText("Conversation history", { exact: true }).click();
       const query = page.getByRole("textbox", { name: "Search saved history" });
       await query.fill("needle & literal"); await query.press("Enter");
       await shown(page.getByText("No matches in this page of saved records.", { exact: true }));
@@ -297,6 +300,12 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await page.getByRole("button", { name: "Read next portion" }).click();
       await shown(page.getByText("Later saved chunk", { exact: true }));
       assert.equal(read.length, 4);
+      const downloadEvent = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Download recent messages (.txt)", exact: true }).click();
+      const download = await downloadEvent;
+      assert.equal(download.suggestedFilename(), "recent-conversation.txt");
+      assert.equal(await download.failure(), null);
+      assert.deepEqual(read.at(-1), { kind: "seat", subjectId: id, view: "handoff" });
       assert.equal(requests.length, 0, "history search cannot issue board mutations");
       if (role === "owner") assert.equal(await composer.inputValue(), "Unsent draft must survive");
       await query.fill("scope mismatch"); await query.press("Enter");
@@ -306,7 +315,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       if (await menu.isVisible() && await menu.getAttribute("aria-expanded") !== "true") await menu.click();
       await page.locator("#section-panel").getByRole("button", { name: /Studio/ }).first().click();
       delayed();
-      await page.getByText("Search saved conversation", { exact: true }).click();
+      await page.getByText("Conversation history", { exact: true }).click();
       assert.equal(await page.getByRole("textbox", { name: "Search saved history" }).inputValue(), "");
       assert.equal(await page.getByText("Old context must not appear").count(), 0);
       await noOverflow(page);
@@ -327,7 +336,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await page.goto(url);
     await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Agents", exact: true }).click();
     await page.getByRole("button", { name: "Open the Fixture Team channel" }).click();
-    await page.getByText("Search saved conversation", { exact: true }).click();
+    await page.getByText("Conversation history", { exact: true }).click();
     const query = page.getByRole("textbox", { name: "Search saved history" });
     await query.fill("fixture"); await query.press("Enter");
     await shown(page.getByText("No matches in this page of saved records.", { exact: true }));

@@ -78,15 +78,32 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
       if (!selected) setNotice("This saved record is no longer available.");
     });
   }
+  function downloadHandoff() {
+    void request({ view: "handoff" }, data => {
+      if (data.kind !== kind || data.subjectId !== subjectId) throw new Error(failure);
+      if (data.handoff === null) { setNotice("No saved messages to download in this conversation."); return; }
+      if (typeof data.handoff !== "string" || !data.handoff.length || data.handoff.length > 90_000) throw new Error(failure);
+      const url = URL.createObjectURL(new Blob([data.handoff], { type: "text/plain;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url; link.download = "recent-conversation.txt";
+      document.body.append(link);
+      try { link.click(); setNotice("Download requested."); }
+      finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    });
+  }
   function submit(e: FormEvent) { e.preventDefault(); scan(); }
 
   return <details className="conversation-search" onToggle={event => { if (!event.currentTarget.open) reset(""); }}>
-    <summary>Search saved conversation</summary>
+    <summary>Conversation history</summary>
     <p className="hint">Search all saved history in this conversation, including records outside the loaded thread. Each search scans a bounded page of earlier messages.</p>
     <form className="history-search-form" onSubmit={submit}>
       <div className="field"><label htmlFor={queryId}>Search saved history</label><input id={queryId} maxLength={160} minLength={2} value={query} onChange={event => reset(event.target.value)} /></div>
       <button type="submit" className="ghost" disabled={busy || query.trim().length < 2}>Search</button>
     </form>
+    <div>
+      <button type="button" className="ghost" disabled={busy} onClick={downloadHandoff}>Download recent messages (.txt)</button>
+      <p className="hint">Up to 20 messages, 2,000 characters each. No attachments or tool activity. Review the text before sharing.</p>
+    </div>
     <div role="status" aria-live="polite" className="hint">
       {busy ? "Reading saved history…" : notice || (results && `${results.scanned} saved records scanned. ${results.matches.length} matching records.`)}
     </div>

@@ -2,13 +2,15 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 export const SCAN_SIZE=64, RECORD_CHUNK=8192;
+const HANDOFF_COUNT=20, HANDOFF_CHARS=2000;
 const uuid=z.string().uuid();
 const search=z.object({kind:z.enum(["seat","team"]),subjectId:uuid,q:z.string().trim().min(2).max(160),beforeId:uuid.optional()}).strict();
 const exact=z.object({kind:z.enum(["seat","team"]),subjectId:uuid,recordId:uuid,offset:z.coerce.number().int().min(0).max(1073741823).default(0)}).strict();
+const handoff=z.object({kind:z.enum(["seat","team"]),subjectId:uuid,view:z.literal("handoff")}).strict();
 export function historyRequest(params: URLSearchParams) {
-  return (params.has("recordId")?exact:search).safeParse(Object.fromEntries(params));
+  return (params.has("view")?handoff:params.has("recordId")?exact:search).safeParse(Object.fromEntries(params));
 }
-type Input=z.infer<typeof search>|z.infer<typeof exact>;
+type Input=z.infer<typeof search>|z.infer<typeof exact>|z.infer<typeof handoff>;
 type Reader={execute(query:SQL):PromiseLike<{rows:Record<string,unknown>[]}>};
 const kinds=sql`('message','provider_error','org_proposal','team_proposal','routine_proposal','approval_request','budget_stop','channel_lead','channel_memory','channel_opened','channel_post','channel_summary','channel_seat','channel_gap')`;
 
@@ -33,6 +35,33 @@ export async function readConversation(reader: Reader,workspaceId:string,input: 
       and m.content !~* '(<think>.*<think>|</think>.*</think>|</think>.*<think>)'
       then regexp_replace(m.content,'<think>.*</think>','','is')
     else '' end`;
+  if ("view" in input) {
+    // Reuse the exact search/read authorization and visible-answer projection. Select
+    // the newest eligible rows before computing their text; never select attachments,
+    // tools, provider metadata, names or IDs into the download.
+    const {rows} = await reader.execute(sql`with recent as materialized (
+      select m.id, m.created_at, m.role, m.content,
+        (m.metadata->>'incomplete' = 'true' or m.metadata->>'truncated' = 'true' or m.metadata->>'observedAfterStop' = 'true') is true as partial
+      from messages m where ${scope} and m.kind in ('message','channel_post','channel_summary')
+      order by m.created_at desc,m.id desc limit ${HANDOFF_COUNT+1}
+    ) select m.role,m.created_at as "createdAt",m.partial,
+        left(${visible}, ${HANDOFF_CHARS+1}) as text
+      from recent m order by m.created_at desc,m.id desc`);
+    const earlier=rows.length>HANDOFF_COUNT;
+    const entries=rows.slice(0,HANDOFF_COUNT).reverse().map(r=>{
+      const chars=Array.from(String(r.text??""));
+      // Keep newlines/tabs in literal text, but not terminal escapes, invisible
+      // direction overrides, or other control characters in the portable file.
+      const body=chars.slice(0,HANDOFF_CHARS).join("").replace(/\r\n?/g,"\n")
+        // eslint-disable-next-line no-control-regex -- remove control codes from the portable text file
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "");
+      const at=new Date(r.createdAt as string|Date).toISOString();
+      return `${r.role==="user"?"User":"Assistant"} · ${at}${r.partial?" · partial reply":""}\n${body.trim()?body:"[No visible text]"}${chars.length>HANDOFF_CHARS?"\n[Message shortened after 2,000 characters]":""}`;
+    });
+    const note=["Recent conversation", "Messages only. Attachments, tool activity and approvals are not included.",
+      ...(earlier?["Earlier messages are not included."]:[]), ...entries];
+    return {kind:input.kind, subjectId:input.subjectId, handoff:entries.length?note.join("\n\n")+"\n":null};
+  }
   if("recordId" in input){
     const {rows}=await reader.execute(sql`select m.id,m.created_at as "createdAt",${author} as author,
         substring(${visible} from ${input.offset+1}::int for ${RECORD_CHUNK}::int) as text,

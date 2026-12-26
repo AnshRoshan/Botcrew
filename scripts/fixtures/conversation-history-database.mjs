@@ -23,7 +23,7 @@ const ambiguous = [
 for (const [i,text] of ambiguous.entries()) await add(uid(20+i),A,one,null,'assistant','message',text);
 for(let i=0;i<205;i++)await add(uid(100+i),A,one,null,'user','message','recent filler','2026-01-01T01:01:01.12345'+i%3+'Z');
 const stub=x=>'data:text/javascript;base64,'+Buffer.from(x).toString('base64');
-registerHooks({resolve(spec,c,n){if(spec==='@/db')return{url:stub('export const db=globalThis.__history.db'),shortCircuit:true};if(spec==='@/lib/workspace-access')return{url:stub('export const authorizeWorkspace=async mode=>{const f=globalThis.__history;return mode==="read"&&f.mode==="viewer"?{ok:true,workspaceId:f.ws}:{ok:false,status:401,error:"unavailable"}}'),shortCircuit:true};if(spec.startsWith('@/'))return{url:new URL('../../src/'+spec.slice(2)+'.ts',import.meta.url).href,shortCircuit:true};return n(spec,c)}});
+registerHooks({resolve(spec,c,n){if(spec==='@/db')return{url:stub('export const db=globalThis.__history.db'),shortCircuit:true};if(spec==='@/lib/workspace-access')return{url:stub('export const authorizeWorkspace=async mode=>{const f=globalThis.__history;return mode==="read"&&["viewer","owner"].includes(f.mode)?{ok:true,workspaceId:f.ws}:{ok:false,status:401,error:"unavailable"}}'),shortCircuit:true};if(spec.startsWith('@/'))return{url:new URL('../../src/'+spec.slice(2)+'.ts',import.meta.url).href,shortCircuit:true};return n(spec,c)}});
 const {POST}=await import('../../src/app/api/history/search/route.ts');
 async function read(fields,ws=A){const r=await POST(new Request('http://fixture/api/history/search',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded','x-arova-workspace':ws},body:new URLSearchParams({kind:'seat',subjectId:one,...fields})}));return {...await r.json(),code:r.status};}
 let beforeId,seen=0,found=[];do {const r=await read({q:term.toLowerCase(),...(beforeId?{beforeId}:{})});assert.equal(r.code,200,JSON.stringify(r));seen+=r.scanned;found.push(...r.matches);beforeId=r.next;}while(beforeId);
@@ -36,4 +36,26 @@ let nextPrivate,privateHits=[];do{const r=await read({q:'concealed',...(nextPriv
 assert.deepEqual(privateHits,[]);
 assert.equal(found[0].author,'Test');
 const first=(await read({recordId:old})).record;assert.equal(first.text.length,8192);assert.equal(first.nextOffset,8192);assert.ok((await read({recordId:old,offset:'8192'})).record.text.includes(term));
-assert.equal((await read({q:term},B)).code,409);f.mode='revoked';assert.equal((await read({q:term})).code,401);await pg.close();console.log('PASS migrated PostgreSQL actual route: literal case-insensitive text, beyond board, exact chunked record, subject/role/tenant boundaries and precise cursor');
+// The second seat has one ordinary message only, enough to distinguish per-subject scope.
+for (const role of ['viewer','owner']) {
+  f.mode = role;
+  const download = await read({subjectId:two,view:'handoff'});
+  assert.equal(download.code,200); assert.match(download.handoff,/NEEDLE_%/);
+  assert.doesNotMatch(download.handoff,/earlier messages|recent filler/i);
+  for(const other of [foreign,dead]) assert.equal((await read({subjectId:other,view:'handoff'})).handoff,null);
+  assert.equal((await read({subjectId:two,view:'handoff'},B)).code,409);
+}
+await add(uid(400),A,two,null,'assistant','message','<think>QUIET</think>Final answer');
+await add(uid(401),A,two,null,'assistant','message','<think>HIDDEN');
+await add(uid(402),A,two,null,'assistant','approval_request','NEVER_APPROVAL');
+await add(uid(403),A,two,null,'system','message','NEVER_SYSTEM');
+await add(uid(404),A,two,null,'assistant','provider_error','NEVER_PROVIDER');
+await add(uid(405),A,two,null,'assistant','message','🟪'.repeat(2000)+'END');
+await pg.query("update messages set metadata=$2::jsonb,attachments=$3::jsonb where id=$1",[uid(400),JSON.stringify({incomplete:true,toolSecret:'NEVER_TOOLS'}),JSON.stringify([{name:'NEVER_ATTACHMENT'}])]);
+const output=(await read({subjectId:two,view:'handoff'})).handoff;
+assert.match(output,/partial reply\nFinal answer/); assert.match(output,/Message shortened/);
+assert.doesNotMatch(output,/QUIET|HIDDEN|NEVER_|END/);assert.equal(output.match(/🟪/gu).length,2000);
+const teamDownload=(await read({kind:'team',subjectId:A,view:'handoff'})).handoff;
+assert.match(teamDownload,/NEEDLE_%/);assert.doesNotMatch(teamDownload,/Final answer|recent filler/);
+assert.match((await read({view:'handoff'})).handoff,/Earlier messages are not included/);
+assert.equal((await read({q:term},B)).code,409);f.mode='revoked';assert.equal((await read({view:'handoff'})).code,401);assert.equal((await read({q:term})).code,401);await pg.close();console.log('PASS migrated PostgreSQL actual route: literal case-insensitive text, beyond board, exact chunked record, subject/role/tenant boundaries and precise cursor');
