@@ -1,27 +1,26 @@
 /* The workbench is a quiet studio: navigation in ink, the workspace journal on paper.
    Preserve native semantics, the existing drawer and role/command state. */
 .workbench {
-  --studio-night: #17211e; --studio-deep: #101916; --studio-moss: #c8dfa6;
+  --studio-night: var(--panel); --studio-deep: var(--void); --studio-moss: #c8dfa6;
   --studio-paper: #f4f2e9; --studio-print: #202824; --studio-muted: #566058;
   --studio-line: #c7c9bb; --studio-serif: Charter, "Iowan Old Style", Georgia, serif;
   --rail-w: 144px; --panelw: 210px;
-  --sheet: #171e1d; --void: #111a16; --panel: #17211e; --card: #202927;
-  --raised: #303b36; --sunken: #121918; --rule: #34413a; --rule-2: #49584e;
-  --ink: #eeefe6; --ink-2: #c5ccc1; --ink-3: #a4afa4;
   --azure: #c8dfa6; --azure-bright: #e2f1c8; --azure-wash: #2e3d2e;
   --azure-line: #647956; --azure-rgb: 200 223 166; --on-azure: #1b281b;
   --grad: var(--azure); --grad-soft: #28372d;
   background: var(--sheet);
 }
-.workbench .iconrail { padding: 20px 9px 12px; gap: 15px; background: var(--studio-deep); border-right: 1px solid #2b3931; }
+.skip-to-workspace { position: fixed; z-index: 54; inset-block-start: 8px; inset-inline-start: 8px; padding: 9px 13px; background: var(--studio-moss); color: var(--on-azure); border-radius: 5px; font-weight: 700; text-decoration: underline; transform: translateY(calc(-100% - 16px)); }
+.skip-to-workspace:focus { transform: none; }
+.workbench .iconrail { padding: 20px 9px 12px; gap: 15px; background: var(--studio-deep); border-right: 1px solid var(--rule); }
 .workbench .rail-logo { display: flex; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; height: 35px; padding-left: 8px; margin: 0 0 9px; background: transparent; box-shadow: none; border: 0; color: var(--studio-moss); transform: none; }
-.rail-logo span { font-family: var(--studio-serif); font-size: 26px; line-height: 1; color: #f3f3e9; letter-spacing: -.065em; }
+.rail-logo span { font-family: var(--studio-serif); font-size: 26px; line-height: 1; color: var(--ink); letter-spacing: -.065em; }
 .workbench .rail-items { align-items: stretch; gap: 3px; }
-.workbench .rail-btn { flex-direction: row; justify-content: flex-start; width: 100%; min-height: 40px; gap: 9px; padding: 9px 8px; border: 0; border-radius: 5px; box-shadow: none; color: #b9c5b8; }
+.workbench .rail-btn { flex-direction: row; justify-content: flex-start; width: 100%; min-height: 40px; gap: 9px; padding: 9px 8px; border: 0; border-radius: 5px; box-shadow: none; color: var(--ink-2); }
 .workbench .rail-label { font-size: 12px; font-weight: 540; letter-spacing: -.01em; }
 .workbench .rail-btn svg { width: 17px; height: 17px; color: inherit; filter: none; }
-.workbench .rail-btn:hover { color: #fff; background: #25332a; }
-.workbench .rail-btn.on { background: #334333; color: #e7f6d5; box-shadow: inset 2px 0 var(--studio-moss); }
+.workbench .rail-btn:hover { color: var(--ink); background: var(--raised); }
+.workbench .rail-btn.on { background: var(--azure-wash); color: var(--azure-bright); box-shadow: inset 2px 0 var(--studio-moss); }
 .workbench .rail-btn.on::before { display: none; }
 .workbench .rail-badge { position: static; margin-left: auto; }
 .workbench .rail-foot { flex-direction: row; flex-wrap: wrap; gap: 0; justify-content: space-around; border-top: 1px solid var(--rule); padding-top: 6px; }
@@ -30,11 +29,11 @@
 .workbench .sp-head { min-height: 69px; }
 .workbench .sp-head h2 { font-size: 17px; font-weight: 650; background: none; color: var(--ink); -webkit-text-fill-color: var(--ink); }
 .workbench .sp-item-main em { white-space: normal; overflow: visible; line-height: 1.36; font-size: 12px; }
-.workbench .sp-group { color: #a6b8a7; font-size: 10px; letter-spacing: .10em; }
+.workbench .sp-group { color: var(--ink-3); font-size: 10px; letter-spacing: .10em; }
 .workbench .sp-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .workbench .sp-item-icon { background: transparent; color: var(--studio-moss); border: 0; }
-.workbench .sp-item:hover:not(:disabled), .workbench .sp-item.on { background: #29382c; }
-.workbench .sheet-bar { flex: 0 0 auto; min-height: 69px; background: #1d2823; border-bottom: 1px solid var(--rule); box-shadow: none; backdrop-filter: none; }
+.workbench .sp-item:hover:not(:disabled), .workbench .sp-item.on { background: var(--raised); }
+.workbench .sheet-bar { flex: 0 0 auto; min-height: 69px; background: var(--panel); border-bottom: 1px solid var(--rule); box-shadow: none; backdrop-filter: none; }
 .workbench .sheet-bar h1 { color: var(--ink); font-size: 20px; }
 .workbench .header-create { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border-radius: 5px; font-size: 13px; font-weight: 650; }
 .workbench .header-create, .workbench .primary:not(.solid-fault) { color: var(--on-azure); background: var(--studio-moss); border: 1px solid transparent; box-shadow: none; }
@@ -102,8 +101,8 @@
 .studio-model-note { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-top: 14px; font-size: 13px; color: var(--ink-3); }
 .studio-model-note button { display: inline-flex; align-items: center; gap: 3px; min-height: 26px; color: var(--studio-moss); text-decoration: underline; text-underline-offset: 3px; }
 .workbench .composer { background: var(--sheet); backdrop-filter: none; border-color: var(--rule); }
-.workbench .composer-box { background: #252e2a; border-color: #526154; box-shadow: none; border-radius: 10px; }
-.workbench .composer-box:focus-within { background: #28342c; border-color: var(--studio-moss); box-shadow: 0 0 0 2px #5b7053; }
+.workbench .composer-box { background: var(--card); border-color: var(--control-line); box-shadow: none; border-radius: 10px; }
+.workbench .composer-box:focus-within { background: var(--card); border-color: var(--studio-moss); box-shadow: 0 0 0 2px #5b7053; }
 @media (max-width: 1260px) {
   .workbench { --rail-w: 112px; --panelw: 188px; }
   .workbench .rail-btn { gap: 6px; padding-inline: 5px; }

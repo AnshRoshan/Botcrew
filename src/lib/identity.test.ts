@@ -56,6 +56,27 @@ test("the stylesheet declares every palette token this file measures", () => {
     "a surface and the accent are the same colour; elevation would vanish");
 });
 
+test("dark work areas share a neutral black canvas and legible tokens", () => {
+  assert.equal(token("void"), "#000000");
+  assert.equal(token("sheet"), "#000000");
+  assert.equal(token("panel"), "#0a0a0a");
+  assert.equal(token("card"), "#0d0d0d");
+  const studio = readFileSync(fileURLToPath(new URL("../app/workbench-studio.css", import.meta.url)), "utf8");
+  // Preserve the deliberately light Overview while avoiding divergent studio surface overrides.
+  assert.match(studio, /--studio-paper:\s*#f4f2e9/);
+  for (const name of ["void", "sheet", "panel", "card", "raised", "ink", "ink-2", "ink-3", "rule", "rule-2"]) {
+    assert.doesNotMatch(studio, new RegExp(`--${name}:\\s*#`), `Duplicated studio ${name} token`);
+  }
+  for (const surface of ["void", "sheet", "panel", "card", "raised", "sunken"]) {
+    for (const ink of ["ink", "ink-2", "ink-3"]) {
+      assert.ok(ratio(token(ink), token(surface)) >= 4.5, `${ink} contrast on ${surface}`);
+    }
+  }
+  for (const surface of ["void", "sheet", "panel", "card", "sunken"]) {
+    assert.ok(ratio(token("control-line"), token(surface)) >= 3, `Control edge contrast on ${surface}`);
+  }
+});
+
 test("the palette is three fully-specified hues, glyph-first", () => {
   assert.equal(HUES.length, 3, "cool-only dark ground has room for three identity tints, not six");
   assert.equal(new Set(HUES.map(h => h.id)).size, HUES.length);

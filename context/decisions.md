@@ -1,4 +1,8 @@
 # Decisions
+
+## Workbench surface consistency — 2026-12-27
+Trigger: owner requested a true-black background across the existing projects.
+Chosen: share neutral black and near-black surface tokens across the dark workbench, dialogs and browser launch chrome; preserve intentional editorial paper Overview, current moss interaction accents, identity and status colors, compatibility identifiers and all APIs. Add a focused link past repeated navigation, hidden while its destination is behind an overlay. No CI or deployment changes.
 ## D-01: Keep the demo boundary — 2026-09-29
 Trigger: User requested a working Grok Bot alternative on an existing demo.
 Options considered: imply full computer/tool execution / expose honest demo limits.

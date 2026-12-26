@@ -2,17 +2,18 @@
 name: Botcrew — The Midnight Edition
 description: An agent workbench where graphite surfaces step toward the reader, a midnight light layer carries the depth, one azure family does the interactive work, and each room owns one hue on the rail and across its stage.
 colors:
-  void: "#07080d"
-  sunken: "#0a0c13"
-  panel: "#0c0e15"
-  sheet: "#0f111a"
-  card: "#151824"
-  raised: "#1e2232"
-  ink: "#f4f6fc"
-  ink-2: "#bfc7d8"
-  ink-3: "#9ba4bb"
-  rule: "#2a3040"
-  rule-2: "#3d4560"
+  void: "#000000"
+  sunken: "#080808"
+  panel: "#0a0a0a"
+  sheet: "#000000"
+  card: "#0d0d0d"
+  raised: "#171717"
+  ink: "#f5f5f5"
+  ink-2: "#c4c4c4"
+  ink-3: "#a3a3a3"
+  rule: "#262626"
+  rule-2: "#414141"
+  control-line: "#646464"
   azure: "#8b9bff"
   azure-bright: "#b4beff"
   azure-wash: "#1b2147"
@@ -46,13 +47,13 @@ colors:
   ink-strong: "#f5f7f9"
   fault-text: "#ffdbe4"
   user-text: "#e3e7f7"
-  scroll-thumb: "#2a3050"
-  scroll-thumb-hover: "#3d4672"
-  code-bg: "#080a10"
-  code-line: "#1f2335"
+  scroll-thumb: "#414141"
+  scroll-thumb-hover: "#646464"
+  code-bg: "#080808"
+  code-line: "#262626"
   code-text: "#dfe6ee"
-  code-lang: "#7f8b99"
-  code-bar: "#0c0e16"
+  code-lang: "#a3a3a3"
+  code-bar: "#0a0a0a"
   hue-sage: "#a8d98a"
   hue-aqua: "#70d2db"
   hue-mauve: "#c4a3dd"
@@ -173,7 +174,7 @@ components:
     padding: "12px 14px"
     elevation: "var(--edge) + var(--lift)"
   agent-card:
-    backgroundColor: "linear-gradient(165deg, rgba(27,31,48,.92), rgba(16,19,30,.94))"
+    backgroundColor: "{colors.card}"
     rounded: "{rounded.card}"
     padding: "15px"
     width: "216px"
@@ -206,18 +207,19 @@ components:
 ## Current workbench: the editorial studio
 
 The shell, workspace overview and agent conversations now use the workbench layer
-in `src/app/workbench-studio.css`. This takes precedence over the legacy Midnight
-tokens below for those surfaces. Other areas can migrate incrementally; retain the
-semantic success, warning and fault colours throughout.
+in `src/app/workbench-studio.css`. The dark surface ramp is shared with globals.css: true-black rail and conversation
+canvas, near-black panels and cards, neutral ink and a stronger control edge.
+The studio retains its moss interaction accents; the intentionally light Overview
+journal and semantic success, warning and fault colours are preserved.
 
-- Navigation is a dark ink sidebar on a wide display and a labelled bottom strip on
+- Navigation is a pure-black sidebar on a wide display and a labelled bottom strip on
   compact displays. Keep section buttons, utility actions, drawer focus and
   keyboard navigation working without consuming the conversation's width.
 - The Overview is a warm, light journal. Use lining serif numerals for four
   measured workspace values, a typographic directory instead of cards, and real
   receipts/schedules beside the directory. Never imply provider connectivity
   from configuration or present sample runs as completed work.
-- Conversation reading and writing remain on a dark canvas. A sparse thread
+- Conversation reading and writing remain on a true-black canvas. A keyboard skip link bypasses the repeated navigation when no drawer, activity tray or dialog is open. A sparse thread
   starts near its actual agent's title and role rather than at the bottom of a
   blank pane. A moss focus indicator and restrained control hierarchy distinguish
   the current interaction. Use reduced motion and local fonts only.
@@ -251,19 +253,19 @@ Density is the aesthetic. This is a working tool read every day by one operator 
 The palette is graphite plus rationed colour. Surfaces are neutral, text is neutral, and chroma appears only for interaction, stored state, or agent identity — never for decoration.
 
 ### Surfaces (the graphite ramp, darkest → lightest)
-- **Void** (`#07080d`): the permanent icon rail and the page ground behind the stage — the darkest thing on screen.
-- **Sunken** (`#0a0c13`): inputs and recessed wells; deliberately darker than the working ground.
-- **Panel** (`#0c0e15`): the section panel and the activity board.
-- **Sheet** (`#0f111a`): the working ground behind a thread or pane.
-- **Card** (`#151824`): raised content — thread rows, cards, lists, bars.
-- **Raised** (`#1e2232`): hover, selected, the tab track — the lightest resting surface.
+- **Void** (`#000000`): the permanent icon rail and the page ground behind the stage — the darkest thing on screen.
+- **Sunken** (`#080808`): inputs and recessed wells, slightly lifted from the black ground.
+- **Panel** (`#0a0a0a`): the section panel and the activity board.
+- **Sheet** (`#000000`): the working ground behind a thread or pane.
+- **Card** (`#0d0d0d`): raised content — thread rows, cards, lists, bars.
+- **Raised** (`#171717`): hover, selected, the tab track — the lightest resting surface.
 
-The ramp is deliberately tight (it lives between `#06` and `#1e`); separation is carried by hairlines and the light layer, not by large luminance jumps.
+The dark ramp runs from true black through `#171717`; the rail and work canvas are black. Hairlines separate panels; `control-line #646464` supplies stronger boundaries for editable controls.
 
 ### Text
-- **Ink** (`#eef0f8`): primary text.
-- **Ink-2** (`#a8aec6`): secondary text.
-- **Ink-3** (`#8b92ad`): tertiary/metadata, tuned to clear 4.5:1 on **Raised** — the lightest surface tertiary text lands on. `identity.test.ts` measures this against the live `:root`, so a palette swap that breaks it fails the gate.
+- **Ink** (`#f5f5f5`): primary text.
+- **Ink-2** (`#c4c4c4`): secondary text.
+- **Ink-3** (`#a3a3a3`): tertiary/metadata, tuned to clear 4.5:1 on **Raised** — the lightest surface tertiary text lands on. `identity.test.ts` measures this against the live `:root`, so a palette swap that breaks it fails the gate.
 
 ### Hairlines & borders
 - **Rule** (`#222638`): default 1px divider.
@@ -292,7 +294,7 @@ Three fully-specified hues live in `src/lib/identity.ts`, each an `ink`/`tile`/`
 Six hues (`SECTION_COLORS` in `src/lib/identity.ts`, exposed as `--sec` on the workbench and each rail button): Overview `#8b9bff` · Agents `#a8d98a` · Organisation `#70d2db` · Automations `#e6b455` · Integrations `#b78ff2` · Settings `#f08cb8`. They paint the room's chrome and, since 2026-10-06, the primary stage aurora (see the Room-Colour Rule).
 
 ### Code well
-- **Code-bg** (`#080a10`): the only recessed dark surface other than the rail; model output reads as an artifact. Family: **code-line** `#1f2335`, **code-text** `#dfe6ee`, **code-lang** `#7f8b99`, **code-bar** `#0c0e16` (with a faint inset azure edge).
+- **Code-bg** (`#080808`): a near-black code well; model output reads as an artifact. Family: **code-line** `#262626`, **code-text** `#dfe6ee`, **code-lang** `#a3a3a3`, **code-bar** `#0a0a0a` (with a faint inset azure edge).
 
 ### The light layer (what the Midnight pass added)
 Named tokens and the single surface each may touch:
@@ -306,7 +308,7 @@ Named tokens and the single surface each may touch:
 ### Single-use surface steps (deliberate one-offs, kept out of `:root`)
 These exist for one specific job. **Rule: a second use promotes the value into `:root`.**
 - Text steps: `#e3e7f7` (user entry body), `#ffdbe4` (fault entry body), `#f5f7f9` (rich-text `<strong>`), `#cdd4ff` (active rail label), `#d5dbff` (active tab label), `#c6cdf5` / `#bfc8ff` (gradient-text ends on `h1` / welcome `h2`).
-- Surface steps: `#1a1e2c` (node and board-row hairline), `#171b2a` (rail status hover), `#232842` (team-card head), `#181c2c` / `#121523` (dialog gradient ends), `#090a10` / `#06070b` (rail gradient ends), `#0c0e16` (code bar).
+- Surface steps use shared tokens for rail, cards, dialog, team-card head, hover and code bar; identity and state washes retain their hue.
 - **Cleanup owed (recorded 2026-10-06, not silently done):** the base layer still declares roughly ten hover/selection/scroll steps the light layer overrides — `.rail-btn:hover`, `.sp-item:hover`, `.node:hover`, `.bd-row:hover`, `.row:hover`, `.ghost:hover`, `.entry-user`, `.agent-card:hover`, `::selection`, the scrollbar thumbs. Delete each only after a capture proves it is dead.
 
 ### Named Rules

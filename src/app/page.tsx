@@ -1361,6 +1361,7 @@ export default function Workbench() {
   }
 
   return <ReadOnlyWorkspace.Provider value={writeBlocked}><ApprovalFocusBoundary scope={JSON.stringify([data.workspace.id, data.identity.signedIn?.role, pane, agentId, channelId, activity])} approvals={data.approvals}><div className={`workbench ${activity ? "show-activity" : ""} ${panelOpen ? "" : "panel-closed"} ${drawerVisible ? "mpanel" : ""}`} data-section={section} style={{ ["--sec" as string]: sectionColor(section) }}>
+    {!drawerVisible && !modalOpen && !activity && <a className="skip-to-workspace" href="#workspace-main" onClick={event => { event.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}>Skip to workspace content</a>}
     <nav className="iconrail" aria-label="Sections" onFocusCapture={event => {
       if (!compactPanel) return;
       const button = event.target.closest("button");
@@ -1540,7 +1541,7 @@ export default function Workbench() {
 
     {drawerVisible && <button type="button" className="mobile-panel-scrim" aria-label="Close section panel" onClick={closeDrawer} />}
 
-    <main ref={sheetRef} tabIndex={-1} className="sheet" inert={drawerVisible || undefined}>
+    <main id="workspace-main" ref={sheetRef} tabIndex={-1} className="sheet" inert={drawerVisible || undefined}>
       <header className="sheet-bar">
         <button className="icon-btn only-mobile" onClick={e => openDrawer(e.currentTarget, true)} aria-label="Open the section menu" aria-controls="section-panel" aria-expanded={drawerVisible}><Menu size={17} /></button>
         {pane === "channel" && channel ? <>
