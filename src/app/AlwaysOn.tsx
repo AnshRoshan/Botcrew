@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Check, Clock3, Copy, Globe2, HeartPulse, KeyRound, RefreshCw, Rocket, Server, Timer, Webhook, Zap } from "lucide-react";
 
 type Beat = { startedAt: string; lastTickAt: string; ticks: number; lastClaimed: number; totalClaimed: number; lastError: string | null };
@@ -61,7 +61,7 @@ export function AlwaysOn({ info, origin, routineCount, enabledCount, canCreateRo
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const host = origin || "https://your-app.example.com";
   const head = {
-    "always-on": { title: "Always on", body: "Something is ticking right now. Due routines fire on time, with nobody in the app.", tone: "ran" },
+    "always-on": { title: "Always on", body: "A scheduler clock is ticking and can claim due routines while the app is closed. Check the queue and run history for execution results.", tone: "ran" },
     degraded: { title: "Was running, now silent", body: "A scheduler ticked before but has stopped. The server may have been restarted, put to sleep, or stopped.", tone: "fault" },
     "on-open": { title: "Runs only when opened", body: "No scheduler has ticked yet. Routines will only fire when you open the app until a worker or an outside clock is running.", tone: "waiting" },
   }[info.headline];
@@ -71,6 +71,17 @@ export function AlwaysOn({ info, origin, routineCount, enabledCount, canCreateRo
     { id: "vps", label: "Server or Docker", icon: Server }, { id: "vercel", label: "Vercel", icon: Rocket },
     { id: "github", label: "GitHub Actions", icon: Webhook }, { id: "cron", label: "Any cron", icon: Timer },
   ];
+
+  function moveGuide(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = guides.length - 1;
+    const next = event.key === "Home" ? 0 : event.key === "End" ? last
+      : event.key === "ArrowRight" ? (index + 1) % guides.length
+      : event.key === "ArrowLeft" ? (index + last) % guides.length : null;
+    if (next === null) return;
+    event.preventDefault();
+    setGuide(guides[next].id);
+    document.getElementById(`automation-guide-${guides[next].id}`)?.focus();
+  }
 
   return <div className="ao">
     <section className={`ao-hero ${head.tone}`} aria-live="polite">
@@ -117,7 +128,8 @@ export function AlwaysOn({ info, origin, routineCount, enabledCount, canCreateRo
 
     <section className="ao-section">
       <div className="ao-section-head"><Rocket size={16} /><div><h3>Keep it running 24/7</h3><p>The bot can only fire while something is awake. Choose where it lives.</p></div></div>
-      <div className="ao-guide-tabs" role="tablist">{guides.map(g => <button type="button" key={g.id} role="tab" aria-selected={guide === g.id} className={guide === g.id ? "on" : ""} onClick={() => setGuide(g.id)}><g.icon size={14} />{g.label}</button>)}</div>
+      <div className="ao-guide-tabs" role="tablist" aria-label="Deployment guide">{guides.map((g, index) => <button type="button" key={g.id} id={`automation-guide-${g.id}`} role="tab" aria-controls="automation-guide-content" aria-selected={guide === g.id} tabIndex={guide === g.id ? 0 : -1} className={guide === g.id ? "on" : ""} onClick={() => setGuide(g.id)} onKeyDown={e => moveGuide(e, index)}><g.icon size={14} />{g.label}</button>)}</div>
+      <div id="automation-guide-content" role="tabpanel" aria-labelledby={`automation-guide-${guide}`} tabIndex={0}>
 
       {guide === "vps" && <div className="ao-guide">
         <p><b>Recommended for 24/7 work.</b> Run Arova on a private, always-on host. The built-in clock claims due routines; the separate durable queue worker is opt-in. Review pending jobs and retention before enabling it.</p>
@@ -143,6 +155,7 @@ export function AlwaysOn({ info, origin, routineCount, enabledCount, canCreateRo
         <Snippet title="crontab -e" hint="every minute" code={`* * * * * curl -fsS -X POST ${host}/api/cron -H "Authorization: Bearer $CRON_SECRET" >/dev/null`} />
         <p className="ao-fine">A successful call returns <span className="mono">{`{"ok":true,"claimed":N}`}</span> and this page flips to <b>Always on</b> within a minute.</p>
       </div>}
+      </div>
     </section>
   </div>;
 }

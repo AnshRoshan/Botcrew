@@ -60,7 +60,7 @@ async function startBuiltWorkbench(t) {
   assert.fail(`Built Workbench did not start: ${log}`);
 }
 
-async function openFixture(t, browser, appPort, width, { board = boardFixture(), signIn = false, onAction, attachment } = {}) {
+async function openFixture(t, browser, appPort, width, { board = boardFixture(), signIn = false, onAction, attachment, touch = false } = {}) {
   const requests = [];
   const unexpected = [];
   const runtimeErrors = [];
@@ -114,7 +114,7 @@ async function openFixture(t, browser, appPort, width, { board = boardFixture(),
   const port = await listen(provider);
   t.after(() => close(provider));
   const url = `http://${originHost}:${port}/`;
-  const context = await browser.newContext({ viewport: { width, height: 850 }, timezoneId: "UTC", serviceWorkers: "block" });
+  const context = await browser.newContext({ viewport: { width, height: 850 }, timezoneId: "UTC", serviceWorkers: "block", hasTouch: touch });
   t.after(async () => {
     try { await context.close(); }
     finally {
@@ -207,6 +207,108 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, "keyboard focus reveals offscreen utilities");
 
       }
+    });
+  }
+
+  for (const width of [320, 390, 1440]) {
+    await t.test(`automation tabs, complete routine text and safe controls at ${width}px`, async t => {
+      const board = boardFixture();
+      if (width === 320) board.identity.signedIn.role = "viewer";
+      const description = "Review the previous week's open priorities and prepare a detailed summary with outstanding decisions.";
+      board.routines = [
+        { id: "weekly", agentId: "desk", name: "Weekly review", description, schedule: "Every Friday at 4:00 PM", timezone: "Asia/Kolkata", enabled: false, lastRunAt: null, nextRunAt: null, lastStatus: null, failStreak: 0 },
+        { id: "daily", agentId: "desk", name: "Morning briefing", description: "Collect the daily updates.", schedule: "Every day at 8:00 AM", timezone: "Asia/Kolkata", enabled: true, lastRunAt: null, nextRunAt: "2026-01-03T02:30:00Z", lastStatus: "COMPLETED", failStreak: 0 },
+      ];
+      board.scheduler = { ...board.scheduler, worker: { enabled: false, state: "off", beat: null }, cron: { configured: false, state: "off", beat: null } };
+      board.queue.longRunningRuns = 0;
+      board.evals.summary = { passRate: null, attempts: 0, passed: 0, failed: 0, scored: 0, skipped: 0, errored: 0, unclassified: 0, medianMs: null };
+      const touch = width < 600;
+      const { page, url, requests } = await openFixture(t, browser, appPort, width, { board, touch });
+      await page.goto(url);
+      const sections = page.getByRole("navigation", { name: "Sections" });
+      await shown(sections);
+      await sections.getByRole("button", { name: "Automations", exact: true }).click();
+      if (await page.locator("#section-panel.open").count()) await page.getByRole("button", { name: "Collapse panel" }).click();
+
+      const tabs = page.getByRole("tablist", { name: "Automation sections" });
+      const buttons = tabs.getByRole("tab");
+      await shown(tabs);
+      assert.equal(await buttons.count(), 5);
+      const dimensions = await buttons.evaluateAll(els => els.map(el => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, width: r.width, height: r.height, scroll: el.scrollWidth, client: el.clientWidth, viewport: innerWidth };
+      }));
+      for (const item of dimensions) {
+        assert.ok(item.left >= 0 && item.right <= item.viewport + 1, "every tab fits the viewport");
+        assert.ok(item.width >= 44 && item.height >= 44 && item.scroll <= item.client + 1, "every label fits its touch target");
+      }
+      const panel = page.getByRole("tabpanel", { name: /Routines/ });
+      const routine = panel.getByRole("article", { name: "Weekly review" });
+      await shown(routine);
+      const details = routine.getByText(description, { exact: true });
+      const schedule = routine.getByText("Every Friday at 4:00 PM · Asia/Kolkata", { exact: true });
+      for (const item of [details, schedule]) {
+        await shown(item);
+        assert.equal(await item.evaluate(el => {
+          const s = getComputedStyle(el);
+          return s.textOverflow !== "ellipsis" && s.whiteSpace !== "nowrap" && el.scrollWidth <= el.clientWidth + 1;
+        }), true, "routine details and schedule remain readable without ellipsis");
+      }
+
+      const newRoutine = page.getByRole("button", { name: "New routine", exact: true });
+      assert.equal(await newRoutine.evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
+      const actions = [routine.getByRole("button", { name: "Run now: Weekly review" }), routine.getByRole("button", { name: "Resume Weekly review" }), routine.getByRole("button", { name: "Delete Weekly review" })];
+      for (const action of actions) {
+        await shown(action);
+        const rect = await action.boundingBox();
+        assert.ok(rect.width >= 43.5 && rect.height >= 43.5, "routine controls meet touch target size");
+        assert.equal(await action.isEnabled(), width !== 320);
+      }
+      assert.equal(await newRoutine.isEnabled(), width !== 320);
+      const first = buttons.first();
+      const last = tabs.getByRole("tab", { name: "24/7 control room" });
+      await first.focus();
+      await first.press("End");
+      await focused(page, last);
+      const room = page.getByRole("tabpanel", { name: "24/7 control room" });
+      await shown(room.getByRole("heading", { name: "Built-in worker" }));
+      const guideTabs = room.getByRole("tablist", { name: "Deployment guide" });
+      const serverGuide = guideTabs.getByRole("tab", { name: "Server or Docker" });
+      await serverGuide.focus();
+      await serverGuide.press("End");
+      await focused(page, guideTabs.getByRole("tab", { name: "Any cron" }));
+      await shown(room.getByRole("tabpanel", { name: "Any cron" }));
+      await guideTabs.getByRole("tab", { name: "Any cron" }).press("Home");
+      await focused(page, serverGuide);
+      const githubGuide = guideTabs.getByRole("tab", { name: "GitHub Actions" });
+      if (touch) await githubGuide.tap(); else await githubGuide.click();
+      await shown(room.getByRole("tabpanel", { name: "GitHub Actions" }));
+      await noOverflow(page);
+      await last.press("Home");
+      await focused(page, first);
+      const runs = tabs.getByRole("tab", { name: /Runs/ });
+      await first.press("ArrowRight");
+      await focused(page, runs);
+      await shown(page.getByRole("heading", { name: "No runs yet" }));
+      await runs.press("ArrowLeft");
+      await focused(page, first);
+      await first.press("ArrowLeft");
+      await focused(page, last);
+      for (const name of [/Goals/, /Evals/, /Routines/]) {
+        const tab = tabs.getByRole("tab", { name });
+        if (touch) await tab.tap(); else await tab.click();
+        assert.equal(await tab.getAttribute("aria-selected"), "true");
+        await shown(page.getByRole("tabpanel", { name }));
+        await noOverflow(page);
+      }
+      if (width !== 320) {
+        await newRoutine.click();
+        const dialog = page.getByRole("dialog", { name: "New routine" });
+        await shown(dialog);
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "detached" });
+      }
+      assert.deepEqual(requests, [], "navigation, viewer controls and opening a draft cannot start work or mutate a workspace");
     });
   }
 

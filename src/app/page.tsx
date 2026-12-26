@@ -18,6 +18,8 @@ import { describeHistoricalEvalRun, type EvalSummary } from "@/lib/evals";
 import { suiteCallCeilingWarning, suiteStopEvidence } from "@/lib/suite";
 import { AlwaysOn, type SchedulerInfo } from "./AlwaysOn";
 import { ModelProviderSetup } from "./ModelProviderSetup";
+import { AutomationTabs } from "./AutomationTabs";
+import automationStyles from "./AutomationStudio.module.css";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { ComposerAction } from "./ComposerAction";
 import { ConversationSearch } from "./ConversationSearch";
@@ -1472,7 +1474,7 @@ export default function Workbench() {
           {autoTab === "always-on" && <div className="sp-live">
             <span className={`sp-live-dot ${data.scheduler.headline}`} />
             <b>{data.scheduler.headline === "always-on" ? "Always on" : data.scheduler.headline === "degraded" ? "Went silent" : "Runs on open"}</b>
-            <em>{data.scheduler.headline === "always-on" ? "Routines fire on time, with nobody in the app." : "Open the control room to see why and how to fix it."}</em>
+            <em>{data.scheduler.headline === "always-on" ? "A scheduler clock can claim due routines while the app is closed." : "Open the control room to see why and how to fix it."}</em>
             <button className="ghost" onClick={() => setPane("scheduler")}>Open control room</button>
           </div>}
           {autoTab === "runs" && <>
@@ -1931,10 +1933,14 @@ export default function Workbench() {
           <div ref={endRef} />
         </div>}
 
-        {pane === "scheduler" && <div className="pane">
-          <div className="pane-head"><div><p>{data.scheduler.headline === "always-on" ? "Your scheduler is live: due routines fire on time, even with nobody in the app." : "Routines fire only while something is watching the clock. Open the 24/7 tab to make it permanent."}</p></div><div className="push" /><button disabled={writeBlocked} className="primary" onClick={() => { setRoutineForm({ name: "", description: "", schedule: "Every day at 8:00 AM", agentId: agent?.id ?? "" }); setDialog("routine"); }}><Plus size={15} />New routine</button></div>
+        {pane === "scheduler" && <div className={`pane ${automationStyles.pane}`}>
+          <div className={automationStyles.head}>
+            <div><h2>Scheduled work</h2><p>{data.scheduler.headline === "always-on" ? "A scheduler clock is ticking and can claim due routines even while the app is closed. Check the queue and run history for execution results." : data.scheduler.headline === "degraded" ? "A scheduler was ticking but has stopped. Check the 24/7 control room." : "No background scheduler tick recorded. See the 24/7 control room for setup options."}</p></div>
+            <button disabled={writeBlocked} className="primary" onClick={() => { setRoutineForm({ name: "", description: "", schedule: "Every day at 8:00 AM", agentId: agent?.id ?? "" }); setDialog("routine"); }}><Plus size={15} />New routine</button>
+          </div>
+          <AutomationTabs value={autoTab} onChange={setAutoTab} counts={{ routines: data.routines.length, runs: data.runs.length, evals: data.evals.tasks.length, goals: data.goals.length }} />
           {/* Spec 30 — the durable queue's public state: what a worker is holding, what is waiting, and the pause switch. */}
-          <div className="block" style={{ marginBottom: 14 }}>
+          <div className={`block ${automationStyles.queue}`} role="region" aria-label="Scheduler and queue">
             <div className="kv"><span>Queue worker</span><span className="push"><span className={`chip ${data.queue.workerLive ? "ran" : data.queue.pending > 0 ? "waiting" : "idle"}`}><i />{data.queue.workerLive ? "live" : data.queue.lastSeenAt ? "stale — jobs wait" : "not running"}</span>{data.queue.lastSeenAt && <time className="mono" style={{ marginLeft: 8 }}>pid {data.queue.pid ?? "—"} · seen {ago(data.queue.lastSeenAt)} ago</time>}</span></div>
             <div className="kv"><span>Queued jobs waiting</span><span className="push mono">{data.queue.pending}</span></div>
             <div className="kv"><span>Running jobs with missing or expired lease</span><span className="push mono">{data.queue.stalled}</span></div>
@@ -1946,7 +1952,7 @@ export default function Workbench() {
               : <button className="ghost" disabled={writeBlocked || busy} onClick={() => act("pauseWork", {}, "Work paused — new scheduled and queue claims wait; already-claimed work may finish")}><Pause size={14} />Pause work</button>}</span></div>
             {data.jobs.length ? <details className="reasoning"><summary>recent queue activity · {data.jobs.length}</summary><div className="reasoning-body">{data.jobs.slice(0, 10).map(j => <p key={j.id} className="mono" style={{ margin: "0 0 4px" }}>{stamp(j.createdAt)} · {j.kind} · {j.stalled ? "running — lease needs inspection" : j.status === "RUNNING" ? "running — lease current at check" : j.status.toLowerCase()} · attempt {j.attempts}/{j.maxAttempts}{j.lastError ? ` · ${j.lastError.slice(0, 90)}` : ""}</p>)}</div></details> : null}
           </div>
-          <div className="pane-tabs"><Tabs value={autoTab} onChange={setAutoTab} items={[{ id: "routines", label: "Routines", count: data.routines.length }, { id: "runs", label: "Runs", count: data.runs.length }, { id: "evals", label: "Evals", count: data.evals.tasks.length }, { id: "goals", label: "Goals", count: data.goals.length }, { id: "always-on", label: "24/7 control room" }]} /></div>
+          <div className={automationStyles.content} id="automation-content" role="tabpanel" aria-labelledby={`automation-tab-${autoTab}`} tabIndex={0}>
           {autoTab === "goals" && <div>
             <h2 className="pane-h2">Attention<span className="mono">{data.attention.filter(a => a.status === "open").length} open</span></h2>
             <p className="hint">One deduplicated item per observation, with the evidence it stood on — never notification spam. Dismissed things may return as genuinely new events; resolved ones stay resolved.</p>
@@ -2087,22 +2093,32 @@ export default function Workbench() {
             </div>)}</div> : <div className="blank"><h3>No measurements yet</h3><p>Run a task and the result appears here with its duration and the scorer’s sentence.</p></div>}
           </div>}
           {autoTab === "routines" && <><h2 className="pane-h2">Routines<span className="mono">{data.routines.length}</span></h2>
-          {data.routines.length ? <div className="rows">{data.routines.map(r => <div className="row" key={r.id}>
-            <span className="row-face"><CalendarDays size={15} /></span>
-            <span className="row-main"><strong>{r.name}</strong><span>{r.description} · {byId(r.agentId)?.name}</span><span className="row-when">{r.enabled ? <>next {r.nextRunAt ? `${dayLabel(r.nextRunAt)} ${clock(r.nextRunAt)}` : "not scheduled"} · {describeSchedule(r.schedule, r.timezone)}{r.failStreak > 0 ? ` · ${r.failStreak} failed in a row` : ""}</> : <>{r.failStreak >= 10 ? `switched off after ${r.failStreak} failures` : "paused"} · {r.schedule}</>}</span></span>
-            <span className="row-actions">
-              <span className="row-side">{r.lastStatus ? <State status={r.lastStatus} /> : null}</span>
-              <button className="ghost" disabled={writeBlocked || busy} onClick={async () => { const res = await act("runRoutine", { routineId: r.id }, "Run finished — see Runs for the result"); if (res?.queued) setToast(`Queued as job ${(res.jobId as string).slice(0, 8)} — the worker claims it next; see the queue strip.`); }}><Play size={14} />Run now</button>
-              <button className="icon-btn" title={r.enabled ? "Pause" : "Resume"} disabled={writeBlocked || busy} onClick={() => act("toggleRoutine", { routineId: r.id })}>{r.enabled ? <Pause size={15} /> : <Play size={15} />}</button>
-              <button className="icon-btn" title="Delete" disabled={writeBlocked || busy} onClick={() => setAskDelete({ kind: "routine", id: r.id, name: r.name })}><Trash2 size={15} /></button>
-            </span>
-          </div>)}</div> : <div className="blank"><h3>No routines</h3><p>Ask an agent for something on a schedule and it will propose one.</p></div>}
+          {data.routines.length ? <div className={`rows ${automationStyles.ledger}`}>{data.routines.map(r => <article className={`row ${automationStyles.routine}`} key={r.id} aria-label={r.name}>
+            <div className={automationStyles.routineMain}><h3>{r.name}</h3>
+              {r.description && <p className={automationStyles.routineDescription}>{r.description}</p>}
+              <span className={automationStyles.routineAgent}>{byId(r.agentId)?.name ?? "Removed agent"}</span>
+              <div className={automationStyles.routineSchedule}>
+                {r.enabled ? <b>{r.nextRunAt ? `Next ${dayLabel(r.nextRunAt)} ${clock(r.nextRunAt)} (your time)` : "Next run not scheduled"}</b> : r.failStreak >= 10 ? <b>Switched off after {r.failStreak} failures</b> : null}
+                <span>{r.enabled ? describeSchedule(r.schedule, r.timezone) : `${r.schedule} · ${r.timezone}`}</span>
+                {r.enabled && r.failStreak > 0 && <span>{r.failStreak} failed in a row</span>}
+              </div>
+            </div>
+            <div className={automationStyles.routineControls}>
+              <div className={automationStyles.routineStatus}><strong>{r.enabled ? "Enabled" : "Paused"}</strong>{r.lastStatus && <><span>Last run</span><State status={r.lastStatus} /></>}</div>
+              <div className={automationStyles.routineActions}>
+                <button className="ghost" aria-label={`Run now: ${r.name}`} disabled={writeBlocked || busy} onClick={async () => { const res = await act("runRoutine", { routineId: r.id }, "Run finished — see Runs for the result"); if (res?.queued) setToast(`Queued as job ${(res.jobId as string).slice(0, 8)} — the worker claims it next; see the queue strip.`); }}><Play size={14} />Run now</button>
+                <button className="ghost" title={r.enabled ? "Pause" : "Resume"} aria-label={`${r.enabled ? "Pause" : "Resume"} ${r.name}`} disabled={writeBlocked || busy} onClick={() => act("toggleRoutine", { routineId: r.id })}>{r.enabled ? <><Pause size={14} />Pause</> : <><Play size={14} />Resume</>}</button>
+                <button className="icon-btn" title="Delete" aria-label={`Delete ${r.name}`} disabled={writeBlocked || busy} onClick={() => setAskDelete({ kind: "routine", id: r.id, name: r.name })}><Trash2 size={15} /></button>
+              </div>
+            </div>
+          </article>)}</div> : <div className="blank"><h3>No routines</h3><p>Ask an agent for something on a schedule and it will propose one.</p></div>}
           </>}{autoTab === "runs" && <><h2 className="pane-h2">Runs<span className="mono">{data.runs.length}</span></h2>
           {data.runs.length ? <div className="rows">{data.runs.map(r => <button className="row" key={r.id} onClick={() => setDialog(r)}>
             <span className="row-face"><Activity size={15} /></span>
             <span className="row-main"><strong>{r.title}</strong><span>{byId(r.agentId)?.name ?? "removed agent"} · {r.initiator === "person" ? "" : r.initiator === "routine" ? "started by its schedule · " : "started by an inbound trigger · "}{r.summary}</span></span>
             <span className="row-side"><State status={r.status} sample={isSample(r)} />{r.longRunning && <span className="hint">Long-running · inspect</span>}<time>{dayLabel(r.startedAt)} {clock(r.startedAt)}</time></span>
           </button>)}</div> : <div className="blank"><h3>No runs yet</h3><p>Run a routine and the request is recorded here.</p></div>}</>}
+          </div>
         </div>}
 
         {pane === "org" && <OrgManager tab={orgTab} team={activeTeam} sel={orgSel} agents={data.agents} teams={data.teams} busy={busy} act={act}

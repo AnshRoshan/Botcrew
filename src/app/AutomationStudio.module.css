@@ -1,0 +1,95 @@
+/* Automation is a working ledger, not a dashboard of decorative cards.
+   Use the existing studio tokens; text, not just colour, describes each state. */
+.pane { container-type: inline-size; min-inline-size: 0; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 20px; }
+.head > div { flex: 1 1 24rem; min-width: 0; }
+.head h2 { font: 400 clamp(25px, 3.2vw, 35px)/1.15 var(--studio-serif, Georgia, serif); letter-spacing: -.03em; margin: 0 0 5px; }
+.head p { font-size: 14px; color: var(--ink-2); line-height: 1.48; max-width: 64ch; margin: 0; }
+.head :global(.primary) { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+.head :global(svg) { flex: none; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 3px 8px; padding: 0 0 5px; margin: 0 0 22px; border-bottom: 1px solid var(--rule-2); }
+.tabs button { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 44px; min-width: 0; max-width: 100%; padding: 5px 13px; border-radius: 5px; background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 600; text-align: start; }
+.tabs button:hover { background: var(--raised); color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--azure-bright); background: var(--azure-wash); box-shadow: inset 0 -2px var(--azure); }
+.tabs span { font-family: var(--font-mono), monospace; font-size: 11px; color: var(--ink-3); }
+.tabs button[aria-selected="true"] span { color: inherit; }
+.content { min-width: 0; overflow-wrap: anywhere; }
+
+.pane .queue { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; padding: 12px 16px; margin: 0 0 28px; border: 1px solid var(--rule); border-radius: 6px; background: var(--card); box-shadow: none; }
+.queue :global(.kv) { justify-content: space-between; align-items: flex-start; gap: 8px; padding: 9px 0; border: 0; font-size: 13px; }
+.queue :global(.push) { display: flex; justify-content: flex-end; align-items: flex-start; flex-wrap: wrap; }
+.queue :global(.kv):nth-of-type(n + 3) { border-top: 1px solid var(--rule); }
+.queue :global(.kv):last-of-type { align-items: center; grid-column: 1/-1; }
+.queue :global(.ghost) { min-height: 44px; white-space: nowrap; }
+.queue :global(.hint), .queue :global(details) { grid-column: 1/-1; margin: 4px 0 8px; }
+.pane :global(.block), .pane :global(.rows), .pane :global(.reasoning) { background: var(--card); box-shadow: none; border-color: var(--rule); }
+.pane :global(.pane-h2) { font: 400 25px/1.25 var(--studio-serif, Georgia, serif); color: var(--ink); text-transform: none; letter-spacing: -.02em; }
+.pane :global(.pane-h2 .mono) { font: 400 13px/1.5 var(--font-mono), monospace; color: var(--ink-3); letter-spacing: 0; }
+
+.pane .ledger { border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: transparent; overflow: visible; box-shadow: none; }
+.pane .routine { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px 20px; border: 0; border-bottom: 1px solid var(--rule); padding: 17px 0; }
+.routine:hover { transform: none; }
+.routineMain { display: grid; gap: 4px; min-width: 0; }
+.routineMain h3 { font-size: 16px; font-weight: 650; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+.routineDescription { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.48; overflow-wrap: anywhere; }
+.routineAgent { font-size: 12px; color: var(--ink-3); }
+.routineSchedule { display: grid; gap: 3px; margin-top: 5px; color: var(--ink-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.routineSchedule b { font-weight: 600; color: var(--ink); }
+.routineControls { display: grid; align-items: start; justify-items: end; gap: 8px; }
+.routineStatus { display: flex; flex-wrap: wrap; gap: 5px 9px; align-items: center; font-size: 12px; color: var(--ink-2); }
+.routineStatus strong { font-size: 12px; color: var(--ink); font-weight: 600; }
+.routineActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 100%; }
+.routineActions :global(.ghost), .routineActions :global(.icon-btn) { min-height: 44px; min-width: 44px; flex: 0 0 auto; white-space: nowrap; }
+.routineActions :global(.icon-btn):hover:not(:disabled) { color: var(--fault); border-color: var(--fault-line); }
+
+/* Control room retains the scheduler evidence, deployment guide and native
+   scrolling code snippets, but not the older blue gradients or beacon. */
+.pane :global(.ao-hero) { border-radius: 6px; gap: 16px; padding: 20px; border-color: var(--rule); background: var(--card); align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+.pane :global(.ao-hero::before), .pane :global(.ao-beacon) { display: none; }
+.pane :global(.ao-hero-main) { flex: 1 1 20rem; }
+.pane :global(.ao-hero h2) { font: 400 clamp(26px, 3vw, 36px)/1.14 var(--studio-serif, Georgia, serif); color: var(--ink); }
+.pane :global(.ao-hero .ghost) { min-height: 44px; }
+.pane :global(.ao-grid) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.pane :global(.ao-card) { background: var(--card); box-shadow: none; border: 1px solid var(--rule); border-radius: 6px; min-width: 0; }
+.pane :global(.ao-card header) { flex-wrap: wrap; align-items: flex-start; }
+.pane :global(.ao-card header > div) { flex-basis: 8rem; }
+.pane :global(.ao-card dl) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
+.pane :global(.ao-card dl > div) { border-radius: 4px; background: var(--sunken); }
+.pane :global(.ao-ico) { border-color: var(--rule-2); background: var(--azure-wash); }
+.pane :global(.ao-presets) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); }
+.pane :global(.ao-preset) { min-height: 44px; border-color: var(--rule); background: var(--card); box-shadow: none; transform: none; }
+.pane :global(.ao-preset:hover) { border-color: var(--azure-line); background: var(--grad-soft); box-shadow: none; transform: none; }
+.pane :global(.ao-guide) { min-width: 0; border-radius: 6px; border-color: var(--rule); background: var(--card); }
+.pane :global(.ao-guide-tabs button) { min-height: 44px; border-radius: 5px; }
+.pane :global(.ao-guide-tabs button.on) { color: var(--on-azure); background: var(--azure); box-shadow: none; }
+.pane :global(.ao-guide a) { color: var(--azure-bright); text-decoration: underline; text-underline-offset: 3px; }
+.pane :global(.ao-snippet-head) { flex-wrap: wrap; overflow-wrap: anywhere; }
+.pane :global(.ao-snippet-head b), .pane :global(.ao-snippet-head span) { flex: 1 1 8rem; }
+.pane :global(.ao-snippet-head .ghost) { min-height: 44px; }
+
+@container (max-width: 630px) {
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; margin-bottom: 13px; }
+  .head > div { display: contents; }
+  .head h2 { grid-column: 1; grid-row: 1; margin: 0; }
+  .head p { grid-column: 1/-1; grid-row: 2; }
+  .head :global(.primary) { grid-column: 2; grid-row: 1; }
+  .tabs { margin-bottom: 16px; }
+  .pane .routine { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .routineControls { justify-items: start; }
+  .routineActions { justify-content: flex-start; }
+  .pane .queue { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; padding: 7px 12px; margin-bottom: 20px; }
+  .queue :global(.kv) { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 8px 0; }
+  .queue :global(.kv):last-of-type { flex-direction: row; justify-content: space-between; align-items: center; }
+  .queue :global(.kv .push) { margin-inline-start: 0; justify-content: flex-start; }
+  .queue :global(.kv .push.mono) { font-size: 17px; line-height: 1.2; }
+  .queue :global(.kv .chip) { white-space: normal; }
+  .pane :global(.ao-hero) { padding: 16px; }
+  .pane :global(.ao-hero-main) { flex-basis: 100%; }
+}
+@container (max-width: 390px) {
+  .tabs { gap: 3px; }
+  .tabs button { padding-inline: 10px; }
+  .queue :global(.kv) { align-items: flex-start; }
+  .queue :global(.kv):first-of-type { flex-wrap: wrap; }
+}
