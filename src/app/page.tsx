@@ -22,6 +22,7 @@ import { ScheduleBuilder } from "./ScheduleBuilder";
 import { ComposerAction } from "./ComposerAction";
 import { ConversationSearch } from "./ConversationSearch";
 import { RoutinePreflight } from "./RoutinePreflight";
+import { RoutineStarters } from "./RoutineStarters";
 import { orgTree, type OrgNode } from "@/lib/org";
 import { resolveLead, summonCeiling } from "@/lib/channel";
 import { teamBriefReadiness } from "@/lib/brief-readiness";
@@ -2599,6 +2600,7 @@ export default function Workbench() {
         else setRoutineSaveFailed(true);
       }}>
         <div className="dialog-top"><span className="mark" ><CalendarDays size={14} /></span><h2 id="create-routine-title">New routine</h2><button type="button" className="icon-btn x" onClick={dismissRoutine} aria-label="Close"><X size={15} /></button></div>
+        <RoutineStarters value={routineForm} disabled={writeBlocked || busy} onChange={setRoutineForm} />
         <div className="field"><label htmlFor="rn">Name</label><input disabled={writeBlocked} id="rn" required data-dialog-initial-focus placeholder="Morning briefing" value={routineForm.name} onChange={e => setRoutineForm({ ...routineForm, name: e.target.value })} /></div>
         <div className="field"><label htmlFor="ra">Agent</label><select disabled={writeBlocked} id="ra" value={routineForm.agentId} onChange={e => setRoutineForm({ ...routineForm, agentId: e.target.value })}>{data.agents.map(a => <option key={a.id} value={a.id}>{a.name} — {a.role}</option>)}</select></div>
         <div className="field"><label htmlFor="rd">What should they do?</label><textarea disabled={writeBlocked} id="rd" required rows={3} value={routineForm.description} onChange={e => setRoutineForm({ ...routineForm, description: e.target.value })} /></div>

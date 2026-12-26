@@ -565,6 +565,76 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await noOverflow(page);
   });
 
+  await t.test("routine starters fill local editable drafts and only confirmed Save creates a routine", async t => {
+    const board = boardFixture({ twoSeats: true });
+    const { page, url, requests } = await openFixture(t, browser, appPort, 390, { board, onAction: (_, res, body) => {
+      assert.equal(body.action, "createRoutine");
+      return json(res, { ok: true, board });
+    } });
+    await page.goto(url);
+    await activateSeat(page, "Desk");
+    const open = page.getByRole("button", { name: "Routine", exact: true });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "New routine" });
+    await shown(dialog);
+    const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+    const prompt = dialog.getByRole("textbox", { name: "What should they do?" });
+    const agent = dialog.getByRole("combobox", { name: "Agent", exact: true });
+    await agent.selectOption("studio");
+    await dialog.getByText("Start from a template", { exact: true }).press("Enter");
+    const template = dialog.getByRole("combobox", { name: "Template", exact: true });
+    const time = dialog.getByLabel("Time of day");
+    // Editing only the cadence is still authored work, even with both text fields empty.
+    await time.fill("10:00");
+    await dialog.getByRole("button", { name: "Use template", exact: true }).press("Enter");
+    assert.equal(await time.inputValue(), "10:00");
+    assert.equal(await name.inputValue(), "");
+    await dialog.getByRole("button", { name: "Keep existing draft", exact: true }).click();
+    assert.equal(await time.inputValue(), "10:00");
+    await dialog.getByRole("button", { name: "Use template", exact: true }).click();
+    await dialog.getByRole("button", { name: "Replace draft fields", exact: true }).press("Enter");
+    assert.equal(await name.inputValue(), "Daily priorities");
+    assert.match(await prompt.inputValue(), /evidence is missing/);
+    assert.equal(await agent.inputValue(), "studio");
+    await prompt.fill("Keep this draft.");
+    await template.selectOption("handoff");
+    await dialog.getByRole("button", { name: "Use template", exact: true }).click();
+    await dialog.getByRole("button", { name: "Keep existing draft", exact: true }).click();
+    assert.equal(await prompt.inputValue(), "Keep this draft.");
+    await dialog.getByRole("button", { name: "Use template", exact: true }).click();
+    await agent.selectOption("desk");
+    assert.equal(await dialog.getByRole("button", { name: "Replace draft fields" }).count(), 0);
+    await dialog.getByRole("button", { name: "Use template", exact: true }).click();
+    assert.equal(await prompt.inputValue(), "Keep this draft.");
+    await dialog.getByRole("button", { name: "Replace draft fields", exact: true }).press("Enter");
+    assert.equal(await name.inputValue(), "Weekly handoff");
+    assert.match(await prompt.inputValue(), /whole week/);
+    assert.equal(await agent.inputValue(), "desk");
+    await time.fill("15:00");
+    await name.fill("Friday team handoff");
+    await prompt.fill("Reviewed custom instructions.");
+    assert.equal(requests.length, 0);
+    await noOverflow(page);
+    await dialog.getByRole("button", { name: "Save routine", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].body, { action: "createRoutine", name: "Friday team handoff", description: "Reviewed custom instructions.", agentId: "desk", schedule: "Every Friday at 3:00 PM" });
+  });
+
+  await t.test("routine templates cannot be opened by a read-only viewer", async t => {
+    const board = boardFixture();
+    board.identity.signedIn.role = "viewer";
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+    await page.goto(url);
+    // Read-only conversation intentionally has no composer textbox; open the seat directly.
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Agents", exact: true }).click();
+    await page.locator("#section-panel").getByRole("button", { name: /Desk/ }).first().click();
+    await shown(page.getByRole("button", { name: "Routine", exact: true }));
+    assert.equal(await page.getByRole("button", { name: "Routine", exact: true }).isDisabled(), true);
+    assert.equal(await page.getByText("Start from a template", { exact: true }).count(), 0);
+    assert.equal(requests.length, 0);
+  });
+
   await t.test("routine failure preserves form, successful retry sends the same schedule", async t => {
     const board = boardFixture();
     let attempts = 0;
