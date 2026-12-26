@@ -746,7 +746,17 @@ export default function Workbench() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 5200); return () => clearTimeout(t); }, [toast]);
   /** Follow the reply only while the reader is at the bottom; scrolling up is a request to be left alone.
    * The container is pinned directly — scrollIntoView can climb to the document scroller and miss. */
-  useEffect(() => { if (atBottom) { const b = bodyRef.current; if (b) b.scrollTop = b.scrollHeight; } }, [data?.messages.length, stream, agentId, pane, atBottom]);
+  useEffect(() => {
+    if (atBottom && (!pane || pane === "channel")) {
+      const b = bodyRef.current;
+      if (b) b.scrollTop = b.scrollHeight;
+    }
+  }, [data?.messages.length, stream, agentId, pane, atBottom]);
+  // A new workspace section opens at its title, not at the last thread's scroll depth.
+  useEffect(() => {
+    const b = bodyRef.current;
+    if (b && pane && pane !== "channel") b.scrollTop = 0;
+  }, [pane]);
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
@@ -1346,8 +1356,15 @@ export default function Workbench() {
   }
 
   return <ReadOnlyWorkspace.Provider value={writeBlocked}><ApprovalFocusBoundary scope={JSON.stringify([data.workspace.id, data.identity.signedIn?.role, pane, agentId, channelId, activity])} approvals={data.approvals}><div className={`workbench ${activity ? "show-activity" : ""} ${panelOpen ? "" : "panel-closed"} ${drawerVisible ? "mpanel" : ""}`} data-section={section} style={{ ["--sec" as string]: sectionColor(section) }}>
-    <nav className="iconrail" aria-label="Sections">
-      <button className="rail-logo" title={`Arova · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><Sparkles size={18} strokeWidth={2.2} /></button>
+    <nav className="iconrail" aria-label="Sections" onFocusCapture={event => {
+      if (!compactPanel) return;
+      const button = event.target.closest("button");
+      if (!button) return;
+      const dock = event.currentTarget, frame = dock.getBoundingClientRect(), item = button.getBoundingClientRect();
+      if (item.right > frame.right - 2) dock.scrollLeft += item.right - frame.right + 2;
+      else if (item.left < frame.left + 2) dock.scrollLeft -= frame.left + 2 - item.left;
+    }}>
+      <button className="rail-logo" title={`Arova · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path d="M3 25 15 4h4l10 21h-6L16.5 11 9 25ZM12.6 22l2.4-4.4h5l2.1 4.4Z" fill="currentColor" /></svg><span>Arova</span></button>
       <div className="rail-items">
         {railItems.map(item => <button key={item.id} className={`rail-btn ${section === item.id ? "on" : ""}`} style={{ ["--sec" as string]: sectionColor(item.id) }} title={item.label} aria-label={item.label} aria-current={section === item.id ? "page" : undefined} onClick={e => goSection(item.id, e.currentTarget)}>
           <item.icon size={19} strokeWidth={1.8} />
@@ -1361,7 +1378,7 @@ export default function Workbench() {
           if (compactPanel) { if (rail) closeDrawer(); else openDrawer(e.currentTarget); }
           else setPanelOpen(o => !o);
         }}>{panelVisible ? <PanelLeftClose size={18} strokeWidth={1.8} /> : <PanelLeftOpen size={18} strokeWidth={1.8} />}</button>
-        <button className="rail-status" title={data.modelConfigured ? "A model is ready" : "No model key configured"} onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}><span className={`pulse ${data.modelConfigured ? "on" : ""}`} /></button>
+        <button className="rail-status" title={data.modelConfigured ? "Model provider configured" : "No model provider configured"} onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}><span className={`pulse ${data.modelConfigured ? "on" : ""}`} /></button>
       </div>
     </nav>
 
@@ -1379,13 +1396,13 @@ export default function Workbench() {
 
       {section === "overview" && <div className="sp-scroll">
         <div className="sp-group">Quick actions</div>
-        <button disabled={writeBlocked} className="sp-item" onClick={() => setDialog("agent")}><span className="sp-item-icon"><Bot size={16} /></span><span className="sp-item-main"><b>New agent</b><em>Add someone to the crew</em></span></button>
-        <button disabled={writeBlocked} className="sp-item" onClick={() => setDialog("team")}><span className="sp-item-icon"><Network size={16} /></span><span className="sp-item-main"><b>New team</b><em>Group agents and reporting lines</em></span></button>
+        <button disabled={writeBlocked} className="sp-item" onClick={() => setDialog("agent")}><span className="sp-item-icon"><Bot size={16} /></span><span className="sp-item-main"><b>New agent</b><em>Give a teammate a role</em></span></button>
+        <button disabled={writeBlocked} className="sp-item" onClick={() => setDialog("team")}><span className="sp-item-icon"><Network size={16} /></span><span className="sp-item-main"><b>New team</b><em>Group agents by role</em></span></button>
         <button disabled={writeBlocked} className="sp-item" onClick={() => { setRoutineForm({ name: "", description: "", schedule: "Every day at 8:00 AM", agentId: agent?.id ?? "" }); setDialog("routine"); }}><span className="sp-item-icon"><CalendarDays size={16} /></span><span className="sp-item-main"><b>New routine</b><em>Put work on a schedule</em></span></button>
-        <button className="sp-item" onClick={() => { setActivity(true); setRail(false); }}><span className="sp-item-icon"><Activity size={16} /></span><span className="sp-item-main"><b>Activity feed</b><em>{realPending.length ? `${realPending.length} awaiting your review` : "Everything the server stored"}</em></span></button>
+        <button className="sp-item" onClick={() => { setActivity(true); setRail(false); }}><span className="sp-item-icon"><Activity size={16} /></span><span className="sp-item-main"><b>Activity feed</b><em>{realPending.length ? `${realPending.length} awaiting your review` : "Browse workspace events"}</em></span></button>
         <div className="sp-group">Workspace status</div>
         <div className="sp-card">
-          <div className="sp-kv"><span>Model</span><span className={`chip ${data.modelConfigured ? "ran" : "idle"}`}><i />{data.modelConfigured ? "ready" : "no key"}</span></div>
+          <div className="sp-kv"><span>Model</span><span className={`chip ${data.modelConfigured ? "ran" : "idle"}`}><i />{data.modelConfigured ? "configured" : "not configured"}</span></div>
           <div className="sp-kv"><span>Calls today</span><b className="mono">{callsToday}{data.limits.dailyModelCalls ? ` / ${data.limits.dailyModelCalls}` : ""}</b></div>
           <div className="sp-kv"><span>Agents</span><b className="mono">{data.agents.length}</b></div>
           <div className="sp-kv"><span>Teams</span><b className="mono">{data.teams.length}</b></div>
@@ -1543,7 +1560,7 @@ export default function Workbench() {
           <div className="page-heading"><h1>{pane === "overview" ? "Overview" : pane === "org" ? "Organisation" : pane === "scheduler" ? "Automations" : pane === "tools" ? "Integrations" : pane === "research" ? "Research" : "Settings"}</h1></div>
           <div className="push" />
           {pane !== "overview" && <button className="ghost only-narrow" onClick={() => setActivity(true)}><Activity size={15} />Activity</button>}
-          {pane === "overview" && <><span className="header-date">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span><button className="ghost only-narrow" onClick={() => setActivity(true)}><Activity size={15} />Activity</button><button disabled={writeBlocked} className="header-create" onClick={() => setDialog("agent")}><Plus size={16} /> New agent</button></>}
+          {pane === "overview" && <><span className="header-date">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span><button className="ghost only-narrow" onClick={() => setActivity(true)}><Activity size={15} />Activity</button>{data.agents.length > 0 && <button disabled={writeBlocked} className="header-create" onClick={() => setDialog("agent")}><Plus size={16} /> New agent</button>}</>}
         </> : agent && <>
           <div className="ident" style={hue}>
             <span className="ident-tile"><FaceIcon agent={agent} size={17} /></span>
@@ -1559,7 +1576,7 @@ export default function Workbench() {
           </div>
           <div className="push" />
           <button className="ghost only-narrow" onClick={() => setActivity(true)}><Activity size={15} />Activity</button>
-          <button className="ghost" onClick={() => setSettingsFor(agent.id)}><SlidersHorizontal size={15} />Agent</button>
+          <button className="ghost" title="Agent settings" onClick={() => setSettingsFor(agent.id)}><SlidersHorizontal size={15} />Agent</button>
           <button disabled={writeBlocked} className="ghost" onClick={() => { setRoutineForm({ name: "", description: "", schedule: "Every day at 8:00 AM", agentId: agent.id }); setDialog("routine"); }}><CalendarDays size={15} />Routine</button>
         </>}
         {!pane && !agent && <div className="page-heading"><h1>Agents</h1></div>}
@@ -1582,6 +1599,14 @@ export default function Workbench() {
           <div className="blank-actions"><button disabled={writeBlocked} className="primary" onClick={() => setDialog("agent")}><Plus size={15} />Create your first agent</button><button className="ghost" onClick={() => setPane("overview")}>Overview</button></div>
         </section></div>}
         {pane === "overview" && <div className="overview-page">
+          <header className="studio-masthead">
+            <div className="studio-kicker"><span aria-hidden="true" /> Workspace journal</div>
+            <h2>{data.workspace.name}</h2>
+            <p>Your team, its upcoming work, and the decisions that need you.</p>
+            <svg className="studio-emblem" viewBox="0 0 224 122" fill="none" aria-hidden="true" focusable="false">
+              <g stroke="currentColor" strokeWidth="1.15">{Array.from({ length: 13 }, (_, n) => <path key={n} d={`M ${6 + n * 2.4} ${113 - n * 1.2} C ${52 + n * 1.4} ${103 - n * 3.5}, ${53 + n * 4.8} ${10 + n * 1.8}, ${102 + n * 3.1} ${13 + n * 1.7} S ${160 + n * 2.1} ${111 - n * 4.4}, ${200 + n * 1.3} ${57 - n * 2.4}`} />)}</g>
+            </svg>
+          </header>
           <div className="overview-content">
             {!writeBlocked && !data.agents.length && <section className="welcome" aria-labelledby="welcome-h">
               <h2 id="welcome-h">Hire your first AI teammate</h2>
@@ -1593,17 +1618,25 @@ export default function Workbench() {
               </ol>
               <div className="welcome-actions"><button disabled={writeBlocked} className="primary" onClick={() => setDialog("agent")}><Plus size={15} />Create your first agent</button></div>
             </section>}
-            <div className="overview-section-head"><div><h2>Workspace pulse</h2></div><span className="section-aside"><span className="pulse on" /> Live from your workspace</span></div>
-            <div className="pulse-strip">
-              <span><b>{data.overview.activeAgents}</b> of {data.agents.length} seats active</span>
-              <span><b>{data.overview.enabledRoutines}</b> automation{data.overview.enabledRoutines === 1 ? "" : "s"} on schedule</span>
-              <span><b>{data.overview.completedRuns}</b> run{data.overview.completedRuns === 1 ? "" : "s"} completed <span className="muted">· real rows, not samples</span></span>
-              <span><b>{data.overview.pendingApprovals}</b> waiting on you</span>
-              <button className="pulse-sched" onClick={() => { setAutoTab("always-on"); setPane("scheduler"); }} title="Open the 24/7 control room"><span className={`pulse ${data.scheduler.headline === "always-on" ? "on" : ""}`} />scheduler <b className={data.scheduler.headline}>{data.scheduler.headline === "always-on" ? "live" : data.scheduler.headline === "degraded" ? "silent" : "on open"}</b></button>
-              <span className="push mono">{callsToday} of {data.limits.dailyModelCalls || "no"} model calls today</span>
-            </div>
-            <div className="overview-section-head agent-heading"><div><h2>Meet your agents <span className="subtle-count">{data.agents.length}</span></h2></div><button disabled={writeBlocked} className="section-action" onClick={() => setDialog("agent")}>Add an agent <Plus size={16} /></button></div>
-            <div className="agent-grid">{data.agents.map((a) => <button className="agent-card" key={a.id} onClick={() => openSeat(a.id)} style={hueOf(a.id)}><span className="agent-card-top"><span className="agent-avatar"><FaceIcon agent={a} size={23} /></span><ArrowUpRight size={17} className="agent-go" /></span><span className="agent-card-name">{a.name}</span><span className="agent-card-role">{a.role}</span><span className="agent-card-divider"/><span className="agent-card-bottom"><span><span className={`agent-live ${a.status !== "ACTIVE" ? "paused" : ""}`} />{a.status === "ACTIVE" ? "Available" : "Paused"}</span><span>{messageCountOf(a.id)} message{messageCountOf(a.id) === 1 ? "" : "s"}</span></span></button>)}<button disabled={writeBlocked} className="agent-card agent-card-add" onClick={() => setDialog("agent")}><span className="agent-add-icon"><Plus size={25} strokeWidth={1.4} /></span><span className="agent-card-name">Make room for more</span><span className="agent-card-role">Build an agent for any kind of work.</span><span className="agent-add-bottom">Create agent <ArrowRight size={16} /></span></button></div>
+            <section className="studio-summary" aria-labelledby="studio-pulse-title">
+              <div className="studio-section-label" id="studio-pulse-title">Workspace pulse</div>
+              <dl className="studio-metrics">
+                <div><dt>Active agents</dt><dd>{data.overview.activeAgents}</dd></div>
+                <div><dt>Scheduled routines</dt><dd>{data.overview.enabledRoutines}</dd></div>
+                <div><dt>Completed runs</dt><dd>{data.overview.completedRuns}</dd></div>
+                <div><dt>Awaiting review</dt><dd>{data.overview.pendingApprovals}</dd></div>
+              </dl>
+              <div className="studio-caption"><button onClick={() => { setAutoTab("always-on"); setPane("scheduler"); }}><span className={`pulse ${data.scheduler.headline === "always-on" ? "on" : ""}`} />Scheduler: {data.scheduler.headline === "always-on" ? "live" : data.scheduler.headline === "degraded" ? "silent" : "on open"} <ArrowUpRight size={13} /></button><span>{callsToday} model call{callsToday === 1 ? "" : "s"} today{data.limits.dailyModelCalls ? ` / ${data.limits.dailyModelCalls} allowed` : ""}</span></div>
+            </section>
+            <section className="studio-roster" aria-labelledby="studio-roster-title">
+              <div className="studio-ledger-title"><h2 id="studio-roster-title">Agent directory</h2><span>{data.agents.length} {data.agents.length === 1 ? "seat" : "seats"}</span></div>
+              {data.agents.length ? <div className="studio-agent-list">{data.agents.map(a => <button className="agent-card studio-agent" key={a.id} onClick={() => openSeat(a.id)} style={hueOf(a.id)}>
+                <span className="studio-face"><FaceIcon agent={a} size={19} /></span>
+                <span className="studio-agent-person"><strong>{a.name}</strong><small>{a.role}</small></span>
+                <span className="studio-agent-state"><i className={`agent-live ${a.status !== "ACTIVE" ? "paused" : ""}`} />{a.status === "ACTIVE" ? "Available" : "Paused"}</span>
+                <span className="studio-agent-count">{messageCountOf(a.id)} {messageCountOf(a.id) === 1 ? "message" : "messages"}</span><ArrowUpRight className="studio-arrow" size={16} />
+              </button>)}</div> : <p className="studio-roster-empty">No agents in this workspace yet.</p>}
+            </section>
           </div>
           <aside className="overview-aside" aria-label="Schedule and recent work">
             <section className="ov-card">
@@ -1615,7 +1648,7 @@ export default function Workbench() {
             <section className="ov-card">
               <div className="ov-head"><h3>Recent work</h3><button onClick={() => { setAutoTab("runs"); setPane("scheduler"); }}>All runs</button></div>
               {data.runs.length ? data.runs.slice(0, 4).map(r => <button className="ov-row" key={r.id} onClick={() => setDialog(r)}>
-                <b>{r.title}</b><span>{byId(r.agentId)?.name ?? "removed seat"} · {stamp(r.startedAt)} · {r.status.toLowerCase()}</span>
+                <b>{r.title}</b><span>{byId(r.agentId)?.name ?? "removed seat"} · {stamp(r.startedAt)} · {isSample(r) ? "sample run" : r.status.toLowerCase()}</span>
               </button>) : <p className="ov-none">No run recorded yet. Only stored rows appear here.</p>}
             </section>
           </aside>
@@ -1806,7 +1839,8 @@ export default function Workbench() {
         </>}
 
         {!pane && agent && <ConversationSearch key={`${composerActionKey}:${agent.id}:history`} workspaceId={data.workspace.id} kind="seat" subjectId={agent.id} />}
-        {!pane && agent && <div className="thread">
+        {!pane && agent && <div className={`thread ${thread.length < 2 ? "studio-sparse" : ""}`}>
+          {thread.length < 2 && <header className="studio-thread-lede"><span className="studio-kicker"><span aria-hidden="true" /> Agent conversation</span><h2>{agent.name}</h2><p>{agent.role}</p>{!data.modelConfigured && <div className="studio-model-note"><span>This workspace is using local replies.</span><button type="button" onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}>Model setup <ArrowUpRight size={14} /></button></div>}</header>}
           {!thread.length && <div className="thread-empty">
             <span className="entry-face" style={hue}><FaceIcon agent={agent} /></span>
             <h2>No conversation here yet</h2>

@@ -170,6 +170,46 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
   });
   t.after(() => browser.close());
 
+  for (const width of [320, 390, 1280]) {
+    await t.test(`the workspace directory opens a conversation by keyboard at ${width}px`, async t => {
+      const { page, url } = await openFixture(t, browser, appPort, width, { board: boardFixture() });
+      await page.goto(url);
+      const nav = page.getByRole("navigation", { name: "Sections" });
+      const overview = nav.getByRole("button", { name: "Overview", exact: true });
+      await shown(overview);
+      if (await overview.getAttribute("aria-current") !== "page") await overview.click();
+      if (await page.locator("#section-panel.open").count()) await page.getByRole("button", { name: "Collapse panel" }).click();
+      const sheet = page.getByRole("main");
+      await shown(sheet.getByRole("heading", { name: "Agent directory" }));
+      assert.equal(await sheet.locator(".studio-metrics dd").count(), 4);
+      assert.equal(await sheet.locator(".sheet-body").evaluate(el => el.scrollTop), 0, "Overview opens at its workspace title");
+      const seat = sheet.getByRole("button", { name: /Desk.*Available/ }).first();
+      await seat.focus();
+      await seat.press("Enter");
+      await shown(sheet.getByRole("textbox", { name: "Message Desk", exact: true }));
+      await noOverflow(page);
+      if (width < 400) {
+        const [surface, dock] = await Promise.all([sheet.boundingBox(), nav.boundingBox()]);
+        assert.ok(surface.width >= width - 1, "the phone retains its full conversation width");
+        assert.ok(dock.y >= surface.y + surface.height - 1, "section controls remain below the work surface");
+        await overview.focus();
+        const sections = nav.locator(".rail-items .rail-btn");
+        for (const el of await sections.all()) {
+          const rect = await el.boundingBox();
+          assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, "every primary section is fully visible");
+        }
+        for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+        await focused(page, nav.getByRole("button", { name: "Settings", exact: true }));
+        await page.keyboard.press("Tab");
+        const utility = nav.getByRole("button", { name: "Activity record", exact: true });
+        await focused(page, utility);
+        const rect = await utility.boundingBox();
+        assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, "keyboard focus reveals offscreen utilities");
+
+      }
+    });
+  }
+
   await t.test("due and upcoming routine labels use the last server observation, not a skewed client clock", async t => {
     const board = boardFixture();
     board.routines = ["Past check", "Future check"].map((name, i) => ({ id: `routine-${i}`, agentId: "desk", name, description: "Fixture", schedule: "Every day at 8:00 AM", timezone: "UTC", enabled: true, lastRunAt: null, nextRunAt: i ? "2026-01-02T12:10:00Z" : "2026-01-02T11:50:00Z", lastStatus: null, failStreak: 0 }));

@@ -203,6 +203,29 @@ components:
     rounded: "{rounded.track}"
 ---
 
+## Current workbench: the editorial studio
+
+The shell, workspace overview and agent conversations now use the workbench layer
+in `src/app/workbench-studio.css`. This takes precedence over the legacy Midnight
+tokens below for those surfaces. Other areas can migrate incrementally; retain the
+semantic success, warning and fault colours throughout.
+
+- Navigation is a dark ink sidebar on a wide display and a labelled bottom strip on
+  compact displays. Keep section buttons, utility actions, drawer focus and
+  keyboard navigation working without consuming the conversation's width.
+- The Overview is a warm, light journal. Use lining serif numerals for four
+  measured workspace values, a typographic directory instead of cards, and real
+  receipts/schedules beside the directory. Never imply provider connectivity
+  from configuration or present sample runs as completed work.
+- Conversation reading and writing remain on a dark canvas. A sparse thread
+  starts near its actual agent's title and role rather than at the bottom of a
+  blank pane. A moss focus indicator and restrained control hierarchy distinguish
+  the current interaction. Use reduced motion and local fonts only.
+- A design change is reviewed with populated and empty workspaces, wide and
+  narrow layouts, keyboard access, drawer focus and no horizontal page overflow.
+  An internal scroller may contain secondary navigation at narrow widths.
+
+
 # Design System: Arova — The Midnight Edition
 
 ## Overview
