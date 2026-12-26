@@ -13,11 +13,15 @@ export function parsePricing(env: Record<string, string | undefined>): PriceTabl
     ...(env.PROVIDERS ?? "").split(/[\s,]+/).filter(Boolean).map(n => n.toLowerCase()),
     "xai", "openai",
   ]);
-  const prices: PriceTable = {};
+  // Profile names can overlap Object keys (e.g. "constructor"). Use only explicit prices.
+  const prices: PriceTable = Object.create(null);
   for (const name of names) {
     const key = name.toUpperCase().replace(/[^A-Z0-9]/g, "_");
-    const inPerM = Number(env[`${key}_PRICE_IN`]);
-    const outPerM = Number(env[`${key}_PRICE_OUT`]);
+    const input = env[`${key}_PRICE_IN`]?.trim();
+    const output = env[`${key}_PRICE_OUT`]?.trim();
+    if (!input || !output) continue; // Unset or whitespace is unknown, not a configured zero.
+    const inPerM = Number(input);
+    const outPerM = Number(output);
     if (Number.isFinite(inPerM) && inPerM >= 0 && Number.isFinite(outPerM) && outPerM >= 0) {
       prices[name] = { inPerM, outPerM };
     }
@@ -27,7 +31,9 @@ export function parsePricing(env: Record<string, string | undefined>): PriceTabl
 
 /** Dollars for one row of usage, or null when the provider carries no pricing — never $0. */
 export function costUsd(prices: PriceTable, provider: string, inputTokens: number, outputTokens: number): number | null {
-  const price = prices[provider.toLowerCase()];
+  const key = provider.toLowerCase();
+  if (!Object.hasOwn(prices, key)) return null;
+  const price = prices[key];
   if (!price) return null;
   return (inputTokens / 1_000_000) * price.inPerM + (outputTokens / 1_000_000) * price.outPerM;
 }

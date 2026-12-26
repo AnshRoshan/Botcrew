@@ -40,3 +40,21 @@ test("formatUsd stays readable at both scales", () => {
   assert.equal(formatUsd(0.124), "12.4¢");
   assert.equal(formatUsd(1.306), "$1.31");
 });
+
+test("blank or incomplete rates are unpriced; explicit numeric zero is a valid free rate", () => {
+  for (const blank of [undefined, "", "   ", "\t"]) {
+    assert.equal(costUsd(parsePricing({ XAI_PRICE_IN:blank, XAI_PRICE_OUT:"2" }), "xai", 10, 10), null);
+    assert.equal(costUsd(parsePricing({ XAI_PRICE_IN:"0", XAI_PRICE_OUT:blank }), "xai", 10, 10), null);
+  }
+  assert.equal(costUsd(parsePricing({ XAI_PRICE_IN:" 0 ", XAI_PRICE_OUT:"0.00" }), "xai", 10, 10), 0);
+  assert.equal(costUsd(parsePricing({ XAI_PRICE_IN:" 0 ", XAI_PRICE_OUT:" 2 " }), "xai", 10, 1_000_000), 2);
+});
+
+test("only an explicitly configured own provider rate is used, including object-key names", () => {
+  const inherited = Object.create({ inherited: { inPerM:5, outPerM:10 } });
+  assert.equal(costUsd(inherited, "inherited", 1_000_000, 0), null);
+  for (const provider of ["constructor", "__proto__"]) assert.equal(costUsd({}, provider, 1, 1), null);
+  const special = parsePricing({ PROVIDERS:"__proto__", __PROTO___PRICE_IN:"3", __PROTO___PRICE_OUT:"4" });
+  assert.equal(costUsd(special, "__proto__", 1_000_000, 0), 3);
+  assert.equal(costUsd(special, "constructor", 1_000_000, 0), null);
+});
