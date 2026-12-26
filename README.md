@@ -122,6 +122,8 @@ DAHL_MAX_CONTEXT=32000                            # optional: caps history per r
 
 `PROVIDERS` takes space- or comma-separated names; a name's variables use its uppercased form (`ollama-local` → `OLLAMA_LOCAL_*`). Set `DAILY_MODEL_CALLS_LIMIT` for a per-workspace, per-provider, per-day budget (`0` disables; absent is 60).
 
+**Models → Download model usage** exports the current workspace’s retained counters by UTC day and provider for the last 30 days. To choose an inclusive range (up to 31 days), open `/api/usage/history?workspace=<displayed-workspace-id>&from=2026-01-01&through=2026-01-31` in the same signed-in browser or demo workspace. Both date parameters must be supplied together. At most 2,048 provider/day rows fit in one report; a larger result is refused, not silently truncated. Missing or purged rows do not establish zero usage. Totals cover only returned records; tokens are labelled when estimates are present. This is not an invoice, a per-seat allocation, or a record of every provider request.
+
 ### Runbook: add an endpoint
 
 1. `cp .env.example .env.local` if you have no `.env.local` yet. Next.js loads `.env.local` automatically and git keeps it out of commits.

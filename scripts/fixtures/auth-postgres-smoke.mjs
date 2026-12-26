@@ -1,5 +1,6 @@
 // Independent-session PostgreSQL and actual authenticated HTTP QA. Synthetic identities only.
 import assert from "node:assert/strict";
+import { assertUsageHistory } from "./usage-history-smoke.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
@@ -245,6 +246,8 @@ test("post-hardening identity, restore and tenant isolation against independent 
     assert.deepEqual(history.map(row => row.type), ["skill.imported", "skill.activated"]);
     assert.ok(history.every(row => row.detail.includes(skillId) && !row.detail.includes("synthetic release note")));
   });
+
+  await assertUsageHistory(t, { observer, http, base, workspace: owner.actor.workspaceId, token: viewer.token });
 
   let mediaPath;
   await t.test("authorized media reads, viewer upload refusal and portable attachment omissions", async () => {

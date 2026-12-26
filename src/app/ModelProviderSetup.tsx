@@ -5,7 +5,7 @@ import styles from "./ModelProviderSetup.module.css";
 
 type PublicProfile = { name: string; label: string; model: string; configured: boolean; builtIn: boolean };
 
-export function ModelProviderSetup({ profiles }: { profiles: PublicProfile[] }) {
+export function ModelProviderSetup({ profiles, workspaceId }: { profiles: PublicProfile[]; workspaceId: string }) {
   const id = useId();
   const [host, setHost] = useState("compose");
   const [choice, setChoice] = useState("openai");
@@ -26,6 +26,7 @@ export function ModelProviderSetup({ profiles }: { profiles: PublicProfile[] }) 
         <span className={styles.state}>{p.configured ? "Configured" : "Not configured"}</span>
       </li>)}
     </ul>}
+    <p><a href={`/api/usage/history?workspace=${encodeURIComponent(workspaceId)}`}>Download model usage (last 30 UTC days)</a>. The JSON report shows retained calls and token counts by provider, not billed cost.</p>
     <details className={styles.guide}>
       <summary>How to connect a model provider</summary>
       <p>For the person who runs this server. Keep API keys on the host, never in chat.</p>

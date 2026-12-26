@@ -2429,7 +2429,7 @@ export default function Workbench() {
               </div>
             </div>
             <div className={`block ${settingsTab !== "models" ? "is-hidden" : ""}`}>
-              <ModelProviderSetup profiles={data.profiles} />
+              <ModelProviderSetup profiles={data.profiles} workspaceId={data.workspace.id} />
               <hr />
               <div className="meter-block">
                 <div className="kv"><span>Calls today</span><span className="push mono">{callsToday} of {data.limits.dailyModelCalls || "no limit"}</span></div>
