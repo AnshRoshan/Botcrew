@@ -49,10 +49,14 @@ test("a failing watch: one message on the first failure, silence after, pause on
   assert.deepEqual(watchFailure(5), { streak: 6, pause: true, message: "none" }, "an already-paused watch says nothing more");
 });
 
-test("attention dedupe: a fresh key inserts; an open twin bumps; a dismissed twin can re-alert", () => {
-  assert.equal(attentionDecision(undefined), "insert");
-  assert.equal(attentionDecision({ status: "open" }), "bump");
-  assert.equal(attentionDecision({ status: "snoozed" }), "bump");
-  assert.equal(attentionDecision({ status: "dismissed" }), "insert", "what a human dismissed may return as a new event");
-  assert.equal(attentionDecision({ status: "resolved" }), "insert");
+test("repeat observations respect human state; a genuinely recurring closed signal may reopen", () => {
+  assert.equal(attentionDecision(undefined, true), "insert");
+  for (const status of ["open","seen","snoozed","unknown"]) {
+    assert.equal(attentionDecision({ status }, true), "bump");
+    assert.equal(attentionDecision({ status }, false), "bump");
+  }
+  for (const status of ["dismissed","resolved"]) {
+    assert.equal(attentionDecision({ status }, false), "bump");
+    assert.equal(attentionDecision({ status }, true), "reopen");
+  }
 });

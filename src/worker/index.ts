@@ -27,7 +27,7 @@ import { afterFailure, backoffMs, leaseUntil, retentionCutoff, workerIsStale, ty
 import { decryptSecret } from "@/lib/credentials";
 import { slackApiBase } from "@/lib/channels/slack";
 import { assertFetchableUrl, parseAllowlist, truncateOutput } from "@/lib/policy";
-import { attentionDecision, evaluateCondition, watchDedupeKey, watchFailure } from "@/lib/goals";
+import { persistWatchOutcome, retireUnconfirmedWatch, watchMayObserve, type WatchOutcome } from "@/lib/watch-outcome";
 import { webFetch } from "@/lib/web-fetch";
 import { admitWatchWebRoute } from "@/lib/watch-web-route";
 import { nextRunAt } from "@/lib/scheduler";
@@ -418,77 +418,31 @@ async function execute(job: JobRow) {
       if (!watch) { await refuseSubject(job); return; }
       // A missing deployment route is not a failed website observation. Keep it outside the
       // observation failure ladder; the scheduler already advanced this occurrence's cadence.
-      if (!await admitWatchWebRoute({ id: job.id, workspaceId: job.workspaceId, subjectId: job.subjectId,
-        attempts: job.attempts, workerId }, (statement, values) => pool.query(statement, values))) return;
+      const claim = { id: job.id, workspaceId: job.workspaceId, subjectId: job.subjectId, attempts: job.attempts, workerId };
+      if (!await admitWatchWebRoute(claim, (statement, values) => pool.query(statement, values))) return;
+      if (!await watchMayObserve(pool, claim, watch.id)) return;
+
+      let result: WatchOutcome;
       try {
-        // The allow-list decision is the workspace's own policy; the fetch itself runs through the
-        // same hardened web_fetch the tools use (https only, resolved-IP checks, capped body).
         assertFetchableUrl(watch.url, parseAllowlist(process.env.TOOL_ALLOWED_HOSTS));
-        if (!await currentAttempt(job)) return;
         dispatchPossible = true;
         const fetched = await webFetch(watch.url);
-        if (!fetched.ok) throw new Error(fetched.error);
-        const observation = truncateOutput(fetched.output, 4000);
-        const verdict = evaluateCondition(watch.condition, watch.comparator, observation, watch.lastHash);
-        await db.update(watches).set({
-          lastHash: verdict.hash,
-          lastObservation: observation.slice(0, 300),
-          lastCheckedAt: new Date(),
-          // nextCheckAt was already advanced by the tick's claim; a successful check does not move it.
-          failStreak: 0,
-          lastError: null,
-        }).where(and(eq(watches.id, watch.id),eq(watches.workspaceId,job.workspaceId)));
-        if (verdict.met) {
-          const dedupeKey = watchDedupeKey(watch.id, watch.condition, verdict.hash);
-          const [existing] = await db.select({ status: attentionItems.status }).from(attentionItems).where(and(eq(attentionItems.workspaceId, job.workspaceId), eq(attentionItems.kind, "watch_change"), eq(attentionItems.dedupeKey, dedupeKey))).limit(1);
-          const decision = attentionDecision(existing ? { status: existing.status as "open" } : undefined);
-          if (decision === "insert") {
-            await db.insert(attentionItems).values({
-              workspaceId: job.workspaceId, kind: "watch_change", severity: "attention",
-              title: `${watch.title}: ${watch.condition === "changed" ? "the page changed" : `condition met (${watch.condition})`}`,
-              body: observation.slice(0, 300),
-              evidence: { watchId: watch.id, url: fetched.url, excerpt: observation.slice(0, 200), jobId: job.id },
-              dedupeKey,
-            });
-            await db.insert(events).values({ workspaceId: job.workspaceId, agentId: null, type: "watch.fired", detail: `${watch.title} (${watch.condition})` });
-          } else {
-            await db.update(attentionItems).set({ lastSeenAt: new Date() }).where(and(eq(attentionItems.workspaceId, job.workspaceId), eq(attentionItems.kind, "watch_change"), eq(attentionItems.dedupeKey, dedupeKey)));
-          }
-        }
-        await finalize(job, { status: "COMPLETED" });
+        result = fetched.ok
+          ? { ok: true, observation: truncateOutput(fetched.output, 4000), fetchedUrl: fetched.url }
+          : { ok: false, error: fetched.error };
       } catch (error) {
-        const why = error instanceof Error ? error.message : String(error);
-        // Spec 36d: the failure ladder lives on the watch, not the job — the schedule re-enqueues;
-        // the job records, messages once, and pauses the watch on the third consecutive failure.
-        const failure = watchFailure(watch.failStreak);
-        await db.update(watches).set({
-          lastCheckedAt: new Date(),
-          lastError: why.slice(0, 300),
-          failStreak: failure.streak,
-          nextCheckAt: failure.pause ? null : new Date(Date.now() + backoffMs(failure.streak)),
-          enabled: !failure.pause,
-        }).where(and(eq(watches.id, watch.id),eq(watches.workspaceId,job.workspaceId)));
-        if (failure.message === "first") {
-          await db.insert(attentionItems).values({
-            workspaceId: job.workspaceId, kind: "system", severity: "attention",
-            title: `${watch.title} is failing`,
-            body: `The watch failed for the first time since it last worked: ${why.slice(0, 200)} It retries with backoff; three in a row pause it.`,
-            evidence: { watchId: watch.id, url: watch.url, error: why.slice(0, 200), jobId: job.id },
-            dedupeKey: `${watch.id}:failure:${new Date().toISOString().slice(0, 10)}`,
-          });
-        }
-        if (failure.message === "final") {
-          await db.insert(attentionItems).values({
-            workspaceId: job.workspaceId, kind: "system", severity: "urgent",
-            title: `${watch.title} is paused after ${failure.streak} failures`,
-            body: `Last failure: ${why.slice(0, 200)} Fix what it needs and switch it back on.`,
-            evidence: { watchId: watch.id, url: watch.url, error: why.slice(0, 200) },
-            dedupeKey: `${watch.id}:paused`,
-          });
-          await db.insert(events).values({ workspaceId: job.workspaceId, agentId: null, type: "watch.paused", detail: `${watch.title}: paused after ${failure.streak} failures` });
-          void sendPush(job.workspaceId, { title: `${watch.title} paused`, body: `${failure.streak} failures in a row. Last error: ${why.slice(0, 100)}`, url: "/" });
-        }
-        await finalize(job, { status: "COMPLETED" });
+        result = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+      // Only the observation above can increment the failure ladder. A storage/lease error cannot.
+      try {
+        const notice = await persistWatchOutcome(pool, claim, watch, result);
+        if (notice) await sendPush(job.workspaceId, notice).catch(() => {
+          console.error("Watch pause notification could not be confirmed; it will not be repeated.");
+        });
+      } catch {
+        await retireUnconfirmedWatch(pool, claim, watch.id).catch(() => {
+          console.error("Watch result could not be confirmed; inspect the original attempt.");
+        });
       }
     } else {
       await finalize(job, null, new Error(`Unknown job kind: ${job.kind}`));

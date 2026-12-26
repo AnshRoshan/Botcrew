@@ -44,12 +44,8 @@ export function watchFailure(previousStreak: number): { streak: number; pause: b
 
 export type AttentionStatus = "open" | "seen" | "snoozed" | "dismissed" | "resolved";
 
-/**
- * Insert or bump? A key we have never seen inserts; an open or snoozed twin just gets its
- * last_seen refreshed (that is the dedupe); what a human dismissed or resolved may return as a
- * genuinely new event.
- */
-export function attentionDecision(existing: { status: AttentionStatus } | undefined): "insert" | "bump" {
+/** Acknowledging an unchanged condition sticks. Reopen a closed key only for a genuinely new occurrence. */
+export function attentionDecision(existing: { status: string } | undefined, recurred: boolean): "insert" | "bump" | "reopen" {
   if (!existing) return "insert";
-  return existing.status === "open" || existing.status === "snoozed" || existing.status === "seen" ? "bump" : "insert";
+  return recurred && (existing.status === "dismissed" || existing.status === "resolved") ? "reopen" : "bump";
 }
