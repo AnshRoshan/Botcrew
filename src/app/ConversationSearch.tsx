@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { WorkspaceHistorySearch } from "./WorkspaceHistorySearch";
 import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
 
 type Hit = { id: string; author: string; createdAt: string; snippet: string };
@@ -93,7 +94,7 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
   }
   function submit(e: FormEvent) { e.preventDefault(); scan(); }
 
-  return <details className="conversation-search" onToggle={event => { if (!event.currentTarget.open) reset(""); }}>
+  return <><details className="conversation-search" onToggle={event => { if (!event.currentTarget.open) reset(""); }}>
     <summary>Conversation history</summary>
     <p className="hint">Search all saved history in this conversation, including records outside the loaded thread. Each search scans a bounded page of earlier messages.</p>
     <form className="history-search-form" onSubmit={submit}>
@@ -125,5 +126,5 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
       {record.nextOffset !== null && <button className="ghost" type="button" disabled={busy} onClick={() => openRecord(record.id, record.nextOffset!)}>Read next portion</button>}
       <button className="ghost" type="button" onClick={() => setRecord(null)}>Close saved record</button>
     </section>}
-  </details>;
+  </details><WorkspaceHistorySearch workspaceId={workspaceId} /></>;
 }

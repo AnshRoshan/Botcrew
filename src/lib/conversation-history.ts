@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { visibleHistoryText as visible } from "./visible-history-text.ts";
 
 export const SCAN_SIZE=64, RECORD_CHUNK=8192;
 const HANDOFF_COUNT=20, HANDOFF_CHARS=2000;
@@ -25,16 +26,6 @@ export async function readConversation(reader: Reader,workspaceId:string,input: 
     nullif(left(m.metadata->>'authoredByName',80),''),
     (select left(s.name,80) from agents s where s.id=m.agent_id and s.workspace_id=m.workspace_id),
     'Assistant') end`;
-  // Some providers embedded folded reasoning in historical assistant content. Do not
-  // turn those notes into snippets or reveal them through the exact-record endpoint.
-  // With malformed/nested tags, prefer omitting text to exposing an internal note.
-  const visible=sql`case
-    when m.role <> 'assistant' or m.content !~* '<[[:space:]]*/?[[:space:]]*think' then m.content
-    when regexp_replace(m.content,'</?think>','','gi') ~* '<[[:space:]]*/?[[:space:]]*think' then ''
-    when m.content ~* '<think>.*</think>'
-      and m.content !~* '(<think>.*<think>|</think>.*</think>|</think>.*<think>)'
-      then regexp_replace(m.content,'<think>.*</think>','','is')
-    else '' end`;
   if ("view" in input) {
     // Reuse the exact search/read authorization and visible-answer projection. Select
     // the newest eligible rows before computing their text; never select attachments,

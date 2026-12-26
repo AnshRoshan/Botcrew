@@ -9,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { assertWorkspaceHistory } from "./workspace-history-native.mjs";
 import { assertNativeIngress, fixtureCipherKey } from "./native-ingress-smoke.mjs";
 import { hashSessionToken, persistVerifiedSignIn } from "../../src/lib/auth-admission.ts";
 import { loadEnrollmentPolicy } from "../../src/lib/auth-enrollment.ts";
@@ -203,6 +204,10 @@ test("post-hardening identity, restore and tenant isolation against independent 
     const cross = await http(`/api/export?mode=full&workspace=ac000000-0000-4000-8000-000000000099`, { token: viewer.token });
     assert.equal(cross.status, 409);
     assert.equal(cross.data.code, "WORKSPACE_CHANGED");
+  });
+
+  await t.test("workspace message discovery uses active subjects, current membership and visible text only", async () => {
+    await assertWorkspaceHistory({ base, pool: observer, workspace: owner.actor.workspaceId, ownerToken: owner.token, viewerToken: viewer.token });
   });
 
   let mediaPath;

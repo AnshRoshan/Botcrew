@@ -11,6 +11,7 @@ import { assertBoardPolling } from "../fixtures/board-polling-smoke.mjs";
 import { approvalFocusCases, assertApprovalFocus } from "../fixtures/approval-focus-smoke.mjs";
 import { assertLegacyDialogs } from "../fixtures/legacy-dialog-smoke.mjs";
 import { assertWorkbenchAccess } from "../fixtures/workbench-access-smoke.mjs";
+import { assertWorkspaceHistoryDiscovery } from "./workspace-history.mjs";
 import { boardFixture, seat } from "./fixture.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -483,6 +484,13 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await query.fill("fixture"); await query.press("Enter");
     await shown(page.getByText("No matches in this page of saved records.", { exact: true }));
     assert.equal(requests.length, 0);
+  });
+
+  await t.test("viewer searches across conversations and reads a matching team record without a mutation", async t => {
+    const board = boardFixture(); board.identity.signedIn.role = "viewer";
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+    await assertWorkspaceHistoryDiscovery(page, url, board);
+    assert.deepEqual(requests, []);
   });
 
   await t.test("research edit and source state reset on a different project", async t => {
