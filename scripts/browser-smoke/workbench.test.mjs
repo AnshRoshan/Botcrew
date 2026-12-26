@@ -235,13 +235,27 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       const buttons = tabs.getByRole("tab");
       await shown(tabs);
       assert.equal(await buttons.count(), 5);
+      // .pane enters at scale(.985). Visibility is not settled geometry: 44 layout pixels
+      // can temporarily measure under 44 physical CSS pixels while the rise animation runs.
+      await tabs.evaluate(async tabsEl => {
+        const pane = tabsEl.closest(".pane");
+        if (!pane) throw new Error("Automation tabs have no enclosing pane.");
+        const rise = pane.getAnimations().filter(a => a.animationName === "rise");
+        let timer;
+        try {
+          await Promise.race([
+            Promise.all([document.fonts.ready, ...rise.map(a => a.finished)]),
+            new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Automation fonts or pane animation did not settle.")), 5000); }),
+          ]);
+        } finally { clearTimeout(timer); }
+      });
       const dimensions = await buttons.evaluateAll(els => els.map(el => {
         const r = el.getBoundingClientRect();
-        return { left: r.left, right: r.right, width: r.width, height: r.height, scroll: el.scrollWidth, client: el.clientWidth, viewport: innerWidth };
+        return { tab: el.textContent.trim(), left: r.left, right: r.right, width: r.width, height: r.height, scroll: el.scrollWidth, client: el.clientWidth, viewport: innerWidth };
       }));
       for (const item of dimensions) {
-        assert.ok(item.left >= 0 && item.right <= item.viewport + 1, "every tab fits the viewport");
-        assert.ok(item.width >= 44 && item.height >= 44 && item.scroll <= item.client + 1, "every label fits its touch target");
+        assert.ok(item.left >= 0 && item.right <= item.viewport + 1, `every tab fits the viewport: ${JSON.stringify(item)}`);
+        assert.ok(item.width >= 44 && item.height >= 44 && item.scroll <= item.client + 1, `every label fits its touch target: ${JSON.stringify(item)}`);
       }
       const panel = page.getByRole("tabpanel", { name: /Routines/ });
       const routine = panel.getByRole("article", { name: "Weekly review" });
