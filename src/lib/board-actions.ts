@@ -7,8 +7,7 @@ import type { NextRequest } from "next/server";
 import { db } from "@/db";
 import { agentInboxes, agents, attentionItems, channelConnections, channels, credentials, digests, evalSuites, evalTasks, events, goals, jobs, memories, messages, researchFindings, researchProjects, researchSources, routines, runSteps, runs, sandboxes, skillVersions, skills, teams, toolCalls, triggers, watches, workspaces } from "@/db/schema";
 import { sandboxProvider } from "@/lib/sandbox";
-import { deliverToChannel, isChannelKind, newChannelToken, redactTarget, validateChannelTarget, type ChannelEvent } from "@/lib/channels";
-import { sealWebhookTarget } from "@/lib/channel-target";
+import { CHANNEL_KINDS, deliverToChannel, newChannelToken, redactTarget, prepareWebhookChannelTarget, type ChannelEvent } from "@/lib/channels";
 import { completionText, ensureServedModel, estimateTokens, loadProfiles, requestCompletion, resolveForAgent, usageFromJson } from "@/lib/model-gateway";
 import { DEFAULT_CAPABILITIES, TOOL_REGISTRY, normaliseCapabilities, planBlocks, resolveTools } from "@/lib/tools";
 import { decollide, extractJsonObject, normaliseRoster } from "@/lib/orchestration";
@@ -295,8 +294,7 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
     await db.delete(triggers).where(eq(triggers.id, row.id));
     await audit(workspaceId, null, "trigger.revoked", `${row.label} (${row.hits} fire(s))`);
   } else if (action === "createChannel") {
-    const input = z.object({ name: z.string().trim().min(1).max(60), kind: z.enum(["webhook", "slack", "teams", "telegram", "email"]), target: z.string().trim().min(1).max(2000), teamId: uuid.optional(), credentialLabel: z.string().trim().max(80).optional() }).parse(body);
-    if (!isChannelKind(input.kind)) throw new Error("Unknown channel kind.");
+    const input = z.object({ name: z.string().trim().min(1).max(60), kind: z.enum(CHANNEL_KINDS), target: z.string().trim().min(1).max(2000), teamId: uuid.optional(), credentialLabel: z.string().trim().max(80).optional() }).parse(body);
     if (input.teamId) {
       const [team] = await db.select().from(teams).where(and(eq(teams.id, input.teamId), eq(teams.workspaceId, workspaceId))).limit(1);
       if (!team) throw new Error("Organisation not found");
@@ -318,12 +316,10 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
       result = { channelId: row.id, token: row.token };
     } else {
       // The same SSRF policy as web_fetch: https, 443, public address, no credentials in the URL.
-      const target = await validateChannelTarget(input.target);
-      if ("error" in target) throw new Error(target.error);
-      const storedTarget = sealWebhookTarget(input.target, process.env.CREDENTIAL_ENCRYPTION_KEY, process.env.REQUIRE_SIGNIN === "1");
+      const storedTarget = await prepareWebhookChannelTarget(input.kind, input.target, process.env.CREDENTIAL_ENCRYPTION_KEY, process.env.REQUIRE_SIGNIN === "1");
       const [row] = await db.insert(channels).values({ workspaceId, teamId: input.teamId ?? null, name: input.name, kind: input.kind, target: storedTarget, token: newChannelToken() }).returning();
       await audit(workspaceId, null, "channel.created", `${row.name} → ${redactTarget(row.target)}`);
-      result = { channelId: row.id, token: row.token };
+      result = input.kind === "discord" ? { channelId: row.id } : { channelId: row.id, token: row.token };
     }
   } else if (action === "updateChannel") {
     const input = z.object({ channelId: uuid, name: z.string().trim().min(1).max(60).optional(), enabled: z.boolean().optional() }).parse(body);

@@ -155,7 +155,7 @@ export async function board(workspaceId: string, requestActor?: Actor | null) {
     triggers: triggerList.map(t => ({ ...t, tokenPreview: t.tokenPreview || null, token: undefined })),
     // The target is a credential, so the browser gets its host and never its path or query.
     channels: channelList.map(c => ({
-      id: c.id, teamId: c.teamId, name: c.name, kind: c.kind, targetHost: redactTarget(c.target), token: inboundTokenForBoard(c.token, revealInboundCredentials),
+      id: c.id, teamId: c.teamId, name: c.name, kind: c.kind, targetHost: redactTarget(c.target), token: c.kind === "discord" ? null : inboundTokenForBoard(c.token, revealInboundCredentials),
       enabled: c.enabled, lastDeliveryAt: c.lastDeliveryAt?.toISOString() ?? null, lastStatus: c.lastStatus,
       lastError: c.lastError, delivered: c.delivered, failed: c.failed, lastInboundAt: c.lastInboundAt?.toISOString() ?? null,
       createdAt: c.createdAt.toISOString(),

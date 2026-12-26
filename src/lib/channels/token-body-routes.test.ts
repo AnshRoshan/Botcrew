@@ -5,7 +5,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { getTableName, type SQLWrapper, type Table } from "drizzle-orm";
 
 const MAX_BYTES = 1024 * 1024;
-const fixture = { reads: [] as string[], writes: 0, exists: true, outboundOnly: false };
+const fixture = { reads: [] as string[], writes: 0, exists: true, outboundOnly: false, kind: "webhook" };
 const db = {
   select() { return { from(table: Table) {
     const name = getTableName(table);
@@ -14,7 +14,7 @@ const db = {
       if (!fixture.exists) return [];
       if (name === "triggers") return [{ id: "fixture-trigger", enabled: true, workspaceId: "fixture-workspace", teamId: "fixture-team", lastFiredAt: new Date() }];
       if (name === "agent_inboxes") return [{ id: "fixture-inbox", enabled: true, workspaceId: "fixture-workspace", agentId: "fixture-agent", allowedSenders: ["allowed@example.invalid"] }];
-      if (name === "channels") return [{ id: "fixture-channel", enabled: true, workspaceId: "fixture-workspace", teamId: fixture.outboundOnly ? null : "fixture-team" }];
+      if (name === "channels") return [{ id: "fixture-channel", kind: fixture.kind, enabled: true, workspaceId: "fixture-workspace", teamId: fixture.outboundOnly ? null : "fixture-team" }];
       if (name === "runs") {
         const params = new PgDialect().sqlToQuery(predicate.getSQL()).params;
         return [{ id: "fixture-run", key: params[1] }];
@@ -113,6 +113,13 @@ test("authenticated token text routes bound declared and actual request bytes be
   assert.equal((await channel.POST(outbound, params)).status, 400);
   assert.equal(outbound.bodyUsed, false);
   fixture.outboundOnly = false;
+  fixture.kind = "discord";
+  try {
+    const discord = request("/api/channels/synthetic-token", "{}", String(MAX_BYTES + 1));
+    assert.equal((await channel.POST(discord, params)).status, 404);
+    assert.equal(discord.bodyUsed, false, "even a team-scoped Discord channel cannot accept inbound work");
+    assert.equal((await channel.GET(discord, params)).status, 404);
+  } finally { fixture.kind = "webhook"; }
   assert.equal(fixture.writes, 0);
 });
 

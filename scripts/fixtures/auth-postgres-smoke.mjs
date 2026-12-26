@@ -55,7 +55,7 @@ async function startApp(t, databaseUrl) {
   const port = socket.address().port;
   await new Promise((resolve, reject) => socket.close(error => error ? reject(error) : resolve()));
   const base = `http://localhost:${port}`;
-  const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
+  const app = spawn(process.execPath, ["--import", new URL("./discord-transport-fixture.mjs", import.meta.url).href, "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
     env: {
       PATH: process.env.PATH, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1",
       REQUIRE_SIGNIN: "1", SCHEDULER_WORKER: "off", DATABASE_URL: databaseUrl.href,
@@ -248,6 +248,42 @@ test("post-hardening identity, restore and tenant isolation against independent 
   });
 
   await assertUsageHistory(t, { observer, http, base, workspace: owner.actor.workspaceId, token: viewer.token });
+
+  await t.test("a Discord webhook is encrypted, outbound-only and delivered through the existing scoped board action", async () => {
+    const workspace = owner.actor.workspaceId;
+    const body = { action: "createChannel", name: "Fixture Discord", kind: "discord",
+      target: "https://discord.com/api/webhooks/123456789012345678/synthetic_http_fixture" };
+    const post = (token, fields) => http("/api/board", { method: "POST", token, workspace, body: fields });
+    assert.equal((await post(viewer.token, body)).status, 403);
+    assert.deepEqual(await select("select id from channels where workspace_id=$1 and kind='discord'", [workspace]), []);
+    const rejected = await post(owner.token, { ...body, target: body.target + "?thread_id=bad" });
+    assert.equal(rejected.status, 400);
+    assert.ok(!JSON.stringify(rejected.data).includes("synthetic_http_fixture"));
+    const saved = await post(owner.token, body);
+    assert.equal(saved.status, 200);
+    const id = saved.data.channelId;
+    assert.ok(id);
+    assert.ok(!("token" in saved.data));
+    const [row] = await select("select target,token from channels where id=$1 and workspace_id=$2", [id, workspace]);
+    assert.ok(row.target.startsWith("arova-webhook-v1:") && !row.target.includes("synthetic_http_fixture"));
+    for (const board of [saved.data.board, (await http("/api/board", { token: viewer.token })).data]) {
+      const c = board.channels.find(channel => channel.id === id);
+      assert.equal(c.targetHost, "discord.com/…");
+      assert.equal(c.token, null);
+      const visible = JSON.stringify(board);
+      assert.ok(!visible.includes("synthetic_http_fixture") && !visible.includes(row.token) && !visible.includes(row.target));
+    }
+    assert.equal((await http("/api/channels/" + row.token)).status, 404);
+    assert.equal((await http("/api/channels/" + row.token, { method: "POST", body: { text: "Synthetic inbound." } })).status, 404);
+    assert.equal((await post(viewer.token, { action: "testChannel", channelId: id })).status, 403);
+    const sent = await post(owner.token, { action: "testChannel", channelId: id });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.data.delivered.status, "DELIVERED");
+    assert.deepEqual(await select("select direction,event,status from channel_deliveries where channel_id=$1 and workspace_id=$2", [id, workspace]),
+      [{ direction: "out", event: "test", status: "DELIVERED" }]);
+    assert.ok(!JSON.stringify(sent.data).includes("synthetic_http_fixture"));
+    assert.equal((await post(owner.token, { action: "deleteChannel", channelId: id })).status, 200);
+  });
 
   let mediaPath;
   await t.test("authorized media reads, viewer upload refusal and portable attachment omissions", async () => {

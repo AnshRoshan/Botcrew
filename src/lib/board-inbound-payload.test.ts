@@ -9,13 +9,13 @@ const U = "81000000-0000-4000-8000-000000000003", V = "81000000-0000-4000-8000-0
 const identity = (role: Actor["role"], workspaceId=A, userId=U): Actor => ({ userId, workspaceId, role, name:"Fixture",email:"fixture@example.invalid",picture:"" });
 const at = "2026-12-25 00:00:00+00";
 const channelToken = "synthetic-board-channel-credential", inboxToken = "synthetic-board-inbox-credential";
-const f = { current: null as Actor | null, demo: null as string | null, reveals: false, actorReads: 0, cookieReads: 0, tokenQueries: 0 };
+const f = { channelKind: "webhook", current: null as Actor | null, demo: null as string | null, reveals: false, actorReads: 0, cookieReads: 0, tokenQueries: 0 };
 const db = drizzle(async (query, params) => {
   if (query.includes('from "channels"') || query.includes('from "agent_inboxes"')) {
     assert.deepEqual(params,[A]);
     f.tokenQueries++;
     if(f.reveals)assert.match(query,/"token"/);else assert.doesNotMatch(query,/"token"/);
-    if (query.includes('from "channels"')) return {rows:[[A,A,null,"Fixture channel","webhook","https://fixture.invalid",f.reveals?channelToken:null,true,null,null,null,null,0,0,null,at]]};
+    if (query.includes('from "channels"')) return {rows:[[A,A,null,"Fixture channel",f.channelKind,"https://fixture.invalid",f.reveals?channelToken:null,true,null,null,null,null,0,0,null,at]]};
     return {rows:[[A,A,V,f.reveals?inboxToken:null,"fixture-inbox",'["fixture@example.invalid"]',true,null,at]]};
   }
   if(query.includes('from "workspaces"') && query.includes("statement_timestamp()"))return {rows:[[A,"Fixture workspace","UTC",null,null,null,null,at,Date.parse(at)]]};
@@ -57,7 +57,7 @@ test("actual board payload redacts both inbound tokens by bound and current acto
       const value=await board(A,bound);
       assert.equal(f.tokenQueries,count+2);
       assert.equal(value.channels[0].name,"Fixture channel");assert.equal(value.inboxes[0].slug,"fixture-inbox");
-      assert.equal(value.channels[0].token,reveals?channelToken:null);assert.equal(value.inboxes[0].token,reveals?inboxToken:null);
+      assert.equal(value.channels[0].token,reveals && f.channelKind !== "discord"?channelToken:null);assert.equal(value.inboxes[0].token,reveals?inboxToken:null);
       if(!reveals){assert.ok(!JSON.stringify(value).includes(channelToken));assert.ok(!JSON.stringify(value).includes(inboxToken));}
       return { actorReads:f.actorReads,cookieReads:f.cookieReads };
     };
@@ -76,6 +76,8 @@ test("actual board payload redacts both inbound tokens by bound and current acto
     assert.deepEqual(await run(undefined,identity("operator"),true,null,true),{actorReads:1,cookieReads:0});
     await run(undefined,identity("viewer"),true,A,false);
     await run(undefined,null,false,A,true);
+    f.channelKind="discord";
+    await run(identity("owner"),identity("owner"),true,null,true);
   }finally{
     if(previous===undefined)delete process.env.REQUIRE_SIGNIN;else process.env.REQUIRE_SIGNIN=previous;
     hooks.deregister();

@@ -7,12 +7,13 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { deliverDiscordWebhook, validateDiscordWebhook } from "./channels/discord.ts";
 import { validateFetchTarget, type FetchPolicy } from "./web-fetch.ts";
 import { sendMail, type SmtpConfig } from "./smtp.ts";
-import { openWebhookTarget, redactStoredChannelTarget } from "./channel-target.ts";
+import { openWebhookTarget, redactStoredChannelTarget, sealWebhookTarget } from "./channel-target.ts";
 
-export type ChannelKind = "webhook" | "slack" | "teams" | "telegram" | "email";
-export const CHANNEL_KINDS: ChannelKind[] = ["webhook", "slack"];
+export const CHANNEL_KINDS = ["webhook", "slack", "teams", "discord", "telegram", "email"] as const;
+export type ChannelKind = typeof CHANNEL_KINDS[number];
 
 export type ChannelEventKind = "run" | "approval" | "test" | "digest";
 export type ChannelEvent = {
@@ -31,8 +32,11 @@ export function newChannelToken(): string {
 }
 
 export function isChannelKind(value: string): value is ChannelKind {
-  return value === "webhook" || value === "slack" || value === "teams" || value === "telegram" || value === "email";
+  return CHANNEL_KINDS.some(kind => kind === value);
 }
+
+/** Discord webhooks have no upstream idempotency key. Never schedule a second send. */
+export const allowChannelReplay = (kind: string) => kind !== "discord";
 
 /** What the browser may know about a target: its host, never its path or query. */
 export function redactTarget(raw: string): string {
@@ -65,8 +69,15 @@ export type DeliveryDeps = FetchPolicy & { fetchImpl?: typeof fetch; timeoutMs?:
 export type DeliveryResult = { ok: boolean; status: "DELIVERED" | "FAILED" | "REFUSED"; detail: string };
 
 /** Check a target without sending: same policy as delivery, so the form can refuse before saving. */
-export async function validateChannelTarget(raw: string, deps: FetchPolicy = {}): Promise<{ url: URL } | { error: string }> {
-  return validateFetchTarget(raw, deps);
+export async function validateChannelTarget(raw: string, deps: FetchPolicy = {}, kind?: ChannelKind): Promise<{ url: URL } | { error: string }> {
+  return kind === "discord" ? validateDiscordWebhook(raw, deps) : validateFetchTarget(raw, deps);
+}
+
+/** Register a secret destination without sending a message or changing another channel. */
+export async function prepareWebhookChannelTarget(kind: ChannelKind, raw: string, key: string | undefined, signInRequired: boolean, policy: FetchPolicy = {}) {
+  const checked = await validateChannelTarget(raw, policy, kind);
+  if ("error" in checked) throw new Error(checked.error);
+  return sealWebhookTarget(raw, key, signInRequired || kind === "discord");
 }
 
 export async function deliverToChannel(
@@ -104,6 +115,11 @@ export async function deliverToChannel(
   }
   const opened = openWebhookTarget(channel.target, deps.credentialKey ?? process.env.CREDENTIAL_ENCRYPTION_KEY);
   if (!opened.ok) return { ok: false, status: "REFUSED", detail: opened.error };
+  if (channel.kind === "discord") {
+    // This is a new connector. Unlike existing generic webhook rows, it has no plaintext legacy.
+    if (opened.target === channel.target) return { ok: false, status: "REFUSED", detail: "Register the encrypted Discord webhook target before sending." };
+    return deliverDiscordWebhook(opened.target, channelEventText(event), deps);
+  }
   const target = await validateChannelTarget(opened.target, deps);
   if ("error" in target) return { ok: false, status: "REFUSED", detail: target.error };
   const doFetch = deps.fetchImpl ?? fetch;

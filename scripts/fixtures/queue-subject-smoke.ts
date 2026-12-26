@@ -11,6 +11,7 @@ if (process.env.GITHUB_ACTIONS !== "true" || process.env.RUNNER_ENVIRONMENT !== 
   throw new Error("Only run this check in the disposable hosted queue-subject fixture.");
 }
 const { db, pool } = await import("../../src/db/index.ts");
+const { sealWebhookTarget } = await import("../../src/lib/channel-target.ts");
 const { queuedChannel, queuedWatch, queuedDigest } = await import("../../src/lib/queued-delivery-subject.ts");
 const { queuedRoutine, queuedBrief } = await import("../../src/lib/queued-brief-subject.ts");
 const id=(n:number)=>"f3000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -37,7 +38,13 @@ try {
   assert.equal(await queuedRoutine(db,owner,routine,routine,false),null);
   assert.equal((await queuedRoutine(db,owner,routine,routine,true))?.id,routine);
   const event={kind:"test",title:"Fixture",status:"READY",summary:"Synthetic"};
+  const discord=id(54), discordDigest=id(55), discordJob=id(56), fixtureKey="3a".repeat(32);
+  const dst=sealWebhookTarget("https://discord.com/api/webhooks/123456789012345678/synthetic_queue_fixture",fixtureKey,true);
+  await pool.query("INSERT INTO channels(id,workspace_id,name,kind,target,token) VALUES ($1,$2,'Discord fixture','discord',$3,'synthetic-discord-unused')",[discord,other,dst]);
+  await pool.query("INSERT INTO digests(id,workspace_id,channel_id) VALUES ($1,$2,$3)",[discordDigest,other,discord]);
+  await pool.query("INSERT INTO jobs(id,workspace_id,kind,subject_id,payload,created_by) VALUES ($1,$2,'digest',$3,$4,'tick')",[discordJob,other,discordDigest,{digestId:discordDigest}]);
   const cases=[
+    [other,"channel_retry",discord,{channelId:discord,event},"delivery"],
     [other,"routine",routine,{routineId:routine},"tick"],[other,"manual_run",routine,{routineId:routine},"person"],
     [owner,"routine",routine,{routineId:routine},"tick"],[other,"trigger_brief",trigger,brief.payload,"trigger"],
     [owner,"trigger_brief",channel,{teamId:team,text:"fixture"},"email"],
@@ -57,8 +64,8 @@ try {
   // Stop any HTTP transport before it can leave this process; a regression that attempts
   // a network request still fails the fixture, independently of job status.
   const denyFetch="data:text/javascript,"+encodeURIComponent('globalThis.fetch=async()=>{console.error("UNEXPECTED_FIXTURE_FETCH");throw Error("Fixture network disabled")}');
-  worker=spawn(process.execPath,["--import",denyFetch,"--import","./scripts/worker-hooks.mjs","src/worker/index.ts"],{
-    env:{...process.env,WORKER_POLL_MS:"500",WORKER_CONCURRENCY:"1"},stdio:["ignore","pipe","pipe"]});
+  worker=spawn(process.execPath,["--import",denyFetch,"--import","./scripts/fixtures/discord-transport-fixture.mjs","--import","./scripts/worker-hooks.mjs","src/worker/index.ts"],{
+    env:{...process.env,CREDENTIAL_ENCRYPTION_KEY:fixtureKey,WORKER_POLL_MS:"500",WORKER_CONCURRENCY:"1"},stdio:["ignore","pipe","pipe"]});
   let logs="";
   worker.stdout!.on("data",chunk=>{logs=(logs+chunk).slice(-20000);});
   worker.stderr!.on("data",chunk=>{logs=(logs+chunk).slice(-20000);});
@@ -69,7 +76,8 @@ try {
     if(r.n===cases.length){
       const [skip]=(await pool.query("SELECT status FROM jobs WHERE id=$1",[skipJob])).rows;
       const [busy]=(await pool.query("SELECT status,attempts,last_error FROM jobs WHERE id=$1",[busyJob])).rows;
-      if(skip?.status==="SUCCEEDED" && busy?.status==="FAILED" && busy.attempts===1 && busy.last_error?.startsWith("No new routine run was admitted")){all=true;break;}
+      const [dc]=(await pool.query("SELECT status,attempts,last_error FROM jobs WHERE id=$1",[discordJob])).rows;
+      if(dc?.status==="FAILED" && dc.attempts===1 && dc.last_error.includes("not confirmed") && skip?.status==="SUCCEEDED" && busy?.status==="FAILED" && busy.attempts===1 && busy.last_error?.startsWith("No new routine run was admitted")){all=true;break;}
     }
     if(worker.exitCode!==null) break;
     await delay(100);
@@ -77,9 +85,23 @@ try {
   assert.equal(all,true,"every refused subject must be terminal on its first claim");
   worker.kill("SIGTERM");assert.equal(await closed,0);assert.doesNotMatch(logs,/UNEXPECTED_FIXTURE_FETCH/);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM events WHERE workspace_id=$1 AND type='digest.skipped'",[owner])).rows[0]?.n,1);
-  const [evidence]=(await pool.query("SELECT (SELECT count(*) FROM runs)=0 AND (SELECT count(*) FROM model_usage)=0 AND (SELECT count(*) FROM channel_deliveries)=0 AND (SELECT count(*) FROM attention_items)=0 AND (SELECT last_checked_at IS NULL FROM watches WHERE id=$1) AND (SELECT last_sent_at IS NULL FROM digests WHERE id=$2) AS safe",[watch,digest])).rows;
+  assert.equal(logs.split("DISCORD_FIXTURE_AMBIGUOUS_ATTEMPT").length-1,1,"ambiguous digest made one intercepted HTTP attempt; a queued retry did not send");
+  assert.deepEqual((await pool.query("SELECT d.status,d.event,d.direction FROM channel_deliveries d WHERE channel_id=$1",[discord])).rows,[{status:"FAILED",event:"digest",direction:"out"}]);
+  assert.equal((await pool.query("SELECT last_sent_at FROM digests WHERE id=$1",[discordDigest])).rows[0].last_sent_at,null);
+  const [evidence]=(await pool.query("SELECT (SELECT count(*) FROM runs)=0 AND (SELECT count(*) FROM model_usage)=0 AND (SELECT count(*) FROM channel_deliveries WHERE channel_id <> $3)=0 AND (SELECT count(*) FROM attention_items)=0 AND (SELECT last_checked_at IS NULL FROM watches WHERE id=$1) AND (SELECT last_sent_at IS NULL FROM digests WHERE id=$2) AS safe",[watch,digest,discord])).rows;
   assert.equal(evidence.safe,true,"no provider, run, delivery, digest or watch activity");
-  console.log("PASS scoped queue subjects: valid references resolve; 11 disabled, foreign, malformed or conflicting jobs refuse before work, with no provider attempts");
+  // Exercise the real notification producer as well as the queue consumer: no second job
+  // after a lost receipt. Only the synthetic Discord destination exists in this workspace.
+  globalThis.fetch=async()=>{throw Error("Fixture network disabled");};
+  process.env.CREDENTIAL_ENCRYPTION_KEY=fixtureKey;
+  await import(new URL("./discord-transport-fixture.mjs", import.meta.url).href);
+  const { notifyChannels }=await import("../../src/lib/board-core.ts");
+  const before=(await pool.query("SELECT count(*)::int AS n FROM jobs WHERE workspace_id=$1",[other])).rows[0].n;
+  await notifyChannels(other,null,{kind:"test",title:"Synthetic notification",status:"TEST",summary:"Fixture only"});
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM jobs WHERE workspace_id=$1",[other])).rows[0].n,before);
+  assert.deepEqual((await pool.query("SELECT status,detail FROM channel_deliveries WHERE channel_id=$1 AND event='test'",[discord])).rows,
+    [{status:"FAILED",detail:"Discord delivery was not confirmed. Check the destination before sending again."}]);
+  console.log("PASS scoped queue subjects: valid references resolve; disabled, foreign, malformed, non-replayable or conflicting jobs refuse before work; one synthetic Discord digest fails without replay");
 } finally {
   if(worker && worker.exitCode===null) worker.kill("SIGTERM");
   if(closed) await closed.catch(()=>{});

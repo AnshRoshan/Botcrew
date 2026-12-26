@@ -47,7 +47,7 @@ import { RoutineAdmissionRefused } from "@/lib/routine-run-ownership";
 import { renderDigest } from "@/lib/digest";
 import { realActionableApprovalAt } from "@/lib/approval-query";
 import { sendPush } from "@/lib/push";
-import { deliverToChannel } from "@/lib/channels";
+import { allowChannelReplay, deliverToChannel } from "@/lib/channels";
 import { recordDelivery, vaultAuthorization as vaultAuthForDelivery } from "@/lib/board-core";
 import { runBrief } from "@/lib/brief-runner";
 
@@ -327,7 +327,7 @@ async function execute(job: JobRow) {
       // Spec 49 — the durable second chance for a failed delivery. The job's own retry/backoff
       // policy is the schedule; three dead attempts land in the ledger and the digest.
       const channel = await queuedChannel(db, job.workspaceId, job.subjectId, job.payload?.channelId);
-      const event = channel ? await queuedDeliveryEvent(db, job.workspaceId, job.payload?.event) : null;
+      const event = channel && allowChannelReplay(channel.kind) ? await queuedDeliveryEvent(db, job.workspaceId, job.payload?.event) : null;
       if (!channel || !event) { await refuseSubject(job); return; }
       const botToken = channel.kind === "telegram" && channel.credentialLabel ? await vaultAuthorizationSafe(job.workspaceId, channel.credentialLabel) : undefined;
       let smtpConfig;
@@ -408,6 +408,11 @@ async function execute(job: JobRow) {
       dispatchPossible = true;
       const out = await deliverToChannel(channel, event, { botToken, smtpConfig });
       await recordDelivery(job.workspaceId, channel, event, out);
+      if (!out.ok && !allowChannelReplay(channel.kind)) {
+        // This attempt may have posted. Leave lastSentAt untouched; never schedule another POST.
+        await db.update(jobs).set({ status: "FAILED", lastError: out.detail, leaseUntil: null, updatedAt: new Date() }).where(ownedAttempt(job));
+        return;
+      }
       await db.update(digests).set({ lastSentAt: new Date() }).where(and(eq(digests.id, digest.id),eq(digests.workspaceId,job.workspaceId)));
       await db.insert(events).values({ workspaceId: job.workspaceId, agentId: null, type: "digest.sent", detail: out.ok ? `delivered to ${channel.name}` : `delivery to ${channel.name} failed: ${out.detail.slice(0, 100)}` });
       await finalize(job, out.ok ? { status: "COMPLETED" } : null, out.ok ? undefined : new Error(`digest delivery failed: ${out.detail.slice(0, 120)}`));

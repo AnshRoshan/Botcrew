@@ -14,3 +14,9 @@ Before calling an existing installation production-ready, complete an explicit, 
 ## Remaining inbound-token work
 
 Generic inbound channel URLs still use their existing copyable bearer token. Unlike newer triggers, legacy channel tokens are stored directly and displayed by the channel UI. A separate change must introduce one-time display/rotation and digest verification while retaining existing URLs through a deliberate transition. The outbound destination protection here does not claim to solve that issue or to secure historical backups. Treat channel URLs and tokens as sensitive and do not expose the app as a public multi-tenant service until admission, token migration and deployment security are reviewed.
+
+### Discord text-channel notifications
+
+In Channels, choose **Discord · outbound webhook** and paste the HTTPS URL copied from an ordinary Discord text channel. A valid `CREDENTIAL_ENCRYPTION_KEY` is required even in local demo mode. The destination stays sealed and only its hostname is displayed. Selecting an organization limits which notifications are sent; it does **not** enable inbound Discord work or approval decisions from Discord. Forum/media channels, thread selectors, files, OAuth and bot commands are not supported.
+
+A notification is one plain message (up to 2,000 UTF-16 code units). Mentions and link embeds are suppressed. Arova requests a [Discord message receipt](https://docs.discord.com/developers/resources/webhook#execute-webhook) and marks the attempt delivered only when the returned message belongs to that registered webhook. A failed or lost confirmation is not retried automatically by the adapter, notification producer or digest worker: inspect Discord and Arova's delivery history before choosing to send again. This is not an exactly-once guarantee across independently triggered events.

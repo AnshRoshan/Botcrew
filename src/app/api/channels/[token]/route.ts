@@ -25,7 +25,7 @@ const COOLDOWN_MS = 60_000;
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const [channel] = await db.select().from(channels).where(eq(channels.token, token)).limit(1);
-  if (!channel || !channel.enabled) return NextResponse.json({ error: "Unknown or disabled channel token." }, { status: 404 });
+  if (!channel || !channel.enabled || channel.kind === "discord") return NextResponse.json({ error: "Unknown or disabled channel token." }, { status: 404 });
   if (!channel.teamId) return NextResponse.json({ error: "This channel is outbound only. Attach it to an organisation to receive work." }, { status: 400 });
 
   const admitted = await readTextWebhookBody(request);
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const [channel] = await db.select().from(channels).where(eq(channels.token, token)).limit(1);
-  if (!channel) return NextResponse.json({ error: "Unknown channel token." }, { status: 404 });
+  if (!channel || channel.kind === "discord") return NextResponse.json({ error: "Unknown channel token." }, { status: 404 });
   const [team] = channel.teamId ? await db.select({ name: teams.name }).from(teams).where(eq(teams.id, channel.teamId)).limit(1) : [];
   return NextResponse.json({
     name: channel.name,

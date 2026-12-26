@@ -3,7 +3,7 @@ import { readStoredAttachment } from "@/lib/attachment-storage";
 import { z } from "zod";
 import { db } from "@/db";
 import { agents, channels, channelDeliveries, credentials, memories, messages, skills } from "@/db/schema";
-import { deliverToChannel, type ChannelEvent } from "@/lib/channels";
+import { allowChannelReplay, deliverToChannel, type ChannelEvent } from "@/lib/channels";
 import { enqueueJob } from "@/lib/work-queue";
 import { channelSubject, hermeticPeers } from "@/lib/channel";
 import { DEFAULT_RESERVE_TOKENS, trimToTokenBudget, type ProviderProfile } from "@/lib/model-gateway";
@@ -53,7 +53,7 @@ export async function notifyChannels(workspaceId: string, teamId: string | null,
       await recordDelivery(workspaceId, channel, event, out);
       // Spec 49 — a failed delivery is retried durably: the queue owns the backoff, the ledger
       // owns the record, and a dead-letter is visible in the digest.
-      if (!out.ok && out.status === "FAILED") {
+      if (!out.ok && out.status === "FAILED" && allowChannelReplay(channel.kind)) {
         try {
           await enqueueJob({ workspaceId, kind: "channel_retry", subjectId: channel.id, payload: { channelId: channel.id, event, botTokenLabel: channel.credentialLabel ?? null }, idempotencyKey: `retry:${channel.id}:${event.kind}:${event.runId ?? event.title}`.slice(0, 200), createdBy: "delivery" });
         } catch { /* the ledger row above already records the failure */ }
