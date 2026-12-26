@@ -39,3 +39,18 @@ row, a step, and a thread message, and the second read does not repeat it.
 ## Out of scope
 Cron expressions, per-minute precision, cross-instance leases (there is one database and no
 cluster), and any claim that anything happens while the app is closed.
+
+## Calendar-boundary regression (2026-12-27)
+
+Finding: projecting the workspace's local date carrier at UTC noon back through
+the same IANA zone advanced the calendar date in UTC+12, +13 and +14 zones.
+Creating a Friday morning routine just before its due time could schedule it for
+the following week. The pure scheduler now increments the local calendar fields
+without a second projection, then resolves each actual due time in the saved zone.
+
+Verified on synthetic times: the new focused regression fails against the
+unmodified scheduler; all 18 scheduler tests pass with the correction (daily,
+weekday and weekly schedules, positive/negative offset extremes, month/year
+rollover, strict-after and the existing spring-forward gap). No queue/database,
+provider calls, schema, stored schedule data or compatibility identifiers are
+changed. This does not backfill previously persisted due dates.
