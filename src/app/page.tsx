@@ -17,6 +17,7 @@ import { compareSuiteBenchmarks } from "@/lib/suite-history";
 import { describeHistoricalEvalRun, type EvalSummary } from "@/lib/evals";
 import { suiteCallCeilingWarning, suiteStopEvidence } from "@/lib/suite";
 import { AlwaysOn, type SchedulerInfo } from "./AlwaysOn";
+import { ModelProviderSetup } from "./ModelProviderSetup";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { ComposerAction } from "./ComposerAction";
 import { ConversationSearch } from "./ConversationSearch";
@@ -2369,8 +2370,7 @@ export default function Workbench() {
               </div>
             </div>
             <div className={`block ${settingsTab !== "models" ? "is-hidden" : ""}`}>
-              <h2>Model providers</h2><p>Configured on the server in <span className="mono">.env.local</span>. A key never reaches the browser.</p>
-              {data.profiles.map(p => <div className="kv" key={p.name}><span>{p.label}</span><span className="mono" style={{ fontSize: 12, color: "var(--ink-2)" }}>{p.model}</span><span className="push"><span className={`chip ${p.configured ? "ran" : "idle"}`}><i />{p.configured ? "ready" : "no key"}</span></span></div>)}
+              <ModelProviderSetup profiles={data.profiles} />
               <hr />
               <div className="meter-block">
                 <div className="kv"><span>Calls today</span><span className="push mono">{callsToday} of {data.limits.dailyModelCalls || "no limit"}</span></div>

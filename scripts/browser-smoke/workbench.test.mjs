@@ -616,6 +616,65 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.deepEqual(requests.map(entry => entry.body.action), ["briefOrg"]);
   });
 
+  for (const width of [320, 1280]) {
+    await t.test(`model setup distinguishes configuration from a live check at ${width}px`, async t => {
+      const board = boardFixture();
+      board.identity.signedIn.role = "viewer";
+      board.profiles = [
+        { name: "openai", label: "OpenAI", model: "fixture-default", configured: width === 1280, builtIn: true, maxContextTokens: 100 },
+        { name: "team-endpoint", label: "Team Endpoint", model: "", configured: false, builtIn: false, maxContextTokens: 100 },
+      ];
+      board.modelConfigured = width === 1280;
+      const { page, url, requests } = await openFixture(t, browser, appPort, width, { board });
+      await page.goto(url);
+      await shown(page.locator(".workbench"));
+      const menu = page.getByRole("button", { name: "Open the section menu" });
+      if (await menu.isVisible()) await menu.click();
+      await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Settings", exact: true }).click();
+      const models = page.getByRole("button", { name: /Models & usage/ });
+      if (!(await models.isVisible()) && await menu.isVisible()) await menu.click();
+      await models.click();
+
+      const list = page.getByRole("list", { name: "Server model configuration" });
+      await shown(list);
+      await shown(list.getByRole("listitem").filter({ hasText: "Team Endpoint" }).getByText("Not configured"));
+      await shown(list.getByText("Model not set"));
+      if (board.modelConfigured) {
+        await shown(list.getByRole("listitem").filter({ hasText: "OpenAI" }).getByText("Configured", { exact: true }));
+        await shown(page.getByText(/does not confirm a working connection/));
+      } else {
+        await shown(page.getByText(/No model provider is configured/));
+      }
+      const provider = page.getByRole("combobox", { name: "Provider", exact: true });
+      const installation = page.getByRole("combobox", { name: "Installation" });
+      const disclosure = page.locator("summary").filter({ hasText: "How to connect a model provider" });
+      assert.equal(await provider.count(), 0, "guide is collapsed initially");
+      await disclosure.press("Enter");
+      await page.keyboard.press("Tab");
+      await focused(page, provider);
+      await shown(page.getByText("OPENAI_API_KEY", { exact: true }));
+      await shown(page.getByText(".env", { exact: true }));
+      await provider.selectOption("profile:team-endpoint");
+      for (const text of ["PROVIDERS", "TEAM_ENDPOINT_BASE_URL", "TEAM_ENDPOINT_MODEL", "TEAM_ENDPOINT_API_KEY"]) {
+        await shown(page.getByText(text, { exact: true }));
+      }
+      await page.keyboard.press("Tab");
+      await focused(page, installation);
+      await installation.selectOption("node");
+      await shown(page.getByText(".env.local", { exact: true }));
+      await provider.selectOption("example");
+      await shown(page.getByText("MY_ENDPOINT_API_KEY", { exact: true }));
+      await provider.selectOption("xai");
+      await shown(page.getByText("XAI_API_KEY", { exact: true }));
+      await shown(page.getByText(/may charge for that call/));
+      await noOverflow(page);
+      assert.equal(await disclosure.locator("..").getByRole("textbox").count(), 0);
+      await disclosure.press("Space");
+      assert.equal(await installation.count(), 0);
+      assert.deepEqual(requests, [], "reading setup instructions must not mutate a workspace or run a model");
+    });
+  }
+
   await t.test("settings distinguish explicit zero retention from inherited defaults", async t => {
     const board = boardFixture();
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board, onAction: (_, res, body) => {
