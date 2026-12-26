@@ -342,6 +342,35 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.equal(requests.length, 0);
   });
 
+  await t.test("imported skill has an explicit full-text, workspace-wide revision review before activation", async t => {
+    const board = boardFixture();
+    const instructions = "Read the entire synthetic instruction. ".repeat(7) + "Last review marker.";
+    const markdown = "---\nname: review-test\nallowed-tools: calc\n---\n" + instructions;
+    const row = { id: "skill-local", scope: "org", teamId: null, agentId: null, name: "review-test", slug: "review-test", description: "", status: "draft", instructions, toolGrants: [], currentVersion: 1, versions: 1, uses: 0, lastUsedAt: null, sourceRunId: null, createdBy: "Synthetic owner", createdAt: syntheticDate, updatedAt: syntheticDate };
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board, onAction: (_req, res, body) => {
+      if (body.action === "importSkill") { assert.deepEqual(body, { action: "importSkill", markdown }); board.skills = [row]; }
+      else { assert.deepEqual(body, { action: "activateSkill", skillId: row.id, expectedVersion: 1 }); row.status = "active"; }
+      return json(res, { ok: true, board });
+    } });
+    await page.goto(url);
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Integrations", exact: true }).click();
+    await page.locator("#section-panel").getByRole("button", { name: /Skills/ }).click();
+    await page.getByText("Import SKILL.md", { exact: true }).click();
+    await page.getByLabel("Paste skill Markdown").fill(markdown);
+    await page.getByRole("button", { name: "Import as draft" }).click();
+    const review = page.getByText("Review draft v1", { exact: true });
+    await shown(review);
+    const publish = page.getByRole("button", { name: "Activate reviewed version" });
+    assert.equal(await publish.count(), 0, "publishing control is not exposed before expanding review");
+    await review.click();
+    await shown(page.locator("pre").filter({ hasText: "Last review marker." }));
+    await shown(page.getByText("Activating publishes these instructions to every seat in this workspace. Tool grants: none."));
+    assert.equal(requests.length, 1, "opening the review must not publish anything");
+    await publish.click();
+    await shown(page.getByRole("button", { name: "Unpublish" }));
+    assert.equal(requests.length, 2);
+  });
+
   await t.test("adaptive polling cadence, visibility and decision fencing", async t => {
     const board = boardFixture();
     const { page, url } = await openFixture(t, browser, appPort, 1280, { board });

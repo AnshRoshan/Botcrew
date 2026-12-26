@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { effectiveSkillGrants, savedSkillPrompt, skillAppliesTo, skillExport, skillImport, slugify, nextVersion } from "./saved-skills.ts";
+import { effectiveSkillGrants, savedSkillPrompt, skillAppliesTo, skillExport, skillImport, skillImportDraft, slugify, nextVersion } from "./saved-skills.ts";
 
 /**
  * Spec 23 — saved skills. A skill is a capability bundle: instructions + tool grants + scope.
@@ -118,4 +118,26 @@ test("unsupported or mixed-type structured grant lists fail closed rather than s
     assert.ok(skill);
     assert.deepEqual(skill.toolGrants, []);
   }
+});
+
+test("a persisted import is content-only even when transport metadata requests authority", () => {
+  const body = "Read [the reference](references/local.md). It is a literal link, not a file to load.";
+  const markdown = ["---", "name: recurring-check", "description: Local instructions", "scope: seat",
+    "allowed-tools: shell mail", "version: 21", "status: active", "workspaceId: elsewhere",
+    "metadata:", "  name: nested-not-a-name", "---", body].join("\r\n");
+  assert.deepEqual(skillImportDraft(markdown), {
+    name: "recurring-check", description: "Local instructions", instructions: body,
+    scope: "org", status: "draft", toolGrants: [], currentVersion: 1,
+  });
+});
+
+test("imported text is not silently shortened or accepted from ambiguous metadata", () => {
+  const file = (name: string, desc: string, body: string) => `---\nname: ${name}\ndescription: ${desc}\n---\n${body}`;
+  const fit = file("x".repeat(120), "d".repeat(300), "i".repeat(4000));
+  assert.equal(skillImportDraft(fit).instructions.length, 4000);
+  for (const bad of [file("x".repeat(121), "", "x"), file("x", "d".repeat(301), "x"),
+    file("x", "", "i".repeat(4001)), file("x", "", "i".repeat(8001)), file("x", "", "\0"),
+    "---\nmetadata:\n  name: nested\n---\ntext", "---\nname: first\nname: second\n---\nbody",
+    "---\nname: x\ndescription: >\n  unsupported block\n---\nbody", "---\nname: | # folded name\n  nested\n---\nbody",
+    "---\nname: valid\ndescription: >-  # folded description\n  unsupported\n---\nbody", "---\nname: name\n---not-a-fence\nbody"]) assert.throws(() => skillImportDraft(bad));
 });

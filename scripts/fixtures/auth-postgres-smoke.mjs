@@ -210,6 +210,41 @@ test("post-hardening identity, restore and tenant isolation against independent 
     await assertWorkspaceHistory({ base, pool: observer, workspace: owner.actor.workspaceId, ownerToken: owner.token, viewerToken: viewer.token });
   });
 
+  await t.test("local SKILL.md is inert until its exact workspace revision is reviewed", async () => {
+    const workspace = owner.actor.workspaceId;
+    const act = (body, token = owner.token) => http("/api/board", { method: "POST", token, workspace, body });
+    const markdown = "---\nname: release-review\nstatus: active\nscope: seat\nallowed-tools: web_fetch, calc\nversion: 41\n---\nReview the synthetic release note.";
+    assert.equal((await act({ action: "importSkill", markdown }, viewer.token)).status, 403);
+    const imported = await act({ action: "importSkill", markdown, status: "active", toolGrants: ["calc"] });
+    assert.equal(imported.status, 200, imported.data.error);
+    const skillId = imported.data.skillId;
+    const row = imported.data.board.skills.find(s => s.id === skillId);
+    assert.deepEqual([row.status, row.currentVersion, row.scope, row.toolGrants], ["draft", 1, "org", []]);
+    assert.deepEqual(await select("select version, tool_grants, notes from skill_versions where skill_id=$1", [skillId]),
+      [{ version: 1, tool_grants: [], notes: "Local Markdown import; grants not imported" }]);
+    assert.equal((await act({ action: "importSkill", markdown })).status, 400);
+    const other = (await select("insert into workspaces(name) values('Foreign skill fixture') returning id"))[0].id;
+    const foreign = (await select("insert into skills(workspace_id,name,slug,instructions) values($1,'Other','other','Other workspace only') returning id", [other]))[0].id;
+    assert.equal((await act({ action: "activateSkill", skillId: foreign, expectedVersion: 1 })).status, 400);
+    assert.equal((await act({ action: "activateSkill", skillId, expectedVersion: 1 }, viewer.token)).status, 403);
+    assert.equal((await act({ action: "activateSkill", skillId, onBehalfOf: sourceAgent, expectedVersion: 1 })).status, 400);
+    const edited = await act({ action: "updateSkill", skillId, instructions: "Reviewed revision two.", toolGrants: [] });
+    assert.equal(edited.status, 200, edited.data.error);
+    assert.equal((await act({ action: "activateSkill", skillId })).status, 400);
+    assert.equal((await act({ action: "activateSkill", skillId, expectedVersion: 1 })).status, 400);
+    assert.equal((await select("select status from skills where id=$1", [skillId]))[0].status, "draft");
+    const published = await act({ action: "activateSkill", skillId, expectedVersion: 2 });
+    assert.equal(published.status, 200, published.data.error);
+    const live = published.data.board.skills.find(s => s.id === skillId);
+    assert.deepEqual([live.status, live.currentVersion, live.instructions, live.toolGrants], ["active", 2, "Reviewed revision two.", []]);
+    assert.equal((await act({ action: "activateSkill", skillId, expectedVersion: 2 })).status, 400);
+    assert.equal((await act({ action: "pauseSkill", skillId })).status, 200);
+    assert.equal((await select("select status from skills where id=$1", [foreign]))[0].status, "draft");
+    const history = await select("select type,detail from events where workspace_id=$1 and type in ('skill.imported','skill.activated') order by created_at", [workspace]);
+    assert.deepEqual(history.map(row => row.type), ["skill.imported", "skill.activated"]);
+    assert.ok(history.every(row => row.detail.includes(skillId) && !row.detail.includes("synthetic release note")));
+  });
+
   let mediaPath;
   await t.test("authorized media reads, viewer upload refusal and portable attachment omissions", async () => {
     const workspace = owner.actor.workspaceId;

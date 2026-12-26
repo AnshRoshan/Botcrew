@@ -46,7 +46,7 @@ import { decryptSecret, encryptSecret, hasCredentialKey } from "@/lib/credential
 import { recordApprovalDecision } from "@/lib/approval-decision";
 import { currentMcpSessionBinding } from "@/lib/mcp-seat-binding";
 import { openMcpInvocation, mcpCallTool, mcpDiscoverTools, mcpEndpointFromConfig, redactArguments } from "@/lib/mcp";
-import { nextVersion, skillExport, skillImport, slugify } from "@/lib/saved-skills";
+import { MAX_SKILL_MARKDOWN, nextVersion, skillExport, skillImportDraft, slugify } from "@/lib/saved-skills";
 import { enqueueJob, queueWorkerIsLive } from "@/lib/work-queue";
 import { earlierPage, HISTORY_PAGE_SIZE } from "@/lib/chat-ui";
 
@@ -955,14 +955,16 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
       await audit(workspaceId, null, "skill.created", skill.name);
       result = { skillId: skill.id, version: 1 };
     } else if (action === "importSkill") {
-      const imported = skillImport(z.string().min(10).max(8000).parse(body.markdown));
-      if (!imported) throw new Error("That is not a skill file: the frontmatter needs at least a name and a body.");
-      const slug = slugify(imported.name);
-      const [clash] = await db.select({ id: skills.id }).from(skills).where(and(eq(skills.workspaceId, workspaceId), eq(skills.slug, slug))).limit(1);
-      if (clash) throw new Error(`A skill called "${imported.name}" already exists here.`);
-      const [skill] = await db.insert(skills).values({ workspaceId, name: imported.name, slug, description: imported.description, scope: imported.scope, instructions: imported.instructions, toolGrants: imported.toolGrants, status: "active", createdBy: actor?.name ?? "person" }).returning();
-      await db.insert(skillVersions).values({ skillId: skill.id, version: 1, instructions: imported.instructions, toolGrants: imported.toolGrants, notes: "imported" });
-      result = { skillId: skill.id, version: 1 };
+      if (body.onBehalfOf != null) throw new Error("Only a person can import a skill for review.");
+      const draft = skillImportDraft(z.string().max(MAX_SKILL_MARKDOWN).parse(body.markdown));
+      result = await db.transaction(async tx => {
+        const [created] = await tx.insert(skills).values({ ...draft, workspaceId, slug: slugify(draft.name), createdBy: actor?.name ?? "person" })
+          .onConflictDoNothing({ target: [skills.workspaceId, skills.slug] }).returning({ id: skills.id });
+        if (!created) throw new Error("A skill with this name already exists here. Nothing was overwritten.");
+        await tx.insert(skillVersions).values({ skillId: created.id, version: 1, instructions: draft.instructions, toolGrants: [], notes: "Local Markdown import; grants not imported" });
+        await tx.insert(events).values({ workspaceId, type: "skill.imported", detail: `Draft ${created.id} v1 from local Markdown; no grants imported.` });
+        return { skillId: created.id, version: 1, draft: true };
+      });
     } else {
       const skillId = uuid.parse(body.skillId);
       const [skill] = await db.select().from(skills).where(and(eq(skills.id, skillId), eq(skills.workspaceId, workspaceId))).limit(1);
@@ -1090,13 +1092,21 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
     await audit(workspaceId, run.agentId, "eval.promoted", `${name} from a failed run`);
     result = { taskId: task.id };
   } else if (action === "activateSkill" || action === "pauseSkill") {
-    // Spec 41 — the human confirmation step: a draft never reaches a prompt until a person says so.
+    // Publish only the draft revision the person actually reviewed. Concurrent edits and
+    // rollback cannot substitute another revision between checking the row and changing status.
     const skillId = uuid.parse(body.skillId);
-    const [skill] = await db.select().from(skills).where(and(eq(skills.id, skillId), eq(skills.workspaceId, workspaceId))).limit(1);
-    if (!skill) throw new Error("Skill not found");
-    const next = action === "activateSkill" ? "active" : "draft";
-    await db.update(skills).set({ status: next, updatedAt: new Date() }).where(eq(skills.id, skill.id));
-    await audit(workspaceId, null, action === "activateSkill" ? "skill.activated" : "skill.paused", skill.name);
+    if (action === "activateSkill" && body.onBehalfOf != null) throw new Error("Only a person can activate a reviewed skill.");
+    const publish = action === "activateSkill";
+    const reviewed = publish ? z.number().int().min(1).parse(body.expectedVersion) : undefined;
+    result = await db.transaction(async tx => {
+      const [changed] = await tx.update(skills).set({ status: publish ? "active" : "draft", updatedAt: new Date() })
+        .where(and(eq(skills.workspaceId, workspaceId), eq(skills.id, skillId),
+          publish ? eq(skills.status, "draft") : undefined, reviewed !== undefined ? eq(skills.currentVersion, reviewed) : undefined))
+        .returning({ id: skills.id, version: skills.currentVersion });
+      if (!changed) throw new Error(publish ? "No matching draft at the reviewed version. Refresh and review again." : "Skill not found.");
+      await tx.insert(events).values({ workspaceId, type: publish ? "skill.activated" : "skill.paused", detail: `Skill ${changed.id} v${changed.version}` });
+      return { skillId: changed.id, version: changed.version, draft: !publish };
+    });
   } else if (["createDigest", "updateDigest", "deleteDigest"].includes(action)) {
     // Spec 44 — one digest per workspace: a cadence and the channel that hears it. The content is
     // model-free; the queue owns retries, so a failed delivery is the worker's problem, not yours.

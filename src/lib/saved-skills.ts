@@ -100,26 +100,56 @@ export function skillExport(skill: SavedSkillLike): string {
   ].join(NL);
 }
 
-/** Refuses anything without a frontmatter block carrying at least a name and a body. */
-export function skillImport(text: string): (SavedSkillLike & { description: string }) | null {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text.trim());
+/** Parse only our text/frontmatter subset. Nested metadata cannot stand in for a top-level field. */
+function skillFileParts(text: string) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(text.trim());
   if (!match) return null;
   const meta: Record<string, string> = Object.create(null);
   for (const line of match[1].split(/\r?\n/)) {
+    if (/^\s/.test(line)) continue;
     const idx = line.indexOf(":");
-    if (idx > 0) meta[line.slice(0, idx).trim()] = readScalar(line.slice(idx + 1).trim());
+    if (idx > 0) {
+      const key = line.slice(0, idx).trim();
+      if (Object.hasOwn(meta, key)) return null;
+      const raw = line.slice(idx + 1).trim();
+      if ((key === "name" || key === "description") && /^[|>][0-9+-]*(?:\s+#.*)?$/.test(raw)) return null;
+      meta[key] = readScalar(raw);
+    }
   }
   const name = meta.name?.trim();
   const instructions = match[2].trim();
   if (!name || !instructions) return null;
+  return { meta, name, instructions };
+}
+
+/** Read transport metadata for round-trip/export tooling; never use its declared authority on import. */
+export function skillImport(text: string): SavedSkillLike | null {
+  const parts = skillFileParts(text);
+  if (!parts) return null;
+  const { meta, name, instructions } = parts;
   return {
     name: name.slice(0, 120),
     description: (meta.description ?? "").slice(0, 300),
     scope: ["org", "team", "seat"].includes(meta.scope ?? "") ? (meta.scope as string) : "org",
     instructions: instructions.slice(0, 4000),
-    // Spec 37/53b — Claude SKILL.md files carry `allowed-tools`; Gemini Skills carry `tools`.
-    // Both land in the same grant list, and both are intersected with the seat's own at use.
     toolGrants: readToolList(meta["allowed-tools"] ?? meta.tools ?? ""),
     version: Number.isFinite(Number(meta.version)) ? Number(meta.version) : 1,
   };
+}
+
+export const MAX_SKILL_MARKDOWN = 8000;
+
+/** Only these literal fields cross the import boundary. Never restore activation, grants or scope
+ * from an external file. Unlike the compatibility reader, refuse truncation of reviewable text. */
+export function skillImportDraft(text: string) {
+  if (text.length > MAX_SKILL_MARKDOWN) throw new Error("The skill file exceeds 8,000 characters.");
+  const parts = skillFileParts(text);
+  if (!parts) throw new Error("Use a SKILL.md with one top-level name and a Markdown body. Use single-line text for name and description.");
+  const { name, instructions, meta } = parts;
+  const description = meta.description ?? "";
+  if (name.length > 120 || description.length > 300 || instructions.length > 4000) {
+    throw new Error("Skill text exceeds the limit: 120 characters for name, 300 for description, 4,000 for instructions. Nothing was imported.");
+  }
+  if ([name, description, instructions].some(value => value.includes("\0"))) throw new Error("Skill text cannot contain a NUL character.");
+  return { name, description, instructions, scope: "org" as const, status: "draft" as const, toolGrants: [] as string[], currentVersion: 1 };
 }

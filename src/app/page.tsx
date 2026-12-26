@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { TOOL_REGISTRY, mcpSummary, resolveTools, tokenBudgetFor, type Capabilities as ToolCaps } from "@/lib/tools";
 import { skillExport } from "@/lib/saved-skills";
+import { SkillImportForm } from "./SkillImportForm";
 import { SKILL_REGISTRY, resolveSkills } from "@/lib/skills";
 import { parseMarkdown, splitReasoning, type Block, type Inline as MdInline } from "@/lib/markdown";
 import { hueFor, hueVars, sectionColor } from "@/lib/identity";
@@ -2333,18 +2334,25 @@ export default function Workbench() {
               <div className="field"><label htmlFor="skill-tools">Tool grants<span className="mono">comma-separated</span></label><input disabled={writeBlocked} id="skill-tools" maxLength={400} placeholder="web_fetch, calc" value={skillForm.toolGrants} onChange={e => setSkillForm({ ...skillForm, toolGrants: e.target.value })} /><span className="hint">Effective grants are skill ∩ seat — a tool the seat does not hold stays unusable.</span></div>
               <button className="primary" disabled={writeBlocked || (busy || !skillForm.name.trim() || !skillForm.instructions.trim())} onClick={async () => { if (await act("saveSkill", { ...skillForm, toolGrants: skillForm.toolGrants.split(",").map(t => t.trim()).filter(Boolean) }, "Skill saved as v1")) setSkillForm({ name: "", description: "", instructions: "", toolGrants: "" }); }}>Save skill</button>
             </div></div>
+            <SkillImportForm key={JSON.stringify([data.workspace.id, data.identity.signedIn, draftGeneration])} disabled={writeBlocked || busy} onImport={async markdown => Boolean(await act("importSkill", { markdown }, "Imported as a draft. Review the instructions before activating."))} />
             <h2 className="pane-h2">Saved skills<span className="mono">{data.skills.length}</span></h2>
             {data.skills.length ? <div className="rows">{data.skills.map(s => <div className="row" key={s.id}>
               <span className="row-face"><BookOpen size={15} /></span>
               <span className="row-main"><strong>{s.name}</strong><span>{s.scope} · v{s.currentVersion} · {s.versions} version(s) · grants: {s.toolGrants.join(", ") || "none"}</span><span className="row-when">{s.description || s.instructions.slice(0, 120)}</span></span>
               <span className="row-side"><span className={`chip ${s.status === "active" ? "ran" : s.status === "draft" ? "waiting" : "idle"}`}><i />{s.status === "draft" ? "draft · under review" : s.status}{s.uses > 0 ? ` · used ${s.uses}×` : ""}</span></span>
-              <span className="row-actions">
-                {s.status === "draft" && <button className="ghost" disabled={writeBlocked || busy} onClick={async () => { if (await act("activateSkill", { skillId: s.id }, "Skill activated — it reaches prompts now")) setToast("Activated. A draft never reaches a prompt until a person says so."); }}><Play size={14} />Activate</button>}
+              <div className="row-actions">
+                {s.status === "draft" && <details key={s.currentVersion}>
+                  <summary>Review draft v{s.currentVersion}</summary>
+                  <p>{s.description}</p>
+                  <pre>{s.instructions}</pre>
+                  <p>{s.scope === "org" ? "Activating publishes these instructions to every seat in this workspace." : `Activation scope: ${s.scope}.`} Tool grants: {s.toolGrants.join(", ") || "none"}.</p>
+                  <button type="button" className="ghost" disabled={writeBlocked || busy} onClick={() => act("activateSkill", { skillId: s.id, expectedVersion: s.currentVersion }, "Reviewed skill activated")}><Play size={14} />Activate reviewed version</button>
+                </details>}
                 {s.status === "active" && <button className="ghost" disabled={writeBlocked || busy} onClick={() => act("pauseSkill", { skillId: s.id }, "Skill back to draft — out of every prompt")}>Unpublish</button>}
                 <button className="ghost" disabled={writeBlocked || busy} onClick={async () => { const r = await act("updateSkill", { skillId: s.id, instructions: s.instructions, toolGrants: s.toolGrants, notes: "edited from the board" }, `Skill re-versioned`); const v = r?.version as number | undefined; if (v) setToast(`Skill is now v${v}; history is immutable.`); }}><Pencil size={14} />Edit</button>
                 <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(skillExport({ ...s, version: s.currentVersion })); setToast("Markdown + frontmatter copied"); } catch { setToast("Copy failed"); } }}><Copy size={14} />Export</button>
                 <button className="icon-btn" title="Delete skill" disabled={writeBlocked || busy} onClick={() => setAskDelete({ kind: "skill", id: s.id, name: s.name })}><Trash2 size={15} /></button>
-              </span>
+              </div>
             </div>)}</div> : <div className="blank"><h3>No skills yet</h3><p>A skill is a portable record: instructions plus tool grants, versioned on every edit, importable from Markdown with frontmatter.</p></div>}
           </div>
         </div>}

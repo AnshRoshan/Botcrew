@@ -24,6 +24,12 @@ Grok Bot learns a workflow from a demonstration and reruns it on a schedule; Gen
 - **Manually:** an editor with name, instructions, inputs, granted tools, and a test run.
 - **From a conversation:** the agent can propose a skill; a human reviews it.
 
+**Import a local SKILL.md.** In **Integrations → Skills → Import SKILL.md**, paste the Markdown and choose **Import as draft**. Only the top-level name, description and instruction text are saved. The importer accepts the simple, single-line frontmatter that Arova exports (including quoted scalar fields); it does not interpret a skill directory or fetch linked files. File-supplied grants, status, identities, scope and version are never restored. A collision does not overwrite another skill. The local limits are 8,000 characters total, 120 for the name, 300 for description and 4,000 for instructions.
+
+Open **Review draft** to inspect the saved instructions, scope and grants. **Activate reviewed version** applies the displayed revision across its indicated scope; losing a race with an edit requires a fresh review. Imports start with workspace-wide scope and no tool grants. A user may deliberately assign grants through the normal skill edit policy separately. Existing active skills and immutable versions are not migrated.
+
+For API clients, authenticated deployments require a workspace writer and the existing workspace header on `POST /api/board`. `{"action":"importSkill","markdown":"…"}` returns `skillId`, `version: 1` and `draft: true`. Publishing any draft uses `{"action":"activateSkill","skillId":"…","expectedVersion":1}`. Neither action accepts seat delegation.
+
 ### 23c — Execution
 A skill is exposed to a seat as an invokable capability (prompt-level first, tool-call shape later). Inputs are validated; missing inputs are requested, not invented. The skill runs through the same `planReply`/gateway path as any other work. Tool grants are intersected with the seat's own grants; a skill can never escalate.
 
