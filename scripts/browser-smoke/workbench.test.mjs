@@ -183,11 +183,14 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       const sheet = page.getByRole("main");
       await shown(sheet.getByRole("heading", { name: "Agent directory" }));
       assert.equal(await sheet.locator(".studio-metrics dd").count(), 4);
+      assert.equal(await sheet.locator(".overview-page").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(244, 242, 233)", "preserve the deliberate light journal");
+      assert.equal(await nav.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)");
       assert.equal(await sheet.locator(".sheet-body").evaluate(el => el.scrollTop), 0, "Overview opens at its workspace title");
       const seat = sheet.getByRole("button", { name: /Desk.*Available/ }).first();
       await seat.focus();
       await seat.press("Enter");
       await shown(sheet.getByRole("textbox", { name: "Message Desk", exact: true }));
+      assert.equal(await page.locator(".workbench").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)");
       await noOverflow(page);
       if (width < 400) {
         const [surface, dock] = await Promise.all([sheet.boundingBox(), nav.boundingBox()]);
@@ -208,6 +211,30 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, "keyboard focus reveals offscreen utilities");
 
       }
+    });
+  }
+
+  for (const width of [320, 1280]) {
+    await t.test(`skip repeated workspace navigation at ${width}px`, async t => {
+      const { page, url } = await openFixture(t, browser, appPort, width);
+      await page.goto(url);
+      await shown(page.getByRole("heading", { name: "Agent directory" }));
+      await page.keyboard.press("Tab");
+      const shortcut = page.getByRole("link", { name: "Skip to workspace content" });
+      await focused(page, shortcut);
+      const rect = await shortcut.boundingBox();
+      assert.ok(rect.y >= 0 && rect.x >= 0 && rect.x + rect.width <= width, "focused shortcut is visible");
+      await page.keyboard.press("Enter");
+      await focused(page, page.locator("main.sheet"));
+      await page.keyboard.press("Tab");
+      assert.ok(await page.locator("main.sheet").evaluate(el => el.contains(document.activeElement)), "Tab continues inside the work area");
+      if (width === 320) {
+        await page.getByRole("button", { name: "Open the section menu" }).click();
+        assert.equal(await shortcut.count(), 0, "shortcut must not lead to inert drawer background");
+        await page.keyboard.press("Escape");
+        await shown(shortcut);
+      }
+      await noOverflow(page);
     });
   }
 
