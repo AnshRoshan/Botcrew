@@ -451,6 +451,11 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         assert.match(request.headers()["content-type"], /^application\/x-www-form-urlencoded/);
         const input = Object.fromEntries(new URLSearchParams(request.postData()));
         read.push(input); assert.equal(input.kind, "seat"); assert.equal(input.subjectId, id);
+        if (input.view === "artifact") {
+          assert.equal(input.recordId, recordId);
+          assert.ok(["markdown", "json"].includes(input.format));
+          return route.fulfill({ json: { workspaceId: board.workspace.id, kind: "seat", subjectId: id, recordId, format: input.format, artifact: input.format === "json" ? '{"id":90071992547409931234}' : "Complete synthetic answer" } });
+        }
         if (input.view === "handoff") {
           return route.fulfill({ json: { workspaceId: board.workspace.id, kind: "seat", subjectId: id, handoff: "Recent conversation\n\nSynthetic saved message\n" } });
         }
@@ -461,7 +466,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         if (input.q === "scope mismatch") return route.fulfill({ json: { workspaceId: "foreign", matches: [{ id: recordId, author: "Assistant", createdAt: syntheticDate, snippet: "Foreign result" }], scanned: 1, next: null } });
         if (input.recordId) {
           assert.equal(input.recordId, recordId);
-          return route.fulfill({ json: { workspaceId: board.workspace.id, record: { id: recordId, createdAt: syntheticDate, author: "Assistant", text: input.offset === "8192" ? "Later saved chunk" : "Older stored answer — outside the loaded window", nextOffset: input.offset === "8192" ? null : 8192 } } });
+          return route.fulfill({ json: { workspaceId: board.workspace.id, record: { id: recordId, createdAt: syntheticDate, author: "Assistant", formats: "markdown+json", text: input.offset === "8192" ? "Later saved chunk" : "Older stored answer — outside the loaded window", nextOffset: input.offset === "8192" ? null : 8192 } } });
         }
         assert.equal(input.q, "needle & literal");
         return route.fulfill({ json: { workspaceId: board.workspace.id, matches: input.beforeId === cursor ? [{ id: recordId, author: "Assistant", createdAt: syntheticDate, snippet: "A match in older saved history" }] : [], scanned: input.beforeId ? 1 : 64, next: input.beforeId ? null : cursor } });
@@ -486,6 +491,20 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await page.getByRole("button", { name: "Read next portion" }).click();
       await shown(page.getByText("Later saved chunk", { exact: true }));
       assert.equal(read.length, 4);
+      for (const [action, format, filename, expected] of [
+        ["Download answer (.md)", "markdown", "answer.md", "Complete synthetic answer"],
+        ["Download JSON (.json)", "json", "answer.json", '{"id":90071992547409931234}'],
+      ]) {
+        const event = page.waitForEvent("download");
+        await page.getByRole("button", { name: action, exact: true }).click();
+        const file = await event;
+        assert.equal(file.suggestedFilename(), filename);
+        assert.equal(await file.failure(), null);
+        const stream = await file.createReadStream(); const chunks = [];
+        for await (const chunk of stream) chunks.push(chunk);
+        assert.equal(Buffer.concat(chunks).toString("utf8"), expected);
+        assert.deepEqual(read.at(-1), { kind: "seat", subjectId: id, view: "artifact", recordId, format });
+      }
       const downloadEvent = page.waitForEvent("download");
       await page.getByRole("button", { name: "Download recent messages (.txt)", exact: true }).click();
       const download = await downloadEvent;

@@ -6,7 +6,8 @@ import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
 
 type Hit = { id: string; author: string; createdAt: string; snippet: string };
 type Results = { matches: Hit[]; scanned: number; next: string | null };
-type RecordChunk = { id: string; author: string; createdAt: string; text: string; nextOffset: number | null };
+type Formats = "markdown" | "markdown+json" | "too-large" | null;
+type RecordChunk = { formats: Formats; id: string; author: string; createdAt: string; text: string; nextOffset: number | null };
 const failure = "Saved history could not be read. Refresh or try again.";
 const nullableString = (x: unknown): x is string | null => x === null || typeof x === "string";
 const metadata = (x: unknown): x is { id: string; author: string; createdAt: string } => {
@@ -23,8 +24,19 @@ const asRecord = (value: unknown, expectedId: string, offset: number): RecordChu
   if (value === null) return null;
   if (!metadata(value) || value.id !== expectedId || !("text" in value) || typeof value.text !== "string" || !("nextOffset" in value) ||
     !(value.nextOffset === null || (typeof value.nextOffset === "number" && Number.isSafeInteger(value.nextOffset) && value.nextOffset > offset))) throw new Error(failure);
-  return { ...value, text: value.text, nextOffset: value.nextOffset };
+  const formats = "formats" in value ? value.formats : null;
+  if (formats !== null && formats !== "markdown" && formats !== "markdown+json" && formats !== "too-large") throw new Error(failure);
+  return { ...value, text: value.text, nextOffset: value.nextOffset, formats };
 };
+
+function saveFile(blob: Blob, filename: "answer.md" | "answer.json" | "recent-conversation.txt") {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = filename;
+  document.body.append(link);
+  try { link.click(); }
+  finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
 
 /** Parent keys this by workspace, account/role generation and selected conversation. A
  * reader never imports historical rows into the mutable board or composer window. */
@@ -84,13 +96,25 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
       if (data.kind !== kind || data.subjectId !== subjectId) throw new Error(failure);
       if (data.handoff === null) { setNotice("No saved messages to download in this conversation."); return; }
       if (typeof data.handoff !== "string" || !data.handoff.length || data.handoff.length > 90_000) throw new Error(failure);
-      const url = URL.createObjectURL(new Blob([data.handoff], { type: "text/plain;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url; link.download = "recent-conversation.txt";
-      document.body.append(link);
-      try { link.click(); setNotice("Download requested."); }
-      finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      saveFile(new Blob([data.handoff], { type: "text/plain;charset=utf-8" }), "recent-conversation.txt");
+      setNotice("Download requested.");
     });
+  }
+  function downloadAnswer(recordId: string, format: "markdown" | "json") {
+    void request({ view: "artifact", recordId, format }, data => {
+      if (data.kind !== kind || data.subjectId !== subjectId || data.recordId !== recordId || data.format !== format) throw new Error(failure);
+      if (data.artifact === null) { setRecord(null); setNotice("This answer is no longer available in that format."); return; }
+      if (typeof data.artifact !== "string" || !data.artifact.length) throw new Error(failure);
+      // Do not render Markdown, follow its links, or interpret JSON. Download local text.
+      const blob = new Blob([data.artifact], { type: format === "json" ? "application/json" : "text/plain;charset=utf-8" });
+      if (blob.size > 64 * 1024) throw new Error(failure);
+      saveFile(blob, format === "json" ? "answer.json" : "answer.md");
+      setNotice("Download requested.");
+    });
+  }
+  function closeRecord() {
+    active.current?.abort(); active.current = null;
+    setRecord(null); setBusy(false); setNotice("");
   }
   function submit(e: FormEvent) { e.preventDefault(); scan(); }
 
@@ -124,7 +148,13 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
       <h3>Saved record</h3><strong>{record.author}</strong> <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time>
       <p className="entry-text">{record.text || "No visible text in this portion."}</p>
       {record.nextOffset !== null && <button className="ghost" type="button" disabled={busy} onClick={() => openRecord(record.id, record.nextOffset!)}>Read next portion</button>}
-      <button className="ghost" type="button" onClick={() => setRecord(null)}>Close saved record</button>
+      {(record.formats === "markdown" || record.formats === "markdown+json") && <>
+        <button className="ghost" type="button" disabled={busy} onClick={() => downloadAnswer(record.id, "markdown")}>Download answer (.md)</button>
+        {record.formats === "markdown+json" && <button className="ghost" type="button" disabled={busy} onClick={() => downloadAnswer(record.id, "json")}>Download JSON (.json)</button>}
+        <p className="hint">The file contains the complete visible answer, not just this portion. Review links and sensitive text before sharing.</p>
+      </>}
+      {record.formats === "too-large" && <p className="hint">This answer exceeds the 64 KiB download limit. No shortened file is offered.</p>}
+      <button className="ghost" type="button" onClick={closeRecord}>Close saved record</button>
     </section>}
   </details><WorkspaceHistorySearch workspaceId={workspaceId} /></>;
 }

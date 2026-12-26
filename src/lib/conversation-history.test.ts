@@ -36,3 +36,23 @@ test("handoff is chronological, bounded and plain text; only projected fields an
   assert.match(text,/Message shortened/);
   assert.deepEqual(await readConversation({execute:async()=>({rows:[]})},A,{kind:"team",subjectId:S,view:"handoff"}),{kind:"team",subjectId:S,handoff:null});
 });
+
+test("only a scoped, explicitly selected record and known export format are accepted",()=>{
+  const base={kind:"seat",subjectId:S,recordId:C,view:"artifact",format:"markdown"};
+  for (const format of ["markdown","json"]) assert.ok(historyRequest(new URLSearchParams({...base,format})).success);
+  for (const override of [{format:"html"},{view:"handoff"},{recordId:""},{offset:"8192"},{q:"any"},{beforeId:C}] as Record<string,string>[]) assert.equal(historyRequest(new URLSearchParams({...base,...override})).success,false);
+});
+test("a file is a complete projected answer, never a chunk or parsed number",async()=>{
+  async function artifact(fileText:string|null,format:"markdown"|"json"){
+    const r=await readConversation({execute:async()=>({rows:[{fileText,text:"not the full answer",secret:"never"}]})},A,{kind:"seat",subjectId:S,view:"artifact",recordId:C,format});
+    assert.ok("artifact" in r);return r.artifact;
+  }
+  const json=String.raw` { "id": 90071992547409931234, "decimal": 0.0100, "x": "\\u0061" } `;
+  assert.equal(await artifact(json,"json"),json);
+  assert.equal(await artifact('```JSON\n'+json+'\n```',"json"),json);
+  assert.equal(await artifact("null","json"),"null");
+  for (const text of ["{} {}",'{"trailing":1,}',"Reply:\n{}","```json\n{}\n```\n```json\n{}\n```","\u202e{}"]) assert.equal(await artifact(text,"json"),null);
+  assert.equal(await artifact("# A\n"+'x'.repeat(9000),"markdown"),"# A\n"+'x'.repeat(9000));
+  assert.equal(await artifact("🟪".repeat(16_384),"markdown"),"🟪".repeat(16_384));
+  for (const text of [null,"","\u001b[4m","🟪".repeat(16_384)+"x"]) assert.equal(await artifact(text,"markdown"),null);
+});

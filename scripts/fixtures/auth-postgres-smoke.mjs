@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { assertWorkspaceHistory } from "./workspace-history-native.mjs";
+import { assertAnswerFiles, downloadAnswer, answerRecord } from "./answer-files-smoke.mjs";
 import { assertNativeIngress, fixtureCipherKey } from "./native-ingress-smoke.mjs";
 import { hashSessionToken, persistVerifiedSignIn } from "../../src/lib/auth-admission.ts";
 import { loadEnrollmentPolicy } from "../../src/lib/auth-enrollment.ts";
@@ -287,6 +288,10 @@ test("post-hardening identity, restore and tenant isolation against independent 
     assert.ok(!serialized.includes(file.id) && !serialized.includes("Synthetic file evidence."));
   });
 
+  await t.test("complete saved answer files are read-only, scoped, bounded and precision preserving", async () => {
+    await assertAnswerFiles({ base, observer, workspace: owner.actor.workspaceId, seat: sourceAgent, ownerToken: owner.token, viewerToken: viewer.token });
+  });
+
   await t.test("concurrent new sign-in and removal leave no usable session for the revoked workspace", async () => {
     const { workspaceId } = owner.actor;
     const [removed] = await overlap(
@@ -296,6 +301,7 @@ test("post-hardening identity, restore and tenant isolation against independent 
     assertGranted(removed);
     assert.deepEqual(await select("select count(*)::int as sessions from sessions where user_id=$1 and workspace_id=$2", [viewer.actor.userId, workspaceId]), [{ sessions: 0 }]);
     assert.equal((await http("/api/board", { token: viewer.token })).status, 401);
+    assert.equal((await downloadAnswer(base, viewer.token, workspaceId, sourceAgent, answerRecord, "markdown")).status, 401);
     const readmission = await admission(qb, "Fixture viewer", viewerEmail);
     assert.equal(readmission.ok, false);
     assert.match(readmission.error, /access.*removed/);
