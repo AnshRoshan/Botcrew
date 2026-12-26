@@ -45,7 +45,9 @@ import { decryptSecret, encryptSecret, hasCredentialKey } from "@/lib/credential
 import { recordApprovalDecision } from "@/lib/approval-decision";
 import { currentMcpSessionBinding } from "@/lib/mcp-seat-binding";
 import { openMcpInvocation, mcpCallTool, mcpDiscoverTools, mcpEndpointFromConfig, redactArguments } from "@/lib/mcp";
-import { MAX_SKILL_MARKDOWN, nextVersion, skillExport, skillImportDraft, slugify } from "@/lib/saved-skills";
+import { referenceFiles } from "./skill-reference-files.ts";
+import { reviseSkill } from "./skill-revisions.ts";
+import { MAX_SKILL_MARKDOWN, skillExport, skillImportDraft, slugify } from "@/lib/saved-skills";
 import { enqueueJob, queueWorkerIsLive } from "@/lib/work-queue";
 import { earlierPage, HISTORY_PAGE_SIZE } from "@/lib/chat-ui";
 
@@ -938,7 +940,7 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
       await audit(workspaceId, null, "credential.deleted", label);
       result = { deleted: label };
     }
-  } else if (["saveSkill", "updateSkill", "rollbackSkill", "deleteSkill", "importSkill", "exportSkill"].includes(action)) {
+  } else if (["saveSkill", "updateSkill", "rollbackSkill", "deleteSkill", "importSkill", "exportSkill", "setSkillReferences"].includes(action)) {
     // Spec 37 — saved, versioned workflows. Instructions and grants are data; grants are
     // intersected with the seat's own at use, so a skill can never widen what its user holds.
     if (action === "saveSkill") {
@@ -967,20 +969,13 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
       if (!skill) throw new Error("Skill not found");
       if (action === "updateSkill") {
         const input = z.object({ instructions: z.string().trim().min(1).max(4000), toolGrants: z.array(z.string().trim().min(1).max(40)).max(20).default([]), notes: z.string().max(300).default("") }).parse(body);
-        const [{ count: storedCount }] = await db.select({ count: sql<number>`count(*)::int` }).from(skillVersions).where(eq(skillVersions.skillId, skill.id));
-        const version = nextVersion(skill.currentVersion, Number(storedCount));
-        await db.insert(skillVersions).values({ skillId: skill.id, version, instructions: input.instructions, toolGrants: input.toolGrants, notes: input.notes });
-        await db.update(skills).set({ instructions: input.instructions, toolGrants: input.toolGrants, currentVersion: version, updatedAt: new Date() }).where(eq(skills.id, skill.id));
-        await audit(workspaceId, null, "skill.updated", `${skill.name} → v${version}`);
-        result = { version };
+        result = { version: await reviseSkill(workspaceId, skill.id, { kind: "edit", instructions: input.instructions, grants: input.toolGrants, notes: input.notes }) };
+      } else if (action === "setSkillReferences") {
+        if (body.onBehalfOf != null) throw new Error("Only a person can edit skill reference documents.");
+        const expectedVersion = z.number().int().min(1).parse(body.expectedVersion);
+        result = { version: await reviseSkill(workspaceId, skill.id, { kind: "references", expectedVersion, files: referenceFiles(body.files) }) };
       } else if (action === "rollbackSkill") {
-        const version = z.number().int().min(1).parse(body.version);
-        const [target] = await db.select().from(skillVersions).where(and(eq(skillVersions.skillId, skill.id), eq(skillVersions.version, version))).limit(1);
-        if (!target) throw new Error(`Version ${version} does not exist for this skill.`);
-        // Rollback repoints without rewriting history: an immutable row becomes current again.
-        await db.update(skills).set({ instructions: target.instructions, toolGrants: target.toolGrants, currentVersion: version, updatedAt: new Date() }).where(eq(skills.id, skill.id));
-        await audit(workspaceId, null, "skill.rolled_back", `${skill.name} → v${version}`);
-        result = { version };
+        result = { version: await reviseSkill(workspaceId, skill.id, { kind: "rollback", version: z.number().int().min(1).parse(body.version) }) };
       } else if (action === "exportSkill") {
         result = { markdown: skillExport({ name: skill.name, description: skill.description, scope: skill.scope, instructions: skill.instructions, toolGrants: skill.toolGrants, version: skill.currentVersion }) };
       } else if (action === "deleteSkill") {
@@ -1041,10 +1036,7 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
     const [existing] = await db.select().from(skills).where(and(eq(skills.workspaceId, workspaceId), eq(skills.slug, slug))).limit(1);
     if (existing && existing.status !== "draft") throw new Error(`A skill from this run already exists and is active ("${existing.name}"). Edit it instead of re-drafting.`);
     if (existing) {
-      const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(skillVersions).where(eq(skillVersions.skillId, existing.id));
-      const version = nextVersion(existing.currentVersion, Number(count));
-      await db.insert(skillVersions).values({ skillId: existing.id, version, instructions, toolGrants: existing.toolGrants, notes: `re-drafted from run ${run.id.slice(0, 8)}` });
-      await db.update(skills).set({ instructions, currentVersion: version, updatedAt: new Date() }).where(eq(skills.id, existing.id));
+      const version = await reviseSkill(workspaceId, existing.id, { kind: "redraft", runId, instructions, notes: `re-drafted from run ${run.id.slice(0, 8)}` });
       result = { skillId: existing.id, version, draft: true };
     } else {
       const [skill] = await db.insert(skills).values({ workspaceId, name, slug, description: `Drafted from the run "${run.title}"`, status: "draft", instructions, toolGrants: [], sourceRunId: run.id, createdBy: actor?.name ?? "person" }).returning();

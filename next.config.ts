@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), clipboard-read=(), clipboard-write=()" },
         ],
       },
+      // Header rules are applied in order; the global policy above otherwise overrides
+      // a private reference route's response header on the actual wire.
+      { source: "/api/skills/references", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };

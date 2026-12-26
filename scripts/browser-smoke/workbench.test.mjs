@@ -371,6 +371,44 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.equal(requests.length, 2);
   });
 
+  await t.test("selected local reference documents are reviewed on demand and never fetched from their embedded links", async t => {
+    const board = boardFixture();
+    const skill = { id:"11111111-1111-4111-8111-111111111112", name:"Private handbook", scope:"org", description:"", instructions:"Use this reviewed shape.", status:"draft", currentVersion:1, versions:1, uses:0, toolGrants:[], referenceCount:0 };
+    const files = [{ name:"handbook.md", text:"Literal [external](https://fixture.invalid) <b>no markup</b>" }];
+    board.skills = [skill];
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board, onAction: (_req, res, body) => {
+      if (body.action === "setSkillReferences") {
+        assert.deepEqual(body, { action:"setSkillReferences", skillId:skill.id, expectedVersion:1, files });
+        skill.currentVersion=2; skill.versions=2; skill.referenceCount=1;
+      } else { assert.deepEqual(body,{action:"activateSkill",skillId:skill.id,expectedVersion:2}); skill.status="active"; }
+      return json(res,{ok:true,board});
+    } });
+    let detailReads=0;
+    await page.route("**/api/skills/references?**", async route => {
+      const p=new URL(route.request().url()).searchParams;
+      assert.deepEqual([p.get("workspace"),p.get("skill"),p.get("version")],[board.workspace.id,skill.id,"2"]);
+      detailReads++;
+      await route.fulfill({json:{skillId:skill.id,version:2,files}});
+    });
+    await page.goto(url);
+    await page.getByRole("navigation",{name:"Sections"}).getByRole("button",{name:"Integrations",exact:true}).click();
+    await page.locator("#section-panel").getByRole("button",{name:/Skills/}).click();
+    await page.getByText("Review draft v1",{exact:true}).click();
+    await page.getByText("Edit reference documents",{exact:true}).click();
+    await page.getByLabel("Add documents").setInputFiles({name:files[0].name,mimeType:"text/markdown",buffer:Buffer.from(files[0].text)});
+    await page.getByRole("button",{name:"Save reference revision"}).click();
+    await page.getByText("Review draft v2",{exact:true}).click();
+    const publish=page.getByRole("button",{name:"Activate reviewed version"});
+    assert.equal(detailReads,0);
+    assert.equal(await publish.isEnabled(),false);
+    await page.getByRole("button",{name:"Read 1 reference document(s)"}).click();
+    await shown(page.getByText(files[0].text,{exact:true}));
+    assert.equal(await page.getByRole("link",{name:"external",exact:true}).count(),0);
+    await publish.click();
+    await shown(page.getByRole("button",{name:"Unpublish"}));
+    assert.deepEqual([detailReads,requests.length],[1,2]);
+  });
+
   await t.test("adaptive polling cadence, visibility and decision fencing", async t => {
     const board = boardFixture();
     const { page, url } = await openFixture(t, browser, appPort, 1280, { board });

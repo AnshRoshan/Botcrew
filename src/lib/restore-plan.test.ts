@@ -164,3 +164,27 @@ test("interrupted history reports its original inert status and preserves unknow
   assert.equal(completed.runs[0].completedAt, null);
   assert.equal(completed.runs[0].summary, "Old summary");
 });
+
+test("v2 restores complete immutable document snapshots with remapped skill IDs and no authority", () => {
+  const body = restoreFixture();
+  body.version = 2;
+  const skill = records(body, "skills")[0];
+  skill.exportedVersionCount = 2;
+  const versions = records(body, "skillVersions");
+  versions[0].referenceFiles = [{ name: "older.md", text: "An old fixture." }];
+  versions.push({ ...versions[0], id: "40000000-0000-4000-8000-000000000097", version: 2, instructions: skill.instructions, referenceFiles: [{ name: "now.txt", text: "Current fixture." }] });
+  const plan = buildRestorePlan(body);
+  assert.equal(plan.skills[0].status, "draft");
+  assert.notEqual(plan.skills[0].id, skill.id);
+  assert.deepEqual(plan.skillVersions.map(v => [v.skillId, v.version, v.referenceFiles, v.toolGrants]), [
+    [plan.skills[0].id, 1, versions[0].referenceFiles, []], [plan.skills[0].id, 2, versions[1].referenceFiles, []],
+  ]);
+  const invalid = (change: (data: Record<string, unknown>) => void) => {
+    const data = structuredClone(body); change(data); assert.throws(() => buildRestorePlan(data));
+  };
+  invalid(data => { data.version = 1; });
+  invalid(data => { records(data, "skillVersions").pop(); });
+  invalid(data => { records(data, "skillVersions").shift(); });
+  invalid(data => { delete records(data, "skillVersions")[1].referenceFiles; });
+  invalid(data => { records(data, "skillVersions")[0].referenceFiles = [{ name: "../else.txt", text: "Outside" }]; });
+});

@@ -1,3 +1,4 @@
+import { referenceFiles } from "./skill-reference-files.ts";
 import { randomUUID } from "node:crypto";
 import type { agents, goals, memories, messages, routines, runs, runSteps, skillVersions, skills, teams, watches } from "../db/schema.ts";
 import { ATTACHMENT_OMISSION_KEY, portableMessages, type AttachmentCoverage } from "./portable-attachments.ts";
@@ -81,8 +82,8 @@ export type RestorePlan = {
  */
 export function buildRestorePlan(input: unknown, now = new Date()): RestorePlan {
   const body = record(input, "Export");
-  if (body.kind !== "arova-export" || body.version !== 1 || body.mode !== "full") {
-    return fail("Export", "a full Arova v1 JSON export is required; audit exports cannot be restored.");
+  if (body.kind !== "arova-export" || (body.version !== 1 && body.version !== 2) || body.mode !== "full") {
+    return fail("Export", "a supported full Arova v1 or v2 JSON export is required; audit exports cannot be restored.");
   }
   const workspace = record(body.workspace, "workspace");
   const title = nonempty(workspace.name, "Imported workspace", "workspace.name").trim();
@@ -245,10 +246,27 @@ export function buildRestorePlan(input: unknown, now = new Date()): RestorePlan 
       instructions: text(row.instructions, "", location + ".instructions"), toolGrants: [], currentVersion: integer(row.currentVersion, 1, location + ".currentVersion", 1)!,
       createdBy: "import", createdAt: created(row, location), updatedAt: now };
   });
+  const withReferences = body.version === 2;
+  let referenceBytes = 0;
+  const expectedHistory = new Map<string, number>();
+  if (withReferences) for (const {row, location, id} of all("skills")) {
+    expectedHistory.set(id, integer(row.exportedVersionCount, null, location + ".exportedVersionCount", 1) ?? fail(location, "complete skill history count is required."));
+  }
+  function restoredReferences(raw: unknown, location: string) {
+    if (!withReferences && raw === undefined) return [];
+    try {
+      const files = referenceFiles(raw);
+      if (!withReferences && files.length !== 0) throw new Error();
+      if (files.length) referenceBytes += new TextEncoder().encode(JSON.stringify(files)).length;
+      if (referenceBytes > 4 * 1024 * 1024) throw new Error();
+      return files;
+    } catch { return fail(location, "invalid, unsupported or oversized reference document snapshot."); }
+  }
   const versionRows: RestorePlan["skillVersions"] = all("skillVersions").map(({ row, location, id }) => ({
     id, skillId: ref("skills", row.skillId, location + ".skillId")!, version: integer(row.version, 1, location + ".version", 1)!,
-    instructions: text(row.instructions, "", location + ".instructions"), toolGrants: [], notes: "Imported as historical draft", createdAt: created(row, location),
+    instructions: text(row.instructions, "", location + ".instructions"), toolGrants: [], referenceFiles: restoredReferences(row.referenceFiles, location + ".referenceFiles"), notes: "Imported as historical draft", createdAt: created(row, location),
   }));
+  if (withReferences && referenceBytes === 0) fail("skillVersions", "v2 requires a nonempty reference snapshot.");
   uniqueness(skillRows.map(row => row.slug), "skills.slug");
   uniqueness(versionRows.map(row => row.skillId + ":" + row.version), "skillVersions.version");
   // Version windows can leave the active version out of the file. A newly restored draft must
@@ -256,6 +274,7 @@ export function buildRestorePlan(input: unknown, now = new Date()): RestorePlan 
   const knownVersions = new Set(versionRows.map(row => row.skillId + ":" + row.version));
   for (const row of skillRows) {
     if (!knownVersions.has(row.id + ":" + row.currentVersion)) {
+      if (withReferences) fail("skills.currentVersion", "current immutable reference snapshot is missing.");
       versionRows.push({ id: randomUUID(), skillId: row.id!, version: row.currentVersion!, instructions: row.instructions, toolGrants: [], notes: "Imported current draft snapshot", createdAt: now });
     }
   }
@@ -269,7 +288,8 @@ export function buildRestorePlan(input: unknown, now = new Date()): RestorePlan 
     const active = group.find(v => v.version === row.currentVersion);
     if (!active) fail("skills.currentVersion", "current draft snapshot is missing.");
     if (active!.instructions !== row.instructions) fail("skills.currentVersion", "current draft and its immutable version disagree; obtain a fresh export.");
-    group.forEach((version, index) => { version.version = index + 1; });
+    if (withReferences && group.length !== expectedHistory.get(row.id!)) fail("skillVersions", "a complete immutable reference history is required.");
+    if (!withReferences) group.forEach((version, index) => { version.version = index + 1; });
     row.currentVersion = active!.version;
   }
   return { name, timezone: zone, teams: teamRows, agents: agentRows, messages: messageRows, routines: routineRows, runs: runRows, steps: stepRows, memories: memoryRows, goals: goalRows, watches: watchRows, skills: skillRows, skillVersions: versionRows, attachmentCoverage: portable.attachmentCoverage, omittedHistory };

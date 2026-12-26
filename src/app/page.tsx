@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { TOOL_REGISTRY, mcpSummary, resolveTools, tokenBudgetFor, type Capabilities as ToolCaps } from "@/lib/tools";
 import { skillExport } from "@/lib/saved-skills";
+import { SkillReferencePanel } from "./SkillReferencePanel";
 import { SkillImportForm } from "./SkillImportForm";
 import { SKILL_REGISTRY, resolveSkills } from "@/lib/skills";
 import { parseMarkdown, splitReasoning, type Block, type Inline as MdInline } from "@/lib/markdown";
@@ -79,7 +80,7 @@ type Watch = { id: string; goalId: string | null; title: string; url: string; co
 type AttentionItem = { id: string; kind: string; severity: string; title: string; body: string; evidence: Record<string, unknown>; dedupeKey: string; status: string; lastSeenAt: string; createdAt: string; resolvedAt: string | null };
 /** The vault's row as the browser may see it: a label and metadata, never an envelope. */
 type VaultCredential = { id: string; label: string; kind: string; createdBy: string; lastUsedAt: string | null; createdAt: string };
-type Skill = { id: string; scope: string; teamId: string | null; agentId: string | null; name: string; slug: string; description: string; status: string; instructions: string; toolGrants: string[]; currentVersion: number; versions: number; uses: number; lastUsedAt: string | null; sourceRunId: string | null; createdBy: string; createdAt: string; updatedAt: string };
+type Skill = { referenceCount?: number; id: string; scope: string; teamId: string | null; agentId: string | null; name: string; slug: string; description: string; status: string; instructions: string; toolGrants: string[]; currentVersion: number; versions: number; uses: number; lastUsedAt: string | null; sourceRunId: string | null; createdBy: string; createdAt: string; updatedAt: string };
 type SlackConnection = { id: string; kind: string; name: string; externalId: string; allowedSenders: string[]; teamId: string | null; enabled: boolean; lastEventAt: string | null; createdAt: string };
 type JobRow = { id: string; kind: string; subjectId: string | null; status: string; stalled: boolean; attempts: number; maxAttempts: number; runAt: string; lastError: string | null; createdAt: string };
 type DigestRow = { id: string; cadence: string; channelId: string | null; enabled: boolean; lastSentAt: string | null; nextSendAt: string | null };
@@ -2346,11 +2347,14 @@ export default function Workbench() {
                   <p>{s.description}</p>
                   <pre>{s.instructions}</pre>
                   <p>{s.scope === "org" ? "Activating publishes these instructions to every seat in this workspace." : `Activation scope: ${s.scope}.`} Tool grants: {s.toolGrants.join(", ") || "none"}.</p>
-                  <button type="button" className="ghost" disabled={writeBlocked || busy} onClick={() => act("activateSkill", { skillId: s.id, expectedVersion: s.currentVersion }, "Reviewed skill activated")}><Play size={14} />Activate reviewed version</button>
+                  <SkillReferencePanel key={JSON.stringify([draftScope, draftGeneration, s.id, s.currentVersion, s.status])} workspace={data.workspace.id} id={s.id} version={s.currentVersion} count={s.referenceCount ?? 0} draft disabled={writeBlocked || busy}
+                    save={async files => Boolean(await act("setSkillReferences", { skillId: s.id, expectedVersion: s.currentVersion, files }, "Reference revision saved"))}
+                    activate={() => void act("activateSkill", { skillId: s.id, expectedVersion: s.currentVersion }, "Reviewed skill activated")} />
                 </details>}
+                {s.status === "active" && (s.referenceCount ?? 0) > 0 && <SkillReferencePanel key={JSON.stringify([draftScope, draftGeneration, s.id, s.currentVersion, s.status])} workspace={data.workspace.id} id={s.id} version={s.currentVersion} count={s.referenceCount ?? 0} draft={false} disabled save={async () => false} activate={() => {}} />}
                 {s.status === "active" && <button className="ghost" disabled={writeBlocked || busy} onClick={() => act("pauseSkill", { skillId: s.id }, "Skill back to draft — out of every prompt")}>Unpublish</button>}
                 <button className="ghost" disabled={writeBlocked || busy} onClick={async () => { const r = await act("updateSkill", { skillId: s.id, instructions: s.instructions, toolGrants: s.toolGrants, notes: "edited from the board" }, `Skill re-versioned`); const v = r?.version as number | undefined; if (v) setToast(`Skill is now v${v}; history is immutable.`); }}><Pencil size={14} />Edit</button>
-                <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(skillExport({ ...s, version: s.currentVersion })); setToast("Markdown + frontmatter copied"); } catch { setToast("Copy failed"); } }}><Copy size={14} />Export</button>
+                <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(skillExport({ ...s, version: s.currentVersion })); setToast("Skill instructions copied. Reference documents are included only in the full backup."); } catch { setToast("Copy failed"); } }}><Copy size={14} />Export instructions</button>
                 <button className="icon-btn" title="Delete skill" disabled={writeBlocked || busy} onClick={() => setAskDelete({ kind: "skill", id: s.id, name: s.name })}><Trash2 size={15} /></button>
               </div>
             </div>)}</div> : <div className="blank"><h3>No skills yet</h3><p>A skill is a portable record: instructions plus tool grants, versioned on every edit, importable from Markdown with frontmatter.</p></div>}

@@ -90,7 +90,8 @@ test("post-hardening identity, restore and tenant isolation against independent 
   assert.equal(address.pathname, `/${dbName}`);
   assert.equal(address.search, "");
   assert.equal(address.hash, "");
-  const poolOptions = { connectionString: address.href, max: 1, connectionTimeoutMillis: 5000, statement_timeout: 9000 };
+  // overlap() later observes these exact backend PIDs; keep the four fixture sessions alive between scenarios.
+  const poolOptions = { connectionString: address.href, max: 1, idleTimeoutMillis: 0, connectionTimeoutMillis: 5000, statement_timeout: 9000 };
   const a = new pg.Pool({ ...poolOptions, application_name: "arova-auth-fixture-a" });
   const b = new pg.Pool({ ...poolOptions, application_name: "arova-auth-fixture-b" });
   const observer = new pg.Pool({ ...poolOptions, application_name: "arova-auth-fixture-observer" });
@@ -285,6 +286,101 @@ test("post-hardening identity, restore and tenant isolation against independent 
     assert.equal((await post(owner.token, { action: "deleteChannel", channelId: id })).status, 200);
   });
 
+  await t.test("immutable skill references survive explicit detail, rollback and full restore without reaching board/audit", async () => {
+    const workspace = owner.actor.workspaceId;
+    const act = async (body, token = owner.token) => { await delay(125); return http("/api/board", { method: "POST", token, workspace, body }); };
+    const created = await act({ action: "importSkill", markdown: "---\nname: ref-proof\n---\nUse only reviewed content." });
+    assert.equal(created.status, 200, created.data.error);
+    const skillId = created.data.skillId;
+    const file = { name: "handbook.md", text: "Private synthetic reference marker 4644. स्थानीय पाठ." };
+    const put = (expectedVersion, files = [file], token = owner.token) => act({ action: "setSkillReferences", skillId, expectedVersion, files }, token);
+    const get = (id, version) => http("/api/skills/references?" + new URLSearchParams({ workspace, skill: id, version: String(version) }), { token: viewer.token });
+    assert.equal((await http("/api/export?mode=full&workspace=" + workspace, { token: owner.token })).data.version, 1);
+    assert.equal((await put(1, [file], viewer.token)).status, 403);
+    assert.equal((await put(1, [{ name: "../no.md", text: "x" }])).status, 400);
+    await observer.query("alter table events add constraint fixture_ref_audit_failure check (type <> 'skill.references_updated') not valid");
+    try {
+      const refused = await put(1);
+      assert.equal(refused.status, 400);
+      assert.ok(!JSON.stringify(refused.data).includes(file.text));
+      assert.equal((await get(skillId, 2)).status, 404, "late audit failure must roll back the new revision");
+    } finally { await observer.query("alter table events drop constraint fixture_ref_audit_failure"); }
+    const races = await Promise.all([put(1), put(1)]);
+    assert.deepEqual(races.map(x => x.status).sort(), [200,400]);
+    assert.deepEqual((await get(skillId, 2)).data.files, [file]);
+    const detailUrl = base + "/api/skills/references?" + new URLSearchParams({ workspace, skill: skillId, version: "2" });
+    const identity = { cookie: "arova_session=" + viewer.token };
+    const privateHeaders = response => {
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    };
+    const positive = await fetch(detailUrl, { headers: { ...identity, origin: base, "sec-fetch-site": "same-origin" } });
+    assert.equal(positive.status, 200);
+    privateHeaders(positive);
+    assert.deepEqual((await positive.json()).files, [file]);
+    for (const extra of [{ origin: "https://other.example.invalid" }, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }]) {
+      const response = await fetch(detailUrl, { headers: { ...identity, ...extra } });
+      assert.equal(response.status, 403);
+      privateHeaders(response);
+      assert.ok(!(await response.text()).includes(file.text));
+    }
+    for (const key of ["workspace","skill","version"]) {
+      const response = await fetch(detailUrl + "&" + key + "=duplicate", { headers: identity });
+      assert.equal(response.status, 400);
+      privateHeaders(response);
+      assert.ok(!(await response.text()).includes(file.text));
+    }
+    assert.deepEqual((await get(skillId, 1)).data.files, []);
+    const foreign = (await select("select id from skills where workspace_id <> $1 limit 1", [workspace]))[0].id;
+    for (const [url, headers, status] of [
+      [detailUrl, {}, 401],
+      [base + "/api/skills/references?" + new URLSearchParams({ workspace, skill: foreign, version: "1" }), identity, 404],
+      [base + "/api/skills/references?skill=" + skillId + "&version=2", identity, 409],
+    ]) {
+      const response = await fetch(url, { headers });
+      assert.equal(response.status, status);
+      privateHeaders(response);
+      assert.ok(!(await response.text()).includes(file.text));
+    }
+    const board = (await http("/api/board", { token: viewer.token })).data;
+    assert.equal(board.skills.find(x => x.id === skillId).referenceCount, 1);
+    assert.ok(!JSON.stringify(board).includes(file.text));
+    assert.ok(!JSON.stringify((await http("/api/export?mode=audit", { token: viewer.token })).data).includes(file.text));
+    assert.equal((await act({ action: "activateSkill", skillId, expectedVersion: 2 })).status, 200);
+    assert.equal((await put(2, [])).status, 400);
+    assert.equal((await act({ action: "rollbackSkill", skillId, version: 1 })).status, 400);
+    assert.equal((await act({ action: "updateSkill", skillId, instructions: "Reviewed successor.", toolGrants: [] })).status, 200);
+    assert.deepEqual((await get(skillId, 3)).data.files, [file]);
+    assert.equal((await act({ action: "pauseSkill", skillId })).status, 200);
+    assert.equal((await act({ action: "rollbackSkill", skillId, version: 1 })).status, 200);
+    assert.deepEqual((await get(skillId, 1)).data.files, []);
+    const next = [{ name: "new.txt", text: "A distinct selected revision." }];
+    assert.equal((await put(1, next)).data.version, 4);
+    const exported = await fetch(base + "/api/export?mode=full&workspace=" + workspace, { headers: { cookie: `arova_session=${owner.token}` } });
+    assert.equal(exported.status, 200);
+    assert.equal(exported.headers.get("referrer-policy"), "strict-origin-when-cross-origin", "unrelated routes keep the global policy");
+    const bytes = Buffer.from(await exported.arrayBuffer());
+    const full = JSON.parse(bytes.toString("utf8"));
+    assert.ok(bytes.length <= 32 * 1024 * 1024 && bytes.length > bytes.toString("utf8").length);
+    assert.equal(full.version, 2);
+    assert.equal(full.skills.find(x => x.id === skillId).exportedVersionCount, 4);
+    // Pass exactly the emitted UTF-8 bytes, including formatting, through the real request ceiling.
+    const restoredResponse = await fetch(base + "/api/import", { method: "POST", headers: { origin: base, cookie: `arova_session=${owner.token}`, [workspaceHeader]: workspace, "content-type": "application/json" }, body: bytes });
+    const restored = {status: restoredResponse.status, data: await restoredResponse.json()};
+    assert.equal(restored.status, 201, restored.data.error);
+    const rows = await select("select s.status,s.current_version,v.version,v.tool_grants,v.reference_files from skills s join skill_versions v on v.skill_id=s.id where s.workspace_id=$1 and s.slug='ref-proof' order by v.version", [restored.data.workspaceId]);
+    assert.deepEqual(rows.map(x => x.reference_files), [[], [file], [file], next]);
+    assert.ok(rows.every(r => r.status === "draft" && r.current_version === 4 && r.tool_grants.length === 0));
+    const oversized = (await select("insert into skills(workspace_id,name,slug,instructions) values($1,'Synthetic history ceiling','ceiling','minimal') returning id", [workspace]))[0].id;
+    try {
+      await observer.query("insert into skill_versions(skill_id,version,instructions) select $1,n,'minimal' from generate_series(1,5001) n", [oversized]);
+      const refused = await http("/api/export?mode=full&workspace=" + workspace, { token: owner.token });
+      assert.equal(refused.status, 422);
+      assert.ok(!("skills" in refused.data) && !("skillVersions" in refused.data));
+    } finally { await observer.query("delete from skills where id=$1 and workspace_id=$2", [oversized,workspace]); }
+  });
+
   let mediaPath;
   await t.test("authorized media reads, viewer upload refusal and portable attachment omissions", async () => {
     const workspace = owner.actor.workspaceId;
@@ -350,6 +446,7 @@ test("post-hardening identity, restore and tenant isolation against independent 
     const source = owner.actor;
     const plan = buildRestorePlan(restoreFixture);
     const before = await select("select count(*)::int as workspaces from workspaces");
+    const beforeImported = await select("select count(*)::int as events from events where type='workspace.imported'");
     await assert.rejects(
       createRestoredWorkspace(qa, source, owner.token, { name: plan.name, timezone: plan.timezone, messageCount: plan.messages.length },
         async (tx, id) => { await persistRestorePlan(tx, id, plan); throw new Error("synthetic late persistence failure"); }),
@@ -357,7 +454,7 @@ test("post-hardening identity, restore and tenant isolation against independent 
     );
     assert.deepEqual(await select("select count(*)::int as workspaces from workspaces"), before);
     assert.deepEqual(await select("select id from agents where id=$1", [plan.agents[0].id]), []);
-    assert.deepEqual(await select("select type from events where type='workspace.imported'"), []);
+    assert.deepEqual(await select("select count(*)::int as events from events where type='workspace.imported'"), beforeImported);
 
     const second = (await select("select expires_at from sessions where token_hash=$1", [hashSessionToken(owner.token)]))[0];
     const restored = await http("/api/import", { method: "POST", token: owner.token, workspace: source.workspaceId, body: restoreFixture });

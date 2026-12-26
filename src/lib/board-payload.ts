@@ -109,8 +109,8 @@ export async function board(workspaceId: string, requestActor?: Actor | null) {
     db.select().from(attentionItems).where(eq(attentionItems.workspaceId, workspaceId)).orderBy(desc(attentionItems.createdAt)).limit(100),
     db.select().from(credentials).where(eq(credentials.workspaceId, workspaceId)).orderBy(desc(credentials.createdAt)),
     db.select().from(skills).where(eq(skills.workspaceId, workspaceId)).orderBy(desc(skills.createdAt)),
-    db.select({ skillId: skillVersions.skillId, count: sql<number>`count(*)::int` }).from(skillVersions)
-      .where(sql`${skillVersions.skillId} in (select id from skills where workspace_id = ${workspaceId})`).groupBy(skillVersions.skillId),
+    db.select({ skillId: skillVersions.skillId, count: sql<number>`count(*)::int`, refs: sql<number>`coalesce(max(jsonb_array_length(${skillVersions.referenceFiles})) filter (where ${skillVersions.version} = ${skills.currentVersion}),0)::int` }).from(skillVersions).innerJoin(skills, eq(skills.id, skillVersions.skillId))
+      .where(eq(skills.workspaceId, workspaceId)).groupBy(skillVersions.skillId),
     db.select({ ...getTableColumns(jobs), stalled: stalledJobPredicate.as("stalled") }).from(jobs).where(eq(jobs.workspaceId, workspaceId)).orderBy(desc(jobs.createdAt)).limit(30),
     db.select(queueStatusCounts).from(jobs).where(eq(jobs.workspaceId, workspaceId)),
     db.select().from(workerHeartbeats).orderBy(desc(workerHeartbeats.lastSeenAt)).limit(1),
@@ -220,7 +220,7 @@ export async function board(workspaceId: string, requestActor?: Actor | null) {
     // The vault's rows are names only: an envelope never leaves the server, and the count of
     // credentials is not a list of what they open.
     credentials: credentialList.map(c => ({ id: c.id, label: c.label, kind: c.kind, createdBy: c.createdBy, lastUsedAt: c.lastUsedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString() })),
-    skills: skillList.map(s => ({ ...s, versions: Number(versionCounts.find(v => v.skillId === s.id)?.count ?? 0), createdAt: s.createdAt.toISOString(), updatedAt: s.updatedAt.toISOString() })),
+    skills: skillList.map(s => ({ ...s, referenceCount: Number(versionCounts.find(v => v.skillId === s.id)?.refs ?? 0), versions: Number(versionCounts.find(v => v.skillId === s.id)?.count ?? 0), createdAt: s.createdAt.toISOString(), updatedAt: s.updatedAt.toISOString() })),
     // Spec 30 — the durable queue as the browser sees it: the newest jobs, and whether a worker
     // is actually alive right now (same staleness window the tick's fallback decision uses).
     jobs: jobList.map(j => ({ id: j.id, kind: j.kind, subjectId: j.subjectId, status: j.status, stalled: j.stalled, attempts: j.attempts, maxAttempts: j.maxAttempts, runAt: j.runAt.toISOString(), lastError: j.lastError, idempotencyKey: j.idempotencyKey, createdAt: j.createdAt.toISOString(), updatedAt: j.updatedAt.toISOString() })),

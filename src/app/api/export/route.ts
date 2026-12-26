@@ -1,7 +1,10 @@
+import { buildRestorePlan } from "@/lib/restore-plan";
+import { captureSkillBackup, SkillBackupLimit } from "@/lib/skill-backup";
+import { MAX_RESTORE_BYTES } from "@/lib/restore-availability";
 import { NextResponse } from "next/server";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { agents, approvals, attentionItems, channels, delegations, events, externalEffects, goals, memories, messages, researchFindings, researchProjects, researchSources, routines, runs, runSteps, sandboxes, skillVersions, skills, teams, watches } from "@/db/schema";
+import { agents, approvals, attentionItems, channels, delegations, events, externalEffects, goals, memories, messages, researchFindings, researchProjects, researchSources, routines, runs, runSteps, sandboxes, teams, watches } from "@/db/schema";
 import { authorizeWorkspace } from "@/lib/workspace-access";
 import { redactTarget } from "@/lib/channels";
 import { portableMessages } from "@/lib/portable-attachments";
@@ -36,7 +39,14 @@ export async function GET(request: Request) {
   const expected = checkExpectedWorkspace(params.get("workspace"), workspaceId, false);
   if (!expected.ok) return NextResponse.json({ code: expected.code, error: expected.error }, { status: expected.status });
 
-  const [agentRows, teamRows, eventRows, runRows, stepRows, approvalRows, delegationRows, memoryRows, channelRows, sandboxRows, effectRows, researchProjectRows, researchSourceRows, researchFindingRows, messageRows, routineRows, goalRows, watchRows, attentionRows, skillRows, skillVersionRows] = await Promise.all([
+  let skillBackup: Awaited<ReturnType<typeof captureSkillBackup>> | null = null;
+  if (mode === "full") {
+    try { skillBackup = await captureSkillBackup(workspaceId, LIMIT); }
+    catch (e) {
+      return NextResponse.json({ error: e instanceof SkillBackupLimit ? e.message : "Could not read complete skill history. No partial export was produced." }, { status: e instanceof SkillBackupLimit ? 422 : 500, headers: { "Cache-Control": "private, no-store" } });
+    }
+  }
+  const [agentRows, teamRows, eventRows, runRows, stepRows, approvalRows, delegationRows, memoryRows, channelRows, sandboxRows, effectRows, researchProjectRows, researchSourceRows, researchFindingRows, messageRows, routineRows, goalRows, watchRows, attentionRows] = await Promise.all([
     db.select().from(agents).where(eq(agents.workspaceId, workspaceId)),
     db.select().from(teams).where(eq(teams.workspaceId, workspaceId)),
     db.select().from(events).where(eq(events.workspaceId, workspaceId)).orderBy(desc(events.createdAt)).limit(LIMIT),
@@ -56,15 +66,13 @@ export async function GET(request: Request) {
     ...(mode === "full" ? [db.select().from(goals).where(eq(goals.workspaceId, workspaceId)).limit(LIMIT)] : [[]]),
     ...(mode === "full" ? [db.select().from(watches).where(eq(watches.workspaceId, workspaceId)).limit(LIMIT)] : [[]]),
     ...(mode === "full" ? [db.select().from(attentionItems).where(eq(attentionItems.workspaceId, workspaceId)).orderBy(desc(attentionItems.createdAt)).limit(LIMIT)] : [[]]),
-    ...(mode === "full" ? [db.select().from(skills).where(eq(skills.workspaceId, workspaceId)).limit(LIMIT)] : [[]]),
-    ...(mode === "full" ? [db.select().from(skillVersions).where(sql`${skillVersions.skillId} in (select id from skills where workspace_id = ${workspaceId})`).limit(LIMIT)] : [[]]),
   ]);
 
   const portable = mode === "full" ? portableMessages(messageRows as unknown as Record<string, unknown>[]) : null;
   const approvalSnapshot = approvalExportEvidence(approvalRows);
   const payload = {
     kind: "arova-export" as const,
-    version: 1 as const,
+    version: skillBackup?.withReferences ? 2 : 1,
     mode: mode === "full" ? ("full" as const) : ("audit" as const),
     exportedAt: new Date().toISOString(),
     note: (mode === "full"
@@ -95,8 +103,8 @@ export async function GET(request: Request) {
       goals: goalRows as unknown as Record<string, unknown>[],
       watches: (watchRows as unknown as Record<string, unknown>[]).map(w => ({ ...w, token: undefined, lastError: diagnosticMarker(w.lastError) })),
       attentionItems: (attentionRows as unknown as Record<string, unknown>[]).map(portableWatchAttention),
-      skills: skillRows as unknown as Record<string, unknown>[],
-      skillVersions: skillVersionRows as unknown as Record<string, unknown>[],
+      skills: skillBackup!.skills,
+      skillVersions: skillBackup!.skillVersions,
     } : {}),
     externalEffects: effectRows.map(e => ({
       id: e.id, runId: e.runId, agentVersionId: e.agentVersionId, idempotencyKey: e.idempotencyKey,
@@ -105,7 +113,17 @@ export async function GET(request: Request) {
     })),
   };
 
-  return new NextResponse(JSON.stringify(payload, null, 2), {
+  const serialized = JSON.stringify(payload, null, 2);
+  if (skillBackup?.withReferences && Buffer.byteLength(serialized, "utf8") > MAX_RESTORE_BYTES) {
+    return NextResponse.json({ error: "The complete backup exceeds the 32 MiB restore limit. Use the database backup procedure; no partial export was produced." }, { status: 422, headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (skillBackup?.withReferences) {
+    // The byte ceiling alone is insufficient: existing full-restore row limits and relational
+    // validation still apply, including non-skill collections. Preflight the actual JSON shape.
+    try { buildRestorePlan(JSON.parse(serialized)); }
+    catch { return NextResponse.json({ error: "This complete snapshot exceeds restore limits or contains inconsistent records. Use the database backup procedure; no partial export was produced." }, { status: 422, headers: { "Cache-Control": "private, no-store" } }); }
+  }
+  return new NextResponse(serialized, {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "private, no-store",

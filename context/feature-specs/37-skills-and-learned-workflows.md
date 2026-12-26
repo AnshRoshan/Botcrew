@@ -30,6 +30,14 @@ Open **Review draft** to inspect the saved instructions, scope and grants. **Act
 
 For API clients, authenticated deployments require a workspace writer and the existing workspace header on `POST /api/board`. `{"action":"importSkill","markdown":"…"}` returns `skillId`, `version: 1` and `draft: true`. Publishing any draft uses `{"action":"activateSkill","skillId":"…","expectedVersion":1}`. Neither action accepts seat delegation.
 
+**Versioned reference documents.** After saving a draft, expand its review and choose **Edit reference documents**. Add or remove explicitly selected local `.md` and `.txt` documents, then **Save reference revision**. Each file is limited to 2 KiB of UTF-8, four per revision; filenames are simple basenames. Documents are human-readable records, not model context, tools, scripts or remote URLs. Ordinary skill edits carry these files forward; pause before changing the reference set on an active skill. The Markdown export copies the instructions only.
+
+Authorized readers can retrieve one revision with `GET /api/skills/references?workspace=<current>&skill=<id>&version=<n>`. The board shows only counts. `POST /api/board` with `action:"setSkillReferences"`, `skillId`, `expectedVersion` and `files:[{name,text}]` replaces a draft's reference set as one new revision. This action cannot set grants or scope. Reference bodies never enter agent prompts.
+
+**Backup compatibility.** Text-only workspaces keep the v1 full export. Any reference-bearing revision, including historical versions, produces a v2 full export. An older v1-only app refuses this file rather than silently dropping documents. Reference-bearing exports fail rather than truncate skill history above 5,000 rows per collection, 4 MiB of serialized references or 32 MiB for the complete JSON. Use a database backup beyond these limits. A v2 restore requires complete skill history, remaps IDs without changing revision numbers, and restores all skills as grant-free drafts in a new paused workspace. Audit exports omit documents.
+
+Back up existing installations and apply additive migration `drizzle/0014_skill_version_references.sql` before deploying the new app and worker. Enable reference edits only after every writer has been upgraded. No earlier migration changes; existing rows start with an empty reference set.
+
 ### 23c — Execution
 A skill is exposed to a seat as an invokable capability (prompt-level first, tool-call shape later). Inputs are validated; missing inputs are requested, not invented. The skill runs through the same `planReply`/gateway path as any other work. Tool grants are intersected with the seat's own grants; a skill can never escalate.
 

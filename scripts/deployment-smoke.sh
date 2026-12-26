@@ -508,6 +508,10 @@ evalschema "$upgrade_eval_db" false || fail "pre-ownership schema unexpectedly r
 evalsql "$upgrade_eval_db" --single-transaction -f - < drizzle/0012_run_queue_attempts.sql
 evalschema "$upgrade_eval_db" false || fail "pre-routine-ownership schema unexpectedly ready"
 evalsql "$upgrade_eval_db" --single-transaction -f - < drizzle/0013_routine_run_claims.sql
+evalschema "$upgrade_eval_db" false || fail "pre-reference-history schema unexpectedly ready"
+evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/skill-reference-legacy.sql
+evalsql "$upgrade_eval_db" --single-transaction -f - < drizzle/0014_skill_version_references.sql
+evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/skill-reference-upgraded.sql
 evalschema "$upgrade_eval_db" true || fail "migrated schema not ready"
 evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/eval-history-upgraded.sql
 evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/eval-benchmark-upgraded.sql

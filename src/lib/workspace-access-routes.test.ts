@@ -34,7 +34,7 @@ const db = drizzle(async (sql, params) => {
   }
   if (sql.startsWith("select")) {
     assert.equal(params[0], fixture.expectedWorkspace, "all export reads must use the session's workspace");
-    return { rows: [] };
+    return { rows: sql.includes("coalesce(sum(octet_length(") ? [[0]] : [] };
   }
   if (sql.startsWith('insert into "push_subscriptions"')) {
     const workspaceId = String(params[0]);
@@ -61,7 +61,13 @@ const db = drizzle(async (sql, params) => {
   }
   throw new Error(`Unexpected fixture query: ${sql}`);
 });
-Object.assign(globalThis, { __arovaAccessRouteFixture: { fixture, db } });
+// pg-proxy cannot start transactions. Keep the real generated SQL (including every workspace
+// predicate) and verify the snapshot asks for a consistent, read-only transaction.
+const fixtureDb = Object.create(db, { transaction: { value: (fn: (tx: typeof db) => unknown, options: unknown) => {
+  assert.deepEqual(options, { isolationLevel: "repeatable read", accessMode: "read only" });
+  return fn(db);
+} } });
+Object.assign(globalThis, { __arovaAccessRouteFixture: { fixture, db: fixtureDb } });
 const stub = (source: string) => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {

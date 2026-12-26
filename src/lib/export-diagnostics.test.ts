@@ -48,7 +48,7 @@ test("audit and full export handlers omit explicit diagnostics, and the full sna
   global.__exportData = data;
   const stub = (s: string) => "data:text/javascript;base64," + Buffer.from(s).toString("base64");
   const hooks = registerHooks({ resolve(specifier, context, next) {
-    if (specifier === "@/db") return { url: stub(`export const db={select(){return {from(table){let rows=globalThis.__exportData[table[Symbol.for("drizzle:Name")]]??[];return {where(){return this},orderBy(){return this},limit(){return this},then(a,b){return Promise.resolve(rows).then(a,b)}}}}}}`), shortCircuit: true };
+    if (specifier === "@/db") return { url: stub(`export const db={transaction(fn,opts){if(opts?.isolationLevel!=="repeatable read"||opts?.accessMode!=="read only")throw Error("expected consistent read-only backup");return fn(this)},select(fields){return {from(table){let rows=fields?.bytes?[{bytes:0}]:(globalThis.__exportData[table[Symbol.for("drizzle:Name")]]??[]);return {where(){return this},orderBy(){return this},limit(){return this},then(a,b){return Promise.resolve(rows).then(a,b)}}}}}}`), shortCircuit: true };
     if (specifier === "@/lib/workspace-access") return { url: stub('export const authorizeWorkspace=async()=>({ok:true,workspaceId:"fixture",workspace:{id:"fixture",name:"Demo",timezone:"UTC"}})'), shortCircuit: true };
     if (specifier === "next/server") return next("next/server.js", context);
     if (specifier.startsWith("@/")) return { url: new URL(specifier.slice(2) + ".ts", new URL("../", import.meta.url)).href, shortCircuit: true };
