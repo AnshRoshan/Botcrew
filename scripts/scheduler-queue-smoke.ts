@@ -184,6 +184,9 @@ try {
       AND (SELECT count(*) FROM public.worker_heartbeats WHERE id='fixture-scheduler-queue-heartbeat')=1 AS safe
   `);
   assert.equal(safe.rows[0]?.safe, true);
+  // Reuse the already-advanced watch occurrence after all scheduler-only invariants were checked.
+  const { verifyWatchRouteDisposition } = await import("./fixtures/watch-web-route-postgres.ts");
+  await verifyWatchRouteDisposition(pool, id(20), id(22));
   console.log("PASS all four queued schedules roll back on enqueue refusal, duplicate/competing ticks produce one occurrence, pause serializes with entire claim; no execution");
 } finally {
   await pool.end().catch(() => {});

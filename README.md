@@ -188,6 +188,8 @@ This shell/files tier uses native OS isolation: macOS Seatbelt, Linux/WSL2 `bubb
 
 ## Tool loop and search
 
+**Public page reads are off by default, including after upgrading.** For a personal installation intentionally allowed to connect directly, set `AROVA_WEB_EGRESS_MODE=direct` in the web and worker environments and restart them. If your deployment requires a proxy, use the [managed web routing setup](docs/WEB-READ-ROUTING.md) instead. This affects reading source pages and URL watches, not pasted notes, provider-based search itself, or application startup.
+
 Each agent has a **Tool loop** toggle in **Capabilities**. When on, the model may call its granted read-only local tools, `web_fetch`, `web_search` when a search provider is configured, and eligible per-seat MCP reads. MCP write or external operations are refused by the loop. There is no model-driven shell or graphical browser. The reply loop permits up to four model completion turns, further narrowed by the seat's Max turns (at least one model reply turn when provider and budget allow), and eight processed model-requested tool attempts total (including refused or unadvertised requests). These are distinct from underlying HTTP requests and separately budget-checked routing, consultation or optional memory-capture calls. Once eight requests are processed, any remaining model turn may synthesize without offered tools; an oversized batch stops before the next request, retains prior observed evidence and marks the answer incomplete.
 
 The answer arrives **after the loop finishes, not token-by-token**; the composer says so. The stored reply carries `toolsUsed` and numbered `sources`, and the thread renders a Sources line with real links.

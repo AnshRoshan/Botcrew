@@ -29,6 +29,7 @@ import { slackApiBase } from "@/lib/channels/slack";
 import { assertFetchableUrl, parseAllowlist, truncateOutput } from "@/lib/policy";
 import { attentionDecision, evaluateCondition, watchDedupeKey, watchFailure } from "@/lib/goals";
 import { webFetch } from "@/lib/web-fetch";
+import { admitWatchWebRoute } from "@/lib/watch-web-route";
 import { nextRunAt } from "@/lib/scheduler";
 import { resolveLead } from "@/lib/channel";
 import { runSuiteTasks, type SuiteStatus } from "@/lib/suite";
@@ -415,6 +416,10 @@ async function execute(job: JobRow) {
       // hash, evidence, failure ladder — so the attention item, when one fires, always has evidence.
       const watch = await queuedWatch(db, job.workspaceId, job.subjectId, job.payload?.watchId);
       if (!watch) { await refuseSubject(job); return; }
+      // A missing deployment route is not a failed website observation. Keep it outside the
+      // observation failure ladder; the scheduler already advanced this occurrence's cadence.
+      if (!await admitWatchWebRoute({ id: job.id, workspaceId: job.workspaceId, subjectId: job.subjectId,
+        attempts: job.attempts, workerId }, (statement, values) => pool.query(statement, values))) return;
       try {
         // The allow-list decision is the workspace's own policy; the fetch itself runs through the
         // same hardened web_fetch the tools use (https only, resolved-IP checks, capped body).

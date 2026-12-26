@@ -9,15 +9,15 @@
  * and script/style markup is dropped from HTML and XML-like bodies before the model sees them.
  * Declared plain text and JSON stay data.
  *
- * Residual risk, said out loud: DNS rebinding — the name is checked at resolve time, and the
- * socket resolves again when fetch connects. Closing that fully means connecting by pinned IP with
- * an SNI override; until that is done this tool is honest about being new. The workspace grant
- * list still decides which seats may use it at all.
+ * Each hop uses the explicitly configured direct or trusted managed route. Direct connections use
+ * only the addresses approved for that hop; the managed gateway owns final destination admission.
+ * The workspace grant list still decides which seats may use this tool at all.
  */
 
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { SAXParser } from "parse5-sax-parser";
+import { fetchWebReadHop, webReadRoute, type WebReadInit, type WebReadResponse } from "./web-read-route.ts";
 
 export type FetchPolicy = { lookup?: (host: string) => Promise<{ address: string; family: number | string }[]> };
 
@@ -175,7 +175,7 @@ const MAX_BYTES = 512_000;
 const MAX_HOPS = 3;
 
 /** Stop reading at the cap and close the connection; never buffer a whole body first. */
-export async function readCapped(res: Response, cap = MAX_BYTES): Promise<Uint8Array> {
+export async function readCapped(res: WebReadResponse, cap = MAX_BYTES): Promise<Uint8Array> {
   const reader = res.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];
@@ -206,14 +206,17 @@ export async function readCapped(res: Response, cap = MAX_BYTES): Promise<Uint8A
 
 /** Fetch one public web page inside the policy and return a readable excerpt. */
 export async function webFetch(raw: string, deps: FetchPolicy & { fetchImpl?: typeof fetch } = {}): Promise<{ ok: true; output: string; title: string; url: string } | { ok: false; error: string }> {
-  const doFetch = deps.fetchImpl ?? fetch;
+  // Test injection is internal; never select a transport from request input.
+  const configured = deps.fetchImpl ? null : webReadRoute();
+  if (configured && "error" in configured) return { ok: false, error: configured.error };
   let next = raw;
   for (let hop = 0; hop <= MAX_HOPS; hop++) {
     const target = await validateFetchTarget(next, deps);
     if ("error" in target) return { ok: false, error: target.error };
-    let res: Response;
+    let res: WebReadResponse;
     try {
-      res = await doFetch(target.url.toString(), { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { accept: "text/html,text/plain,application/json", "user-agent": "Arova/1.0 (+workspace fetch tool)" } });
+      const init: WebReadInit = { redirect: "manual", signal: AbortSignal.timeout(10_000), headers: { accept: "text/html,text/plain,application/json", "user-agent": "Arova/1.0 (+workspace fetch tool)" } };
+      res = deps.fetchImpl ? await deps.fetchImpl(target.url.href, init) : await fetchWebReadHop(configured!.route, target, init);
     } catch (error) {
       return { ok: false, error: `The page could not be reached: ${error instanceof Error ? error.name : "unknown"}` };
     }
