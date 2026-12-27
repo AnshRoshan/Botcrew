@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#000000"/><circle cx="32" cy="30" r="13" fill="none" stroke="#7c8cff" stroke-width="4"/><circle cx="32" cy="30" r="4.5" fill="#7c8cff"/><path d="M32 12v6M32 42v6M14 30h6M44 30h6" stroke="#7c8cff" stroke-width="3" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Botcrew</title>
+  <rect width="64" height="64" rx="12" fill="#000"/>
+  <g stroke-width="2.7" stroke-linejoin="round">
+    <path d="M5 46v-5c0-5 4-8 9-8s9 3 9 8v5" fill="#221438" stroke="#b7a0ff"/>
+    <rect x="6" y="17" width="16" height="16" rx="6" fill="#221438" stroke="#b7a0ff"/>
+    <path d="M41 46v-5c0-5 4-8 9-8s9 3 9 8v5" fill="#351527" stroke="#ff98be"/>
+    <rect x="42" y="17" width="16" height="16" rx="6" fill="#351527" stroke="#ff98be"/>
+    <path d="M20 48v-7c0-7 5-11 12-11s12 4 12 11v7" fill="#092d37" stroke="#7adfff"/>
+    <rect x="21" y="10" width="22" height="21" rx="8" fill="#092d37" stroke="#7adfff"/>
+  </g>
+  <g fill="#e9f7fa"><circle cx="29" cy="20" r="2"/><circle cx="36" cy="20" r="2"/><circle cx="12" cy="25" r="1.4"/><circle cx="17" cy="25" r="1.4"/><circle cx="47" cy="25" r="1.4"/><circle cx="52" cy="25" r="1.4"/></g>
+  <path d="M9 53h46" stroke="#c8dfa6" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

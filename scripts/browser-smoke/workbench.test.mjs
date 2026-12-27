@@ -95,7 +95,7 @@ async function openFixture(t, browser, appPort, width, { board = boardFixture(),
         return json(res, { ok: true, attachments: [attachment] });
       }
       // Only fetch built page assets from the isolated child; never proxy a real API.
-      if (req.method === "GET" && (pathname === "/" || pathname === "/favicon.ico" || pathname.startsWith("/_next/static/"))) {
+      if (req.method === "GET" && (pathname === "/" || pathname === "/favicon.ico" || pathname === "/icon.svg" || pathname === "/brand/crew-network.webp" || pathname.startsWith("/_next/static/"))) {
         const upstream = httpRequest({ host: originHost, port: appPort, path: req.url, method: "GET" }, response => {
           res.writeHead(response.statusCode, response.headers);
           response.pipe(res);
@@ -184,8 +184,24 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await shown(sheet.getByRole("heading", { name: "Agent directory" }));
       assert.equal(await sheet.locator(".studio-metrics dd").count(), 4);
       assert.equal(await sheet.locator(".overview-page").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(244, 242, 233)", "preserve the deliberate light journal");
+      const brand = sheet.locator(".studio-masthead");
+      assert.equal(await brand.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)", "brand entry card is pure black");
+      const art = brand.locator(".studio-crew-art img");
+      await art.evaluate(img => img.decode());
+      assert.equal(await art.evaluate(img => img.naturalWidth), 1280);
+      assert.equal(await art.getAttribute("alt"), "");
+      await shown(brand.getByText("Brief → crew → schedule → review · conceptual"));
+      const [artRect, brandRect] = await Promise.all([art.boundingBox(), brand.boundingBox()]);
+      assert.ok(artRect.width <= brandRect.width && artRect.height <= 220, "compact 3D illustration fits");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(await art.evaluate(el => getComputedStyle(el).animationName), "none", "reduced motion disables brand entry animation");
+      await noOverflow(page);
+
       assert.equal(await nav.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)");
       assert.equal(await sheet.locator(".sheet-body").evaluate(el => el.scrollTop), 0, "Overview opens at its workspace title");
+      if (process.env.BOTCREW_BRAND_SCREENSHOT_DIR && (width === 320 || width === 1280)) {
+        await page.screenshot({ path: `${process.env.BOTCREW_BRAND_SCREENSHOT_DIR}/overview-${width}.png`, animations: "disabled" });
+      }
       const seat = sheet.getByRole("button", { name: /Desk.*Available/ }).first();
       await seat.focus();
       await seat.press("Enter");

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Bot, CalendarDays, Check, CircleHelp, Compass, Copy,
@@ -1370,7 +1371,7 @@ export default function Workbench() {
       if (item.right > frame.right - 2) dock.scrollLeft += item.right - frame.right + 2;
       else if (item.left < frame.left + 2) dock.scrollLeft -= frame.left + 2 - item.left;
     }}>
-      <button className="rail-logo" title={`Botcrew · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><Bot size={29} aria-hidden="true" /><span>Botcrew</span></button>
+      <button className="rail-logo" title={`Botcrew · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><Image src="/icon.svg" width={29} height={29} alt="" unoptimized /><span>Botcrew</span></button>
       <div className="rail-items">
         {railItems.map(item => <button key={item.id} className={`rail-btn ${section === item.id ? "on" : ""}`} style={{ ["--sec" as string]: sectionColor(item.id) }} title={item.label} aria-label={item.label} aria-current={section === item.id ? "page" : undefined} onClick={e => goSection(item.id, e.currentTarget)}>
           <item.icon size={19} strokeWidth={1.8} />
@@ -1606,12 +1607,21 @@ export default function Workbench() {
         </section></div>}
         {pane === "overview" && <div className="overview-page">
           <header className="studio-masthead">
-            <div className="studio-kicker"><span aria-hidden="true" /> Workspace journal</div>
-            <h2>{data.workspace.name}</h2>
-            <p>Your team, its upcoming work, and the decisions that need you.</p>
-            <svg className="studio-emblem" viewBox="0 0 224 122" fill="none" aria-hidden="true" focusable="false">
-              <g stroke="currentColor" strokeWidth="1.15">{Array.from({ length: 13 }, (_, n) => <path key={n} d={`M ${6 + n * 2.4} ${113 - n * 1.2} C ${52 + n * 1.4} ${103 - n * 3.5}, ${53 + n * 4.8} ${10 + n * 1.8}, ${102 + n * 3.1} ${13 + n * 1.7} S ${160 + n * 2.1} ${111 - n * 4.4}, ${200 + n * 1.3} ${57 - n * 2.4}`} />)}</g>
-            </svg>
+            <div className="studio-masthead-copy">
+              <div className="studio-kicker"><Image src="/icon.svg" width={27} height={27} alt="" unoptimized /> Botcrew / Workspace</div>
+              <h2>{data.workspace.name}</h2>
+              <p>Your team, its upcoming work, and the decisions that need you.</p>
+              <div className="studio-capability-key" aria-label="Workspace capabilities">
+                <span><MessageSquare size={14} aria-hidden="true" /> Chat</span>
+                <span><Network size={14} aria-hidden="true" /> Delegate</span>
+                <span><CalendarDays size={14} aria-hidden="true" /> Schedule</span>
+                <span><ShieldCheck size={14} aria-hidden="true" /> Review</span>
+              </div>
+            </div>
+            <figure className="studio-crew-art">
+              <Image src="/brand/crew-network.webp" width={1280} height={440} alt="" unoptimized loading="eager" />
+              <figcaption>Brief → crew → schedule → review · conceptual</figcaption>
+            </figure>
           </header>
           <div className="overview-content">
             {!writeBlocked && !data.agents.length && <section className="welcome" aria-labelledby="welcome-h">

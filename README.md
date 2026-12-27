@@ -1,6 +1,28 @@
+<div align="center">
+
+<img src="public/icon.svg" alt="" width="58" height="58">
+
 # Botcrew
 
-Botcrew is a self-hosted agent workspace for chat, teams, delegation, scheduled routines and approval-aware tools, built with Next.js, PostgreSQL, Drizzle ORM, and Tailwind CSS.
+**A crew of AI teammates. One workspace you control.**
+
+Self-hosted chat, multi-agent delegation, scheduled routines and approval-aware tools. Built with Next.js, PostgreSQL, Drizzle and Tailwind.
+
+<img src="public/brand/crew-network.webp" width="620" alt="Conceptual 3D illustration of a briefing, three specialist agents, a schedule clock and an approval shield, connected by a chronological handoff track.">
+
+[Quickstart](#first-try-local-docker-demo) · [Run locally](#run-locally) · [Teams & delegation](#teams-and-delegation) · [Automation](#running-247) · [Deployment checks](#installation-checklist-configured-is-not-verified)
+
+</div>
+
+## Your workspace, not another chat tab
+
+| Create and collaborate | Automate and review |
+| --- | --- |
+| Named agents with individual roles and persisted conversations | Routines, queued jobs and a record of actual execution |
+| Team consultation and scoped handoffs | Explicit approval and refusal boundaries for tools |
+| Configure compatible model endpoints on your own host | Audit records, eval suites and honest skipped or failed states |
+
+The illustration presents an example work sequence, not a live run, actual scheduled work or an approved action. Providers, connectors and background jobs require their own configuration; the local quickstart below needs no model key.
 
 ## First try: local Docker demo
 
