@@ -2,6 +2,7 @@
 Component inventory of the built Workbench shell (Feature 10). Entries marked **deleted** are gone from the code, not hidden; do not resurrect them.
 
 ## Shell
+- `.studio-masthead` is the compact black Overview brand panel. It prints the existing workspace name, static capability labels and an explicitly conceptual local Blender render; it is not a live agent graph or a source of measurements.
 - `Workbench` in src/app/page.tsx: the whole client surface — bench (organisation) · sheet (thread + composer) · board (activity). Reuse it; do not reintroduce a dashboard landing screen or a chat-list-beside-chat-window arrangement.
 - `.bench` / `.bench-list` / `.bench-group`: the organisation as navigation. Teams with stored reporting lines render as trees (`SeatBranch`, from `manager_id`); a team without lines renders as a flat roster; unaffiliated seats group under "Bench". `.bench-empty-sheet` is the no-seats invitation.
 - `SeatNode` + `SeatBranch` in page.tsx: one seat — hue tile, state dot, name, role/reporting line, stored message count, last-touch time. `--depth` drives the indent; the tree is drawn from stored `manager_id` rows only. `dot` comes from `seatTone` (runs, real pending approvals, due routines) and never from a guess.
