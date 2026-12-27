@@ -2,7 +2,7 @@
 
 ## Product identity — 2026-12-27
 Trigger: owner requested richer, authentic 3D visual design with a true-black backdrop.
-Chosen: one original, locally rendered coordinator-and-specialist scene, a matching network icon, and a compact pure-black overview masthead. Preserve the deliberate paper evidence journal, operational state, access boundaries and first-agent flow, with no new runtime dependency. The abstract geometry is explicitly conceptual, not a live network.
+Chosen: one original, locally rendered briefing-to-crew-to-schedule-to-review sequence, a matching crew icon, and a compact pure-black overview masthead. Preserve the deliberate paper evidence journal, operational state, access boundaries and first-agent flow, with no new runtime dependency. The chronological artwork is explicitly conceptual, not a live run.
 
 ## Workbench surface consistency — 2026-12-27
 Trigger: owner requested a true-black background across the existing projects.

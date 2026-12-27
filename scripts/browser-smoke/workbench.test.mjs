@@ -190,7 +190,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await art.evaluate(img => img.decode());
       assert.equal(await art.evaluate(img => img.naturalWidth), 1280);
       assert.equal(await art.getAttribute("alt"), "");
-      await shown(brand.getByText("Agent network · conceptual illustration"));
+      await shown(brand.getByText("Brief → crew → schedule → review · conceptual"));
       const [artRect, brandRect] = await Promise.all([art.boundingBox(), brand.boundingBox()]);
       assert.ok(artRect.width <= brandRect.width && artRect.height <= 220, "compact 3D illustration fits");
       await page.emulateMedia({ reducedMotion: "reduce" });

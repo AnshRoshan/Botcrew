@@ -76,7 +76,7 @@
 .studio-capability-key span:nth-child(3) svg { color: var(--crew-amber); }
 .studio-capability-key span:nth-child(4) svg { color: var(--crew-rose); }
 .studio-crew-art { margin: 0; min-width: 0; align-self: center; display: grid; place-items: center; }
-.studio-crew-art img { width: 100%; height: auto; max-width: 440px; max-height: 220px; object-fit: contain; }
+.studio-crew-art img { width: 100%; height: auto; max-width: 440px; max-height: 200px; object-fit: contain; }
 .studio-crew-art figcaption { font: 500 9px/1.4 var(--font-mono), monospace; letter-spacing: .035em; color: var(--crew-muted); text-align: center; }
 @media (prefers-reduced-motion: no-preference) {
   .studio-crew-art img { animation: crew-art-enter .58s ease-out both; }
@@ -172,7 +172,7 @@
   .studio-masthead h2 { font-size: clamp(28px,8vw,42px); }
   .studio-masthead p { max-width: 38ch; font-size: 13px; }
   .studio-capability-key { margin-top: 16px; gap: 8px 12px; }
-  .studio-crew-art img { max-height: 146px; }
+  .studio-crew-art img { max-height: 116px; }
   .studio-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 16px; }
   .workbench .studio-agent { min-height: 64px; }
   .workbench .overview-aside { gap: 21px; }

@@ -8,7 +8,7 @@
 
 Self-hosted chat, multi-agent delegation, scheduled routines and approval-aware tools. Built with Next.js, PostgreSQL, Drizzle and Tailwind.
 
-<img src="public/brand/crew-network.webp" width="620" alt="Conceptual 3D illustration of a central coordinator linked to four colored specialist agent modules.">
+<img src="public/brand/crew-network.webp" width="620" alt="Conceptual 3D illustration of a briefing, three specialist agents, a schedule clock and an approval shield, connected by a chronological handoff track.">
 
 [Quickstart](#first-try-local-docker-demo) · [Run locally](#run-locally) · [Teams & delegation](#teams-and-delegation) · [Automation](#running-247) · [Deployment checks](#installation-checklist-configured-is-not-verified)
 
@@ -22,7 +22,7 @@ Self-hosted chat, multi-agent delegation, scheduled routines and approval-aware 
 | Team consultation and scoped handoffs | Explicit approval and refusal boundaries for tools |
 | Configure compatible model endpoints on your own host | Audit records, eval suites and honest skipped or failed states |
 
-The illustration is a product metaphor, not a live network or evidence of active agents. Providers, connectors and background jobs require their own configuration; the local quickstart below needs no model key.
+The illustration presents an example work sequence, not a live run, actual scheduled work or an approved action. Providers, connectors and background jobs require their own configuration; the local quickstart below needs no model key.
 
 ## First try: local Docker demo
 

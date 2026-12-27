@@ -211,8 +211,8 @@ in `src/app/workbench-studio.css`. The dark surface ramp is shared with globals.
 canvas, near-black panels and cards, neutral ink and a stronger control edge.
 The studio retains its moss interaction accents; the intentionally light Overview
 journal and semantic success, warning and fault colours are preserved. The compact
-Overview masthead has a pure-black brand panel with an original rendered agent
-network, distinct capability accents and a caption making its conceptual
+Overview masthead has a pure-black brand panel with an original rendered handoff
+sequence (brief, crew, schedule, review), distinct capability accents and a caption making its conceptual
 nature explicit. It never shows synthetic workspace measurements.
 
 - Navigation is a pure-black sidebar on a wide display and a labelled bottom strip on

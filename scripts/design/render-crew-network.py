@@ -1,4 +1,4 @@
-"""Render the brand illustration; no workspace state or service calls.
+"""Render a conceptual task handoff through a crew; no workspace state or service calls.
 Run from root: blender -b -t 2 -P scripts/design/render-crew-network.py
 then convert the resulting PNG to WebP (see public/brand/README.md).
 """
@@ -12,7 +12,7 @@ bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 48
+scene.cycles.samples = 40
 scene.cycles.use_denoising = False
 scene.render.resolution_x = 1280
 scene.render.resolution_y = 760
@@ -98,40 +98,90 @@ def route(name, pts, thickness, mat):
     bpy.context.collection.objects.link(obj)
     return shade(obj, mat)
 
-# Central coordinator and four individual specialist consoles.
-# Solid stacked bodies, enamel, illuminated routing paths, real camera and lights.
-box('Coordinator undercarriage',(0,0,.09),(2.22,2.22,.18),ink,.12)
-box('Coordinator chassis',(0,0,.29),(2.12,2.12,.31),titanium,.13)
-box('Coordinator seam',(0,0,.47),(2.03,2.03,.06),moss,.045)
-box('Coordinator cap',(0,0,.61),(1.96,1.96,.24),graphite,.13)
-ring('Coordinator socket',(0,0,.77),.65,.08,ink)
-ring('Coordinator luminous ring',(0,0,.84),.60,.052,moss)
-ring('Coordinator floating halo',(0,0,.98),.44,.022,ivory)
-sphere('Coordinator lens',(0,0,.88),(.33,.33,.22),moss)
-for i in range(4):
-    a = math.pi/2*i
-    sphere('Index mark',(math.cos(a)*.88,math.sin(a)*.88,.75),(.038,.038,.023),ivory)
+# A chronological mission, not a network diagram: a brief enters, a crew handles
+# the work, then scheduling and human review. The silhouettes are distinct.
+def extrude_xz(name, outline, center, depth, mat, radius=.04):
+    cx,cy,cz = center
+    verts = [(cx+x, cy+dy, cz+z) for dy in (-depth/2,depth/2) for x,z in outline]
+    n = len(outline)
+    faces = [tuple(range(n-1,-1,-1)), tuple(range(n,n*2))]
+    faces += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(obj)
+    return shade(bevel(obj,radius),mat)
 
-positions = [(3.0,.45),(-.35,2.63),(-3,-.45),(.35,-2.63)]
-for i, (x,y) in enumerate(positions):
-    color = palette[i]
-    norm = math.hypot(x,y)
-    ux,uy = x/norm,y/norm
-    p0 = (ux*.96,uy*.96,.48)
-    p1 = (ux*1.43,uy*1.43,.15)
-    p2 = (x-ux*.82,y-uy*.82,.15)
-    p3 = (x-ux*.57,y-uy*.57,.29)
-    route('Graphite conduit %d'%i,[p0,p1,p2,p3],.093,graphite)
-    route('Optical signal %d'%i,[(px,py,pz+.06) for px,py,pz in (p0,p1,p2,p3)],.026,color)
-    for k in [.36,.62,.80]:
-        sphere('Signal bead %d'%i,(p1[0]+k*(p2[0]-p1[0]),p1[1]+k*(p2[1]-p1[1]),.236),(.045,.045,.045),ivory)
-    box('Agent foundation %d'%i,(x,y,.07),(1.33,1.33,.14),ink,.09)
-    box('Agent shell %d'%i,(x,y,.22),(1.28,1.28,.23),titanium,.08)
-    box('Agent identity seam %d'%i,(x,y,.36),(1.20,1.20,.055),color,.035)
-    box('Agent face %d'%i,(x,y,.47),(1.15,1.15,.18),graphite,.08)
-    ring('Agent socket %d'%i,(x,y,.59),.34,.055,ink)
-    ring('Agent role %d'%i,(x,y,.65),.29,.043,color)
-    sphere('Agent center %d'%i,(x,y,.64),(.13,.13,.095),color)
+def disc(name, xyz, radius, depth, mat):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=radius, depth=depth, location=xyz)
+    obj=bpy.context.object
+    obj.name=name
+    obj.rotation_euler=(math.pi/2,0,0)
+    return shade(bevel(obj,.035),mat)
+
+def luminous_line(name, pts, mat, radius=.035):
+    return route(name,pts,radius,mat)
+
+# Physical timeline: a single path carries the task from left to right.
+rail = [(-3.68,.06,.08),(-2.02,.06,.08),(-1.34,-.10,.08),
+        (.18,-.13,.08),(1.46,-.10,.08),(2.20,.06,.08),(3.82,.06,.08)]
+route('Satin titanium task track',rail,.13,titanium)
+route('Purple brief segment',[(-3.68,.06,.18),(-2.02,.06,.18),(-1.34,-.10,.18)],.038,palette[0])
+route('Blue crew segment',[(-1.34,-.10,.18),(.18,-.13,.18),(1.46,-.10,.18)],.038,palette[1])
+route('Amber review segment',[(1.46,-.10,.18),(2.20,.06,.18),(3.82,.06,.18)],.038,palette[2])
+for i,x in enumerate([-3.5,-1.5,1.55,3.65]):
+    sphere('Task transfer bead', (x,.04,.24),(.073,.073,.073),ivory)
+
+# Brief: a raised chat speech bubble with a real 3D tail and readable line glyphs.
+bx=-2.87
+box('Brief glass frame',(bx,.12,1.12),(1.62,.30,1.22),palette[0],.22)
+box('Brief obsidian inset',(bx,-.055,1.12),(1.44,.11,1.04),ink,.15)
+extrude_xz('Speech-tail',[(0,.12),(-.27,-.29),(-.46,.12)],(bx-.1,.12,.55),.25,palette[0],.04)
+for j,length in enumerate([.87,1.04,.57]):
+    box('Brief line',(bx-.49+length/2,-.134,1.37-.23*j),(length,.06,.07),ivory,.032)
+box('Brief stand',(bx,.25,.32),(.70,.56,.22),graphite,.12)
+
+# Crew: three distinct, tangible specialist figures with capsule heads and
+# rounded shoulders, arranged in depth instead of on identical computer chips.
+def agent(name,x,y,h,color):
+    sphere(name+' lower body',(x,y,.46*h),(.34*h,.25*h,.38*h),graphite)
+    sphere(name+' shoulders',(x,y,.64*h),(.41*h,.27*h,.20*h),color)
+    box(name+' face housing',(x,y,.99*h),(.68*h,.57*h,.60*h),color,.16*h)
+    box(name+' face visor',(x,y-.30*h,1.00*h),(.55*h,.08*h,.38*h),ink,.10*h)
+    for off in [-.125,.125]:
+        sphere(name+' eye',(x+off*h,y-.355*h,1.02*h),(.052*h,.026*h,.061*h),ivory)
+    box(name+' collar',(x,y,.27*h),(.43*h,.31*h,.13*h),titanium,.06)
+    return (x,y,.15)
+
+agent('Violet specialist',-.79,.23,1.12,palette[0])
+agent('Cyan specialist',.04,.48,1.42,palette[1])
+agent('Rose specialist',.84,-.02,1.02,palette[3])
+# Pass the task as a separate luminous capsule along the foreground of the crew.
+route('Crew handoff track',[(-1.37,-.55,.35),(-.64,-.55,.35),(.53,-.55,.35),(1.38,-.41,.36)],.03,palette[1])
+sphere('Handoff task capsule',(.38,-.55,.35),(.19,.11,.105),ivory)
+
+# Schedule: a physical clock, contrasting with the approval gate.
+cx=2.52
+disc('Clock brass rim',(cx,.16,1.14),.66,.28,palette[2])
+disc('Clock face',(cx,-.025,1.14),.54,.09,ink)
+for i in range(12):
+    a=math.pi*i/6
+    rr=.44
+    sphere('Clock index',(cx+math.sin(a)*rr,-.087,1.14+math.cos(a)*rr),(.032,.02,.032),ivory)
+luminous_line('Clock hour hand',[(cx,-.108,1.14),(cx-.15,-.108,1.35)],palette[2],.035)
+luminous_line('Clock minute hand',[(cx,-.108,1.14),(cx+.26,-.108,1.29)],ivory,.024)
+sphere('Clock pin',(cx,-.12,1.14),(.055,.025,.055),palette[2])
+box('Clock stand',(cx,.17,.36),(.68,.44,.18),graphite,.09)
+
+# Review: an upright shield, with a raised check that indicates the role of
+# review in the conceptual story, never a claim of any approved workspace action.
+outline=[(-.47,.42),(0,.55),(.47,.42),(.48,-.03),(.32,-.36),(0,-.55),(-.32,-.36),(-.48,-.03)]
+sx=3.62
+extrude_xz('Review shield border',outline,(sx,-.15,.91),.22,moss,.055)
+extrude_xz('Shield inset',[(x*.82,z*.82) for x,z in outline],(sx,-.292,.91),.07,ink,.035)
+luminous_line('Review check',[(sx-.23,-.353,.91),(sx-.065,-.353,.75),(sx+.25,-.353,1.12)],moss,.047)
+box('Shield stand',(sx,-.12,.26),(.57,.40,.15),graphite,.07)
 
 # Local key/fill/rim only: transparent environment is composited over true black.
 def point_at(obj, target):
@@ -150,10 +200,10 @@ def area(name, pos, energy, rgb, size):
 area('Key',(1,-5,8),1600,(.79,.90,1),5)
 area('Rim',(-4,5,6),2000,(.42,.69,1),4)
 area('Warm edge',(5,4,4),1000,(1,.72,.45),3)
-bpy.ops.object.camera_add(location=(7.8,-10.8,11.8))
+bpy.ops.object.camera_add(location=(2.8,-12.8,7.0))
 cam=bpy.context.object
-point_at(cam,(0,0,.25))
+point_at(cam,(0,0,.85))
 cam.data.type='ORTHO'
-cam.data.ortho_scale=8.65
+cam.data.ortho_scale=9.15
 scene.camera=cam
 bpy.ops.render.render(write_still=True)

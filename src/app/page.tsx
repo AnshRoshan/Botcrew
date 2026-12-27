@@ -1619,8 +1619,8 @@ export default function Workbench() {
               </div>
             </div>
             <figure className="studio-crew-art">
-              <Image src="/brand/crew-network.webp" width={1280} height={760} alt="" unoptimized loading="eager" />
-              <figcaption>Agent network · conceptual illustration</figcaption>
+              <Image src="/brand/crew-network.webp" width={1280} height={440} alt="" unoptimized loading="eager" />
+              <figcaption>Brief → crew → schedule → review · conceptual</figcaption>
             </figure>
           </header>
           <div className="overview-content">
