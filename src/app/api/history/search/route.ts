@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { historyRequest, readConversation } from "@/lib/conversation-history";
 import { workspaceHistoryRequest, readWorkspaceHistory } from "@/lib/workspace-history";
+import { teamMemoryHistoryRequest, readTeamMemoryHistory } from "@/lib/team-memory-history";
 import { sameOrigin } from "@/lib/write-guard";
 import { authorizeWorkspace } from "@/lib/workspace-access";
 import { checkExpectedWorkspace, WORKSPACE_CONTEXT_HEADER } from "@/lib/workspace-context";
@@ -51,13 +52,16 @@ export async function POST(request: Request) {
   }
 
   const params = new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
-  const input = params.has("scope") ? workspaceHistoryRequest(params) : historyRequest(params);
+  const input = params.get("scope") === "team-memories" ? teamMemoryHistoryRequest(params)
+    : params.has("scope") ? workspaceHistoryRequest(params) : historyRequest(params);
   if (!input.success) return error(400, "Choose a conversation and enter 2 to 160 characters, or choose a saved record.");
   try {
     const result = await db.transaction(async tx => {
       await tx.execute(sql`set local statement_timeout = '2500ms'`);
       return "scope" in input.data
-        ? readWorkspaceHistory(tx, access.workspaceId, input.data)
+        ? input.data.scope === "team-memories"
+          ? readTeamMemoryHistory(tx, access.workspaceId, input.data)
+          : readWorkspaceHistory(tx, access.workspaceId, input.data)
         : readConversation(tx, access.workspaceId, input.data);
     }, { accessMode: "read only" });
     return Response.json({ workspaceId: access.workspaceId, ...result }, { headers });

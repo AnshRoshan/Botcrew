@@ -55,6 +55,59 @@ export async function assertWorkspaceHistory({ base, pool, workspace, ownerToken
     assert.equal((await post({scope:"workspace",q:term},viewerToken,other)).status,409);
     assert.equal((await post({scope:"workspace",q:term,kind:"team",subjectId:team})).status,400);
     assert.equal((await post({scope:"workspace",q:term,view:"handoff"})).status,400);
+
+    // Saved team-memory discovery, still through the same authenticated read-only HTTP route.
+    const foreignTeam = id(30), memoryTerm = "MEMORY_%", source = id(31);
+    await pool.query("insert into teams(id,workspace_id,name) values($1,$2,'Other memory fixture')", [foreignTeam,other]);
+    const addMemory = (i,w,t,kind,body) => pool.query(`insert into memories
+      (id,workspace_id,team_id,kind,text,created_at,source_ids) values
+      ($1,$2,$3,$4,$5,'2035-01-02 04:15:03.123456Z',$6::jsonb)`,
+      [id(i),w,t,kind,body,JSON.stringify([source])]);
+    await addMemory(41,workspace,team,"note",memoryTerm+" old note");
+    await addMemory(42,workspace,team,"decision",memoryTerm+" updated decision");
+    await addMemory(43,workspace,team,"glossary",memoryTerm+" glossary");
+    await addMemory(44,workspace,team,"note",memoryTerm+" "+ "x".repeat(9000)+"BEYONDPREVIEW");
+    await addMemory(45,other,foreignTeam,"note",memoryTerm+" foreign");
+    await addMemory(46,workspace,foreignTeam,"note",memoryTerm+" inconsistent tenant");
+    await pool.query("update memories set supersedes=$1 where id=$2", [id(41),id(42)]);
+    await pool.query("update memories set valid_to=now()-interval '1 day' where id=$1", [id(43)]);
+    await pool.query("update memories set valid_from=now()+interval '1 day' where id=$1", [id(44)]);
+    await pool.query(`insert into memories(workspace_id,team_id,kind,text,created_at)
+      select $1,$2,'note','recent memory fixture','2035-01-02 04:15:03.123457Z' from generate_series(1,65)`, [workspace,team]);
+    for (const token of [ownerToken,viewerToken]) {
+      const first = await post({scope:"team-memories",q:memoryTerm.toLowerCase()}, token);
+      assert.equal(first.status,200);
+      assert.deepEqual(first.data.matches,[]); assert.equal(first.data.scanned,64); assert.ok(first.data.next);
+      const second = await post({scope:"team-memories",q:memoryTerm,beforeId:first.data.next},token);
+      assert.equal(second.status,200); assert.equal(second.data.next,null);
+      assert.deepEqual(second.data.matches.map(r => [r.id,r.teamId,r.state]), [
+        [id(44),team,"not-yet-valid"],[id(43),team,"expired"],[id(42),team,"recorded"],[id(41),team,"superseded"],
+      ]);
+      assert.ok(second.data.matches.every(r => r.teamName === "Discovery team"));
+      assert.doesNotMatch(JSON.stringify(second.data),new RegExp(source+"|sourceIds|source_ids|agent_id|lastUsedAt|inconsistent tenant|foreign"));
+      for (const hit of second.data.matches) {
+        const preview = await post({scope:"team-memories",teamId:hit.teamId,recordId:hit.id}, token);
+        assert.equal(preview.status,200);
+        assert.equal(preview.data.record.id,hit.id);
+        assert.equal(preview.data.record.state,hit.state);
+        assert.ok(preview.data.record.text.startsWith(memoryTerm));
+        assert.equal(preview.data.record.truncated,hit.id===id(44));
+        assert.doesNotMatch(JSON.stringify(preview.data),new RegExp(source+"|sourceIds|source_ids|agent_id|lastUsedAt|BEYONDPREVIEW"));
+      }
+      const lateText = await post({scope:"team-memories",q:"BEYONDPREVIEW",beforeId:first.data.next},token);
+      assert.deepEqual(lateText.data.matches,[]);
+    }
+    for (const anchor of [id(45),id(46)]) {
+      const r = await post({scope:"team-memories",q:memoryTerm,beforeId:anchor});
+      assert.deepEqual(r.data.matches,[]); assert.equal(r.data.scanned,0);
+      assert.equal((await post({scope:"team-memories",teamId:foreignTeam,recordId:anchor})).data.record,null);
+    }
+    assert.equal((await post({scope:"team-memories",teamId:foreignTeam,recordId:id(41)})).data.record,null);
+    await pool.query("delete from memories where id=$1",[id(44)]);
+    assert.equal((await post({scope:"team-memories",teamId:team,recordId:id(44)})).data.record,null);
+    assert.equal((await post({scope:"team-memories",q:memoryTerm},"")).status,401);
+    assert.equal((await post({scope:"team-memories",q:memoryTerm},viewerToken,other)).status,409);
+    assert.equal((await post({scope:"team-memories",q:source,teamId:team})).status,400);
   } finally {
     // Only isolated fixture-owned rows; later export and recovery tests start with their usual data.
     await pool.query("delete from agents where id=any($1::uuid[])",[[seat,retired,foreign]]);
