@@ -1,4 +1,6 @@
 import { checkExpectedWorkspace } from "./workspace-context.ts";
+import { isReferenceName, MAX_REFERENCE_BYTES, MAX_REFERENCE_FILES } from "./skill-reference-files.ts";
+import { TOOL_REGISTRY } from "./tools.ts";
 
 /** Pagination uses immutable version numbers, not offsets or mutable timestamps. */
 export const HISTORY_PAGE = 10;
@@ -6,12 +8,43 @@ export const MAX_COMPARE_BYTES = 16 * 1024;
 const MAX_VERSION = 2147483647;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 export type RevisionInfo = { version: number; createdAt: string };
-export type RevisionText = { version: number; instructions: string };
+export const MAX_DECLARED_GRANTS = 20;
+export const MAX_GRANT_ENVELOPE_BYTES = 8192;
+export const MAX_REFERENCE_ENVELOPE_BYTES = 24576;
+export const DECLARED_GRANT_LABELS = TOOL_REGISTRY.map(t => t.id);
+export type DeclaredGrants = { labels: string[]; omitted: number };
+export type ReferenceMetadata = { name: string; bytes: number };
+export type RevisionText = { version: number; instructions: string; declaredGrants: DeclaredGrants | null; referenceDocuments: ReferenceMetadata[] | null };
+type CompareRow = { version: number; instructions: string | null; grantLabels?: unknown; referenceMetadata?: unknown };
+
+/** The stored strings are declarations, not effective permissions. Unknown values are never echoed. */
+function declaredGrantSummary(value: unknown): DeclaredGrants | null {
+  if (!Array.isArray(value) || value.length > MAX_DECLARED_GRANTS) return null;
+  const allowed = new Set(DECLARED_GRANT_LABELS), labels = new Set<string>();
+  let omitted = 0;
+  for (const item of value) {
+    if (typeof item === "string" && allowed.has(item)) labels.add(item);
+    else omitted++;
+  }
+  return { labels: [...labels].sort(), omitted };
+}
+function referenceSummary(value: unknown): ReferenceMetadata[] | null {
+  if (!Array.isArray(value) || value.length > MAX_REFERENCE_FILES) return null;
+  const seen = new Set<string>(), items: ReferenceMetadata[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item) || Object.keys(item).some(key => key !== "name" && key !== "bytes")) return null;
+    const { name, bytes } = item;
+    if (!isReferenceName(name) || seen.has(name.toLowerCase()) || !Number.isInteger(bytes) || bytes <= 0 || bytes > MAX_REFERENCE_BYTES) return null;
+    seen.add(name.toLowerCase());
+    items.push({ name, bytes });
+  }
+  return items.sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
 type Access = { ok: true; workspaceId: string } | { ok: false; status: number; error: string };
 export type HistoryReader = {
   authorize: () => Promise<Access>;
   list: (workspace: string, skill: string, before: number | null) => Promise<RevisionInfo[]>;
-  compare: (workspace: string, skill: string, versions: [number, number]) => Promise<{ version: number; instructions: string | null }[]>;
+  compare: (workspace: string, skill: string, versions: [number, number]) => Promise<CompareRow[]>;
 };
 function version(s: string | null) {
   return s !== null && /^[1-9][0-9]{0,9}$/.test(s) && Number(s) <= MAX_VERSION ? Number(s) : null;
@@ -42,7 +75,11 @@ export async function skillHistory(request: Request, reader: HistoryReader): Pro
       if (pair.some(row => typeof row?.instructions !== "string" || new TextEncoder().encode(row.instructions).length > MAX_COMPARE_BYTES)) {
         return reply({ error: "A revision is too large to compare here." }, 422);
       }
-      return reply({ skillId: skill, comparison: pair.map(row => ({ version: row!.version, instructions: row!.instructions })) });
+      return reply({ skillId: skill, comparison: pair.map(row => ({
+        version: row!.version, instructions: row!.instructions,
+        declaredGrants: declaredGrantSummary(row!.grantLabels),
+        referenceDocuments: referenceSummary(row!.referenceMetadata),
+      })) });
     }
     const before = version(params.get("before"));
     if (params.has("before") && before === null) return reply({ error: "Invalid page cursor." }, 400);

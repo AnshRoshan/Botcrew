@@ -453,7 +453,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.equal(route.request().method(),"GET"); assert.equal(p.get("workspace"),board.workspace.id); assert.equal(p.get("skill"),skill.id);
       urls.push(p.toString());
       const result = p.has("left")
-        ? {comparison:[{version:1,instructions:literal},{version:2,instructions:"Plain revision two."}]}
+        ? {comparison:[{version:1,instructions:literal,declaredGrants:{labels:["calc"],omitted:1},referenceDocuments:[{name:"guide.md",bytes:13}]},{version:2,instructions:"Plain revision two.",declaredGrants:{labels:["web_fetch"],omitted:0},referenceDocuments:[]}]}
         : {revisions:[{version:2,createdAt:syntheticDate},{version:1,createdAt:syntheticDate}],nextBefore:null};
       if (p.has("left")) { assert.equal(p.get("left"),"1"); assert.equal(p.get("right"),"2"); }
       await route.fulfill({ json:{skillId:skill.id,...result} });
@@ -463,8 +463,12 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await page.locator("#section-panel").getByRole("button",{name:/Skills/}).click();
     assert.equal(urls.length,0); await page.getByRole("button",{name:"View revision history"}).click();
     await page.getByRole("button",{name:"Use v1 on left"}).click(); await page.getByRole("button",{name:"Use v2 on right"}).click();
-    assert.equal(urls.length,1); await page.getByRole("button",{name:"Compare instructions"}).click();
+    assert.equal(urls.length,1); await page.getByRole("button",{name:"Compare revisions"}).click();
     await shown(page.locator("pre").filter({hasText:literal})); assert.equal(await page.getByRole("button",{name:"not an action"}).count(),0);
+    const history = page.getByRole("region",{name:"Skill revision history"});
+    await shown(history.getByText("1 unrecognized entry omitted."));
+    await shown(history.getByText("guide.md · 13 bytes")); await shown(history.getByText("No reference documents."));
+    assert.equal(await history.getByRole("link").count(),0);
     await page.getByRole("button",{name:"Close history"}).click(); assert.equal(await page.locator("pre").filter({hasText:literal}).count(),0);
     assert.deepEqual([urls.length,requests.length],[2,0]);
   });
