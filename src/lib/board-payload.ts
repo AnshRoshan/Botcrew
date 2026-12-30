@@ -24,6 +24,7 @@ import { boardChannelRows, boardInboxRows, inboundTokenForBoard, mayRevealInboun
 import { costUsd, parsePricing } from "@/lib/cost";
 import { effectiveApprovalStatus } from "@/lib/approval-state";
 import { realActionableApprovalAt } from "@/lib/approval-query";
+import { boardSummaryIndexes } from "./board-summary-indexes.ts";
 
 /** What the browser may know about a provider: never the key, and never the raw base URL. */
 function publicProfiles(profiles: ProviderProfile[]) {
@@ -137,6 +138,7 @@ export async function board(workspaceId: string, requestActor?: Actor | null) {
   const delegationList = await db.select().from(delegations)
     .where(and(eq(delegations.workspaceId, workspaceId), or(gte(delegations.createdAt, startOfUtcDay), consultedMessageIds.length ? inArray(delegations.messageId, consultedMessageIds) : sql`false`)))
     .orderBy(desc(delegations.createdAt)).limit(80);
+  const { sourceCounts, findingCounts, skillVersions: versionsBySkill } = boardSummaryIndexes(researchSourceList, researchFindingList, versionCounts);
   return {
     workspace,
     olderMessages,
@@ -178,8 +180,8 @@ export async function board(workspaceId: string, requestActor?: Actor | null) {
       projects: researchProjectList.map(p => ({
         id: p.id, name: p.name, question: p.question, status: p.status, agentId: p.agentId, teamId: p.teamId,
         createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString(),
-        sourceCount: researchSourceList.filter(s => s.projectId === p.id).length,
-        findingCount: researchFindingList.filter(f => f.projectId === p.id).length,
+        sourceCount: sourceCounts.get(p.id) ?? 0,
+        findingCount: findingCounts.get(p.id) ?? 0,
       })),
       sources: researchSourceList.map(s => ({
         id: s.id, projectId: s.projectId, url: s.url, host: s.host, title: s.title, excerpt: s.excerpt,
@@ -220,7 +222,7 @@ export async function board(workspaceId: string, requestActor?: Actor | null) {
     // The vault's rows are names only: an envelope never leaves the server, and the count of
     // credentials is not a list of what they open.
     credentials: credentialList.map(c => ({ id: c.id, label: c.label, kind: c.kind, createdBy: c.createdBy, lastUsedAt: c.lastUsedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString() })),
-    skills: skillList.map(s => ({ ...s, referenceCount: Number(versionCounts.find(v => v.skillId === s.id)?.refs ?? 0), versions: Number(versionCounts.find(v => v.skillId === s.id)?.count ?? 0), createdAt: s.createdAt.toISOString(), updatedAt: s.updatedAt.toISOString() })),
+    skills: skillList.map(s => ({ ...s, referenceCount: Number(versionsBySkill.get(s.id)?.refs ?? 0), versions: Number(versionsBySkill.get(s.id)?.count ?? 0), createdAt: s.createdAt.toISOString(), updatedAt: s.updatedAt.toISOString() })),
     // Spec 30 — the durable queue as the browser sees it: the newest jobs, and whether a worker
     // is actually alive right now (same staleness window the tick's fallback decision uses).
     jobs: jobList.map(j => ({ id: j.id, kind: j.kind, subjectId: j.subjectId, status: j.status, stalled: j.stalled, attempts: j.attempts, maxAttempts: j.maxAttempts, runAt: j.runAt.toISOString(), lastError: j.lastError, idempotencyKey: j.idempotencyKey, createdAt: j.createdAt.toISOString(), updatedAt: j.updatedAt.toISOString() })),
