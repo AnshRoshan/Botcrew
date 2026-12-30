@@ -337,7 +337,14 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         await shown(page.locator("#section-panel.open .compact-workspace-name").filter({hasText: "Synthetic workspace"}));
         for (const overlay of [page.locator("#section-panel.open"), page.getByRole("button", {name: "Close section panel", exact: true})]) {
           const bounds = await overlay.boundingBox();
-          assert.ok(bounds && Math.abs(bounds.y + bounds.height - dock.y) <= 1, "overlay meets dock without covering it or exposing a gap");
+          assert.ok(bounds && Math.abs(bounds.y + bounds.height - dock.y) <= 1,
+            `overlay meets dock without covering it or exposing a gap (overlay bottom: ${bounds ? bounds.y + bounds.height : "unavailable"}, dock top: ${dock.y})`);
+        }
+        for (const control of await controls.all()) {
+          assert.equal(await control.evaluate(el => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          }), true, "every dock control receives pointer input while the drawer is open");
         }
         await page.keyboard.press("Escape");
         await focused(page, panel);
