@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/deployment-smoke.yml"
       - "scripts/deployment-smoke.sh"
+      - "scripts/self-host-backup.py"
+      - "scripts/self-host-backup-test.py"
       - "scripts/local-quickstart-smoke.sh"
       - "scripts/fixtures/**"
       - ".dockerignore"

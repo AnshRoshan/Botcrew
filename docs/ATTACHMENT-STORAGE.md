@@ -121,8 +121,70 @@ Keep the scheduler and queue worker stopped while verifying representative recor
 references, content and checksums, including running the attachment checker against the restored
 database and restored directory. Resume external work only after reviewing pending jobs.
 
-The disposable GitHub-hosted deployment smoke exercises this flow with a synthetic database archive,
-attachment checksum and separate recovery volume/directory. It verifies representative restored
+### Optional maintenance-window backup helper
+
+For the documented **local Linux Docker Compose stack only**, a Python 3.10+ helper can make
+a paired custom-format database archive and attachment copy. It requires the existing
+`postgres:17-alpine` database service with its persistent volume, the original stopped app
+container, and the verified host bind-directory overlay (including any stopped worker).
+It deliberately refuses remote/rootless Docker contexts (including Docker host, context or
+TLS environment overrides), custom/externally hosted databases, legacy writable-layer uploads,
+published database ports, inconsistent mounts, unexpected Compose services and shared running
+containers. Select the local `default` context with its root-owned Unix socket before invoking
+it; the helper verifies the current selection instead of switching targets. It also verifies
+the original app/worker's single default Compose network, bundled `db` alias, and exact
+`postgresql://arova:<URI-unreserved-password>@db:5432/arova` configuration (no URL options,
+custom DNS or host overrides). Docker emits only a topology verdict, not the URL or password.
+If that topology cannot be established, use the manual procedure above for your installation.
+
+Before invocation, the operator must establish and maintain an **exclusive maintenance window**:
+pause scheduled/inbound/external work, stop the original app and worker, and prevent any host
+script, job, administrator, cron task, deployment automation, connection or filesystem writer
+from resuming until the backup is finished. The helper checks container identities, stopped
+writer state, actual bind sources, other running Docker containers, and other database clients
+before/after the copy. It cannot enforce an exclusive host maintenance window or prevent an
+outside process from starting between those checks. Do **not** pass the confirmation flag if
+that precondition cannot be established. A transient database healthcheck connection can also
+cause a conservative refusal.
+
+Run with an already-created private backup parent on separate protected storage. Use the
+**existing exact** project name and attachment directory, not a newly created Compose project.
+Choose a fresh output directory for every invocation:
+
+```bash
+python3 scripts/self-host-backup.py \
+  --project my-existing-compose-project \
+  --attachments "$AROVA_ATTACHMENTS_DIR" \
+  --output "$HOME/private-backups/botcrew-unique-backup" \
+  --writers-quiesced
+```
+
+A successful exit and `COPY_VERIFIED` marker identify a completed copy. It contains
+`database.dump`, `attachments/`, and `SHA256SUMS`. The helper checks the dump using
+`pg_restore` to a discard sink, verifies projected saved file IDs/sizes against the
+attachment directory, and compares SHA-256 snapshots before and after the byte copy.
+It never connects the restore command to a database, starts/stops containers, executes
+stored jobs, restores data, opens external services, or deletes/overwrites an existing
+backup. A failed invocation may leave a private **partial** directory; do not use it
+as a finished backup or retry into that directory. Inspect the failure and choose a
+new destination. This is not immutable/WORM storage or automatic retention.
+
+Treat the dump, copied attachments and checksum manifest as private data. The copy does
+not include your vault encryption key, deployment configuration, role definitions, or
+external providers; preserve those required recovery materials separately. Protect backups
+with appropriate storage encryption and off-host retention. A verified copy is not an
+isolated restore test. Follow the rehearsal below, including the attachment checker and
+verification of restored credential access with the separately retained key, before relying on it.
+The helper can be invoked by an operator's scheduler **only within a coordinated maintenance
+window**; it does not schedule downtime or restart work.
+
+Offline, synthetic helper tests: `PYTHONDONTWRITEBYTECODE=1 python3 scripts/self-host-backup-test.py`.
+These exercise mocked Docker/PostgreSQL commands and fixture file copies only.
+
+The disposable GitHub-hosted deployment smoke invokes the operator helper against its fresh
+synthetic bind-overlay installation: it first checks that running writers are refused, then takes
+the paired archive and attachment copy in the run-specific maintenance window. The separate
+recovery volume/directory tests the exact resulting archive, including representative restored
 rows and attachment metadata, schema readiness and the strict attachment check without starting
 the restored app or queue worker. This is a CI rehearsal, not a backup of any installation or proof
 that your backups, encryption keys, custom roles, migration path or recovery time are sufficient.
