@@ -1689,6 +1689,81 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     });
   }
 
+  await t.test("seat settings show normalized budget and paused peers without rewriting allowances", async t => {
+    for (const role of ["owner","operator","viewer"]) {
+      const board = boardFixture({twoSeats:true});
+      board.identity.signedIn.role = role;
+      const [desk, studio] = board.agents;
+      desk.teamId = studio.teamId = "settings-fixture";
+      studio.status = "PAUSED";
+      board.teams = [{ id:"settings-fixture", name:"Settings fixture", brief:"Synthetic", leadAgentId:desk.id, creatorAgentId:null, createdAt:syntheticDate }];
+      desk.capabilities = {...desk.capabilities, tools:["consult_teammate","handoff","calc","json_transform"],
+        deniedTools:["json_transform"], canConsult:[studio.id], canHandoffTo:[], maxTurns:null, modelParams:{maxTokens:4000}};
+      const original = structuredClone(desk.capabilities);
+      const {page,url,requests} = await openFixture(t,browser,appPort,1280,{board,onAction:(_req,res,body)=>{
+        assert.notEqual(role,"viewer","a viewer must not submit");
+        assert.deepEqual(body,{action:"updateAgent",agentId:desk.id,name:desk.name,role:desk.role,instructions:desk.instructions,
+          provider:desk.provider,capabilities:{...original,modelParams:{maxTokens:65}}});
+        return json(res,{ok:true,board});
+      }});
+      await page.goto(url);
+      if (role === "viewer") {
+        await page.getByRole("navigation",{name:"Sections"}).getByRole("button",{name:"Agents",exact:true}).click();
+        await page.locator("#section-panel").getByRole("button",{name:/Desk/}).first().click();
+      } else await activateSeat(page,"Desk");
+      await page.getByRole("button",{name:"Agent",exact:true}).click();
+      const dialog = page.getByRole("dialog",{name:"Desk settings",exact:true});
+      await dialog.getByRole("button",{name:"Capabilities",exact:true}).click();
+      const tokens = dialog.getByRole("spinbutton",{name:"Max tokens",exact:true});
+      const turns = dialog.getByRole("spinbutton",{name:"Max turns",exact:true});
+      const outputBudget = dialog.locator("#seat-output-preview");
+      assert.deepEqual(await tokens.evaluate(el => [el.min,el.max,el.step,el.value,el.validity.valid]), ["64","4000","1","4000",true]);
+      assert.equal(await turns.inputValue(),"");
+      await shown(dialog.getByText(/No seat-specific turn limit set\. Editing sets one/));
+      const consult = dialog.locator(".tool-row").filter({has:dialog.getByText("Consult a teammate",{exact:true})});
+      const denied = dialog.locator(".tool-row").filter({has:dialog.getByText("JSON transform",{exact:true})});
+      await shown(consult.getByText("no active peer",{exact:true}));
+      await shown(denied.getByText("excluded",{exact:true}));
+      assert.ok(await consult.getByRole("checkbox").isChecked(),"the declaration is retained");
+      const allowed = dialog.locator(".reach-col").filter({has:dialog.getByText("Consult",{exact:true})}).getByRole("checkbox",{name:/Studio.*Paused/});
+      assert.ok(await allowed.isChecked(),"paused peer remains in the stored allowance");
+      await shown(dialog.getByText(/not currently an eligible chat peer/));
+      await shown(dialog.getByText("Resolved draft grants (not runtime access): calc · skills: none",{exact:true}));
+      if (role === "viewer") {
+        assert.ok(await tokens.isDisabled());
+        assert.ok(await turns.isDisabled());
+        assert.ok(await consult.getByRole("checkbox").isDisabled());
+        assert.ok(await allowed.isDisabled());
+        assert.ok(await dialog.getByRole("button",{name:"Save",exact:true}).isDisabled());
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({state:"detached"});
+        assert.deepEqual(requests,[],"viewers can see limits and declarations but cannot submit");
+        continue;
+      }
+      await tokens.fill("8192");
+      assert.equal(await tokens.inputValue(),"8192","draft entry is not silently rewritten");
+      assert.ok(await tokens.evaluate(el=>el.validity.rangeOverflow));
+      assert.match(await outputBudget.textContent(),/4000 tokens/);
+      await tokens.fill("64");
+      assert.ok(await tokens.evaluate(el=>el.validity.valid));
+      assert.match(await outputBudget.textContent(),/64 tokens/);
+      await tokens.fill("");
+      assert.match(await outputBudget.textContent(),/400 tokens/);
+      await tokens.fill("65");
+      assert.ok(await tokens.evaluate(el=>el.validity.valid),"ordinary integral values need not be multiples of 64");
+      assert.match(await outputBudget.textContent(),/65 tokens/);
+      await dialog.getByRole("button",{name:"Identity",exact:true}).click();
+      await dialog.getByRole("button",{name:"Capabilities",exact:true}).click();
+      assert.equal(await tokens.inputValue(),"65");
+      assert.ok(await allowed.isChecked());
+      assert.deepEqual(requests,[],"editing and showing readiness is read-only before Save");
+      const response = page.waitForResponse(r=>new URL(r.url()).pathname==="/api/board" && r.request().method()==="POST");
+      await dialog.getByRole("button",{name:"Save",exact:true}).click();
+      assert.ok((await response).ok());
+      assert.equal(requests.length,1,"only the existing explicit Save action reaches the synthetic board");
+    }
+  });
+
   await t.test("settings distinguish explicit zero retention from inherited defaults", async t => {
     const board = boardFixture();
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board, onAction: (_, res, body) => {

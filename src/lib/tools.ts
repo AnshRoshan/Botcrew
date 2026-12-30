@@ -106,7 +106,9 @@ export const DEFAULT_CAPABILITIES: Capabilities = {
   skills: [],
 };
 
-const MAX_TURNS_CEILING = 25;
+export const MAX_TURNS_CEILING = 25;
+export const MIN_MODEL_OUTPUT_TOKENS = 64;
+export const MAX_MODEL_OUTPUT_TOKENS = 4000;
 const EFFORT_TOKENS: Record<Effort, number> = { low: 400, medium: 800, high: 1600 };
 
 const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
@@ -135,7 +137,7 @@ export function normaliseCapabilities(raw: unknown): Capabilities {
   const maxTurns = rawTurns === null ? null : Number.isFinite(Number(rawTurns)) ? Math.max(1, Math.min(MAX_TURNS_CEILING, Math.trunc(Number(rawTurns)))) : DEFAULT_CAPABILITIES.maxTurns;
   const params = (o.modelParams && typeof o.modelParams === "object" ? o.modelParams : {}) as Record<string, unknown>;
   const temperature = Number.isFinite(Number(params.temperature)) ? Math.max(0, Math.min(2, Number(params.temperature))) : undefined;
-  const maxTokens = Number.isFinite(Number(params.maxTokens)) ? Math.max(64, Math.min(4000, Math.trunc(Number(params.maxTokens)))) : undefined;
+  const maxTokens = Number.isFinite(Number(params.maxTokens)) ? Math.max(MIN_MODEL_OUTPUT_TOKENS, Math.min(MAX_MODEL_OUTPUT_TOKENS, Math.trunc(Number(params.maxTokens)))) : undefined;
   const servers: McpServer[] = (Array.isArray(o.mcpServers) ? o.mcpServers : [])
     .map(s => ({ name: str((s as Record<string, unknown>)?.name).slice(0, 40), transport: str((s as Record<string, unknown>)?.transport) as McpTransport, url: str((s as Record<string, unknown>)?.url).slice(0, 300) || undefined, credential: str((s as Record<string, unknown>)?.credential).slice(0, 80) || undefined, ephemeralSession:(s as Record<string, unknown>)?.ephemeralSession === true, modelSession:(s as Record<string, unknown>)?.modelSession === true }))
     .filter(s => s.name)

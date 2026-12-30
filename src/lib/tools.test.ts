@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_CAPABILITIES, TOOL_REGISTRY, allowsAction, mcpSummary, normaliseCapabilities, planBlocks, resolveTools, staticBuiltInGrants, tokenBudgetFor } from "./tools.ts";
+import { DEFAULT_CAPABILITIES, MAX_TURNS_CEILING, MIN_MODEL_OUTPUT_TOKENS, MAX_MODEL_OUTPUT_TOKENS, TOOL_REGISTRY, allowsAction, mcpSummary, normaliseCapabilities, planBlocks, resolveTools, staticBuiltInGrants, tokenBudgetFor } from "./tools.ts";
 
 const ids = TOOL_REGISTRY.map(t => t.id);
 
@@ -73,6 +73,18 @@ test("effort sets a real token budget and an explicit override still wins", () =
   assert.ok(high > low, "high effort must actually buy more output");
   const pinned = tokenBudgetFor({ ...DEFAULT_CAPABILITIES, effort: "high", modelParams: { maxTokens: 123 } });
   assert.equal(pinned, 123);
+});
+
+test("shared capability editor limits preserve whole-token normalization and absent turn ceilings", () => {
+  assert.deepEqual([MIN_MODEL_OUTPUT_TOKENS, MAX_MODEL_OUTPUT_TOKENS, MAX_TURNS_CEILING], [64, 4000, 25]);
+  for (const [rawTokens, expected] of [[undefined, 400], [63, 64], [64, 64], [65, 65], [65.9, 65], [4000, 4000], [8192, 4000]] as const) {
+    const draft = { ...DEFAULT_CAPABILITIES, effort: "low", maxTurns: null, modelParams: { maxTokens: rawTokens } };
+    const normalised = normaliseCapabilities(draft);
+    assert.equal(tokenBudgetFor(normalised), expected);
+    assert.equal(normalised.maxTurns, null);
+    assert.equal(draft.modelParams.maxTokens, rawTokens, "presentation must not overwrite draft input");
+  }
+  assert.equal(normaliseCapabilities({ maxTurns: 99 }).maxTurns, MAX_TURNS_CEILING);
 });
 
 test("mcp: configured servers are reported honestly while no transport exists", () => {
