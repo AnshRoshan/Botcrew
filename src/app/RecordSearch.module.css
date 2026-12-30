@@ -57,3 +57,5 @@
 .empty { margin-block: .5rem; border-inline-start: 2px solid var(--rule-2); padding-inline-start: .65rem; color: var(--ink-2); }
 
 .reader button[aria-expanded="true"] { border-color: var(--control-line); background: var(--raised); }
+
+.reader button[aria-disabled="true"] { cursor: not-allowed; color: var(--ink-3); }

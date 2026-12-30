@@ -760,6 +760,9 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       let seen;
       const pending = new Promise(resolve => { seen = resolve; });
       const pause = new Promise(resolve => { delayed = resolve; });
+      let delayPreview = false, sawPreview, releasePreview, missingPreview = false;
+      const previewPending = new Promise(resolve => { sawPreview = resolve; });
+      const previewPause = new Promise(resolve => { releasePreview = resolve; });
       const read = [];
       await page.route("**/api/history/search", async route => {
         const request = route.request();
@@ -783,6 +786,8 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         if (input.q === "scope mismatch") return route.fulfill({ json: { workspaceId: "foreign", matches: [{ id: recordId, author: "Assistant", createdAt: syntheticDate, snippet: "Foreign result" }], scanned: 1, next: null } });
         if (input.recordId) {
           assert.equal(input.recordId, recordId);
+          if (delayPreview) { sawPreview(); await previewPause; }
+          if (missingPreview) return route.fulfill({ json: { workspaceId: board.workspace.id, record: null } });
           return route.fulfill({ json: { workspaceId: board.workspace.id, record: { id: recordId, createdAt: syntheticDate, author: "Assistant", formats: "markdown+json", text: input.offset === "8192" ? "Later saved chunk" : "Older stored answer — outside the loaded window", nextOffset: input.offset === "8192" ? null : 8192 } } });
         }
         assert.equal(input.q, "needle & literal");
@@ -803,10 +808,15 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await shown(page.getByText("No matches in this page of saved records.", { exact: true }));
       await page.getByRole("button", { name: "Search earlier records" }).click();
       await shown(page.getByText("A match in older saved history", { exact: true }));
-      await page.getByRole("button", { name: /Open saved record/ }).click();
+      const hit = page.getByRole("button", { name: /Open saved record/ });
+      await hit.focus(); await hit.press("Enter");
       await shown(page.getByText("Older stored answer — outside the loaded window", { exact: true }));
-      await page.getByRole("button", { name: "Read next portion" }).click();
+      const preview = page.getByRole("region", { name: "Selected saved record" });
+      await preview.locator("h3:focus").waitFor();
+      const next = preview.getByRole("button", { name: "Read next portion" });
+      await next.focus(); await next.press("Enter");
       await shown(page.getByText("Later saved chunk", { exact: true }));
+      await preview.locator("h3:focus").waitFor();
       assert.equal(read.length, 4);
       for (const [action, format, filename, expected] of [
         ["Download answer (.md)", "markdown", "answer.md", "Complete synthetic answer"],
@@ -829,6 +839,30 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.equal(await download.failure(), null);
       assert.deepEqual(read.at(-1), { kind: "seat", subjectId: id, view: "handoff" });
       assert.equal(requests.length, 0, "history search cannot issue board mutations");
+      const close = preview.getByRole("button", { name: "Close saved record" });
+      await close.focus(); await close.press("Escape");
+      assert.equal(await preview.count(), 0);
+      assert.ok(await hit.evaluate(el => el === document.activeElement));
+
+      // A slow fresh read must not move someone who has already navigated away
+      // from the opening result; unavailable records return focus to the query.
+      delayPreview = true;
+      await hit.press("Enter");
+      await previewPending;
+      assert.ok(await hit.evaluate(el => el === document.activeElement));
+      assert.equal(await hit.getAttribute("aria-disabled"), "true");
+      await query.focus(); releasePreview();
+      await shown(page.getByText("Older stored answer — outside the loaded window", { exact: true }));
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await query.evaluate(el => el === document.activeElement));
+      await close.click();
+      assert.ok(await hit.evaluate(el => el === document.activeElement));
+      delayPreview = false; missingPreview = true;
+      await hit.press("Enter");
+      await shown(page.getByText("This saved record is no longer available.", { exact: true }));
+      assert.equal(await preview.count(), 0);
+      assert.ok(await query.evaluate(el => el === document.activeElement));
+
       if (role === "owner") assert.equal(await composer.inputValue(), "Unsent draft must survive");
       await query.fill("scope mismatch"); await query.press("Enter");
       await shown(page.getByText("Saved history could not be read. Refresh or try again.", { exact: true }));
