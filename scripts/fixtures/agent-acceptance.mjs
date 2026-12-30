@@ -1,6 +1,7 @@
 // Synthetic route-to-persistence acceptance matrix. No product module or provider is stubbed.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { readFile, readdir, rmdir, unlink } from "node:fs/promises";
@@ -115,7 +116,7 @@ test("agent HTTP acceptance matrix (Next production build, isolated PostgreSQL, 
   const migration = await Promise.all(migrations.map(file => readFile(`drizzle/${file}`, "utf8")));
   await db.query(`BEGIN;\n${migration.join("\n")}\nCOMMIT;`);
 
-  const observations = { model: [], mcp: [], stray: [], errors: [] };
+  const observations = { model: [], modelBytes: [], mcp: [], stray: [], errors: [] };
   let modelScript = [];
   const fixture = createServer(async (req, res) => {
     try {
@@ -134,6 +135,7 @@ test("agent HTTP acceptance matrix (Next production build, isolated PostgreSQL, 
       const body = JSON.parse(Buffer.concat(chunks).toString());
       if (req.url === "/v1/chat/completions") {
         observations.model.push(body);
+        observations.modelBytes.push(requestBytes);
         assert.equal(req.headers.authorization, `Bearer ${providerKey}`);
         const next = modelScript.shift();
         assert.ok(next, "unexpected additional model request");
@@ -199,8 +201,10 @@ test("agent HTTP acceptance matrix (Next production build, isolated PostgreSQL, 
     env: {
       PATH: process.env.PATH,
       NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", DATABASE_URL: dbUrl.href,
-      SCHEDULER_WORKER: "off", REQUIRE_SIGNIN: "0", PROVIDERS: "fixture",
+      SCHEDULER_WORKER: "off", REQUIRE_SIGNIN: "0", PROVIDERS: "fixture smallfixture",
       FIXTURE_BASE_URL: `${fixtureOrigin}/v1`, FIXTURE_MODEL: "strict-fixture", FIXTURE_API_KEY: providerKey,
+      SMALLFIXTURE_BASE_URL: `${fixtureOrigin}/v1`, SMALLFIXTURE_MODEL: "strict-fixture", SMALLFIXTURE_API_KEY: providerKey,
+      SMALLFIXTURE_MAX_CONTEXT: "900",
       CREDENTIAL_ENCRYPTION_KEY: syntheticVaultKey, MODEL_TIMEOUT_MS: "2500", MODEL_STREAM_TIMEOUT_MS: "4000", MAX_DELEGATIONS: "4",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -239,10 +243,14 @@ test("agent HTTP acceptance matrix (Next production build, isolated PostgreSQL, 
     }
     return { workspace, lead, team: teamId, peer, other };
   }
+  function identityHeaders(ids) {
+    return ids.session ? { cookie: `arova_session=${ids.session}`, "x-arova-workspace": ids.workspace }
+      : { cookie: `arova_workspace=${ids.workspace}` };
+  }
   async function request(ids, body, signal = AbortSignal.timeout(15_000)) {
     return fetch(`${origin}/api/board`, {
       method: "POST", signal,
-      headers: { origin, "content-type": "application/json", cookie: `arova_workspace=${ids.workspace}` },
+      headers: { origin, "content-type": "application/json", ...identityHeaders(ids) },
       body: JSON.stringify(body),
     });
   }
@@ -288,6 +296,121 @@ test("agent HTTP acceptance matrix (Next production build, isolated PostgreSQL, 
       assert.equal(stored.content, "Synthetic plain answer.");
       assert.equal(stored.metadata.incomplete, undefined);
       await count(ids, 1);
+    });
+  }
+
+  // Signed-in ordinary chat: a disposable session row exercises the actual role/membership
+  // gate without any IdP or external authentication call. The base harness remains demo-capable.
+  async function seededContextSeat() {
+    const ids = await seed({ caps: { modelParams: { maxTokens: 128 } } });
+    const userId = nextId(seq * 10 + 5);
+    const session = randomBytes(32).toString("hex");
+    await db.query("insert into users(id,issuer,subject,name) values($1,'https://context.example.invalid',$2,'Synthetic context owner')", [userId, userId]);
+    await db.query("insert into memberships(workspace_id,user_id,role) values($1,$2,'owner')", [ids.workspace, userId]);
+    await db.query("insert into sessions(workspace_id,user_id,token_hash,expires_at) values($1,$2,$3,now()+interval '1 day')", [
+      ids.workspace, userId, createHash("sha256").update(session, "ascii").digest("hex"),
+    ]);
+    await db.query("update agents set provider='smallfixture', instructions='Keep the fixture instruction.' where id=$1", [ids.lead]);
+    // 33 complete older exchanges plus current user text. Distinct timestamps make the
+    // 64-row loaded boundary deterministic; the first loaded answer has no loaded question.
+    const older = Array.from({ length: 66 }, (_, i) => ({
+      role: i % 2 ? "assistant" : "user",
+      content: (i % 2 ? "Answer " : "Question ") + Math.floor(i / 2) + " " + "猫".repeat(120),
+    }));
+    await db.query(`insert into messages(workspace_id,agent_id,role,content,created_at)
+      select $1,$2,value->>'role',value->>'content',timestamptz '2020-01-01 00:00:00+00' + ordinality * interval '1 second'
+      from jsonb_array_elements($3::jsonb) with ordinality as seed(value,ordinality)`, [ids.workspace, ids.lead, JSON.stringify(older)]);
+    const authenticated = { ...ids, session };
+    const result = await fetch(origin + "/api/board", { headers: identityHeaders(authenticated), signal: AbortSignal.timeout(9000) });
+    assert.equal(result.status, 200);
+    const board = await result.json();
+    assert.equal(board.identity.signedIn.role, "owner");
+    assert.equal(board.workspace.id, ids.workspace);
+    return { ids: authenticated, older };
+  }
+  const contextQuestion = "Current synthetic question: नमस्ते.";
+  const contextAnswer = "Synthetic bounded context answer.";
+  const contextSeededRows = (ids) => rows("select id,role,content,kind,metadata from messages where workspace_id=$1 and agent_id=$2 and created_at < timestamptz '2020-01-02 00:00:00+00' order by created_at,id", [ids.workspace, ids.lead]);
+
+  await testCase("authenticated direct chat has unary/SSE plan parity with durable bounded coverage", [
+    completion({ content: contextAnswer, expect: exactRoster }),
+    completion({ content: contextAnswer, mode: "sse", expect: exactRoster }),
+  ], async before => {
+    let firstPlan;
+    let firstCoverage;
+    for (const stream of [false, true]) {
+      const { ids, older } = await seededContextSeat();
+      const seededRows = await contextSeededRows(ids);
+      assert.equal(seededRows.length, older.length);
+      const start = observations.model.length;
+      const result = stream ? await readFrames(await request(ids, action(ids.lead, contextQuestion, true)))
+        : await accept(ids, action(ids.lead, contextQuestion));
+      const reply = stream ? result.find(entry => entry.type === "reply").reply : result.reply;
+      const board = stream ? result.find(entry => entry.type === "end").board : result.board;
+      assert.equal(board.identity.signedIn.role, "owner");
+      assert.equal(board.workspace.id, ids.workspace);
+      const [stored] = await rows("select content,kind,metadata from messages where workspace_id=$1 and agent_id=$2 and role='assistant' and created_at > timestamptz '2020-01-02 00:00:00+00'", [ids.workspace, ids.lead]);
+      assert.deepEqual(stored, reply);
+      assert.equal(reply.kind, "message");
+      assert.equal(reply.content, contextAnswer);
+      const coverage = reply.metadata.directContext;
+      assert.deepEqual(Object.keys(coverage).sort(), ["earlierRowsNotLoaded", "estimatedInput", "estimatedOverhead", "keptExchanges", "lastRequestBodyBytes", "omittedExchanges", "orphanReplies", "outputReserve", "window"].sort());
+      assert.deepEqual(board.messages.find(message => message.agentId === ids.lead && message.content === contextAnswer)?.metadata.directContext, coverage);
+      const sent = observations.model[start];
+      assert.equal(sent.max_tokens, 128);
+      assert.match(sent.messages[0].content, /Keep the fixture instruction/);
+      assert.deepEqual(sent.messages.at(-1), { role: "user", content: contextQuestion });
+      assert.equal(coverage.window, 900);
+      assert.equal(coverage.outputReserve, 128);
+      assert.equal(coverage.earlierRowsNotLoaded, true);
+      assert.equal(coverage.orphanReplies, 1);
+      assert.ok(coverage.keptExchanges > 0 && coverage.omittedExchanges > 0);
+      assert.equal(coverage.keptExchanges + coverage.omittedExchanges, 31);
+      assert.ok(coverage.estimatedInput + coverage.outputReserve <= coverage.window);
+      assert.deepEqual(sent.messages.slice(1, -1), older.slice(-coverage.keptExchanges * 2));
+      assert.equal(coverage.lastRequestBodyBytes, observations.modelBytes[start]);
+      if (!stream) {
+        firstPlan = sent.messages;
+        const { lastRequestBodyBytes, ...stable } = coverage;
+        firstCoverage = stable;
+      } else {
+        assert.deepEqual(sent.messages, firstPlan);
+        const { lastRequestBodyBytes, ...stable } = coverage;
+        assert.deepEqual(stable, firstCoverage);
+      }
+      assert.deepEqual(await contextSeededRows(ids), seededRows);
+      await count(ids, 1);
+      assert.deepEqual(await rows("select admitted_attempts from model_usage where workspace_id=$1", [ids.workspace]), [{ admitted_attempts: 1 }]);
+    }
+    assert.equal(observations.model.length - before.model, 2);
+  });
+
+  for (const stream of [false, true]) {
+    await testCase(`authenticated ${stream ? "SSE" : "unary"} oversized required context refuses before any model admission or completion POST`, [], async () => {
+      const { ids } = await seededContextSeat();
+      const oversized = "猫".repeat(1600); // Within HTTP's 4000-character cap, over the 900-token estimate.
+      const seededRows = await contextSeededRows(ids);
+      const result = stream ? await readFrames(await request(ids, action(ids.lead, oversized, true)))
+        : await accept(ids, action(ids.lead, oversized));
+      const reply = stream ? result.find(entry => entry.type === "reply").reply : result.reply;
+      const board = stream ? result.find(entry => entry.type === "end").board : result.board;
+      assert.equal(board.identity.signedIn.role, "owner");
+      assert.equal(board.workspace.id, ids.workspace);
+      assert.equal(reply.kind, "provider_error");
+      assert.match(reply.content, /direct reply was not sent to the provider/);
+      const coverage = reply.metadata.directContext;
+      assert.equal(coverage.lastRequestBodyBytes, null);
+      assert.equal(coverage.keptExchanges, 0);
+      assert.ok(coverage.estimatedInput + coverage.outputReserve > coverage.window);
+      const persisted = await rows("select content,kind,metadata,role from messages where workspace_id=$1 and agent_id=$2 and created_at > timestamptz '2020-01-02 00:00:00+00' order by created_at,id", [ids.workspace, ids.lead]);
+      assert.equal(persisted.length, 2);
+      assert.equal(persisted.find(message => message.role === "user")?.content, oversized);
+      const { role, ...stored } = persisted.find(message => message.role === "assistant");
+      assert.equal(role, "assistant");
+      assert.deepEqual(stored, reply);
+      assert.deepEqual(board.messages.find(message => message.agentId === ids.lead && message.kind === "provider_error")?.metadata.directContext, coverage);
+      assert.deepEqual(await contextSeededRows(ids), seededRows);
+      assert.deepEqual(await rows("select id from model_usage where workspace_id=$1", [ids.workspace]), []);
     });
   }
 
