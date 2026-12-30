@@ -1178,6 +1178,9 @@ export default function Workbench() {
   };
   const discardProposal = async (proposalId: string) => { if (await act("deleteProposalMessage", { messageId: proposalId })) setToast("Proposal dismissed — nothing was written."); };
   const byId = (id: string) => data?.agents.find(a => a.id === id);
+  // Display-only lookup from the currently loaded board, never a stored run
+  // name or a replacement for the history route's fresh authorization.
+  const currentSeatNames = useMemo(() => new Map<string, string>((data?.agents ?? []).map(a => [a.id, a.name])), [data?.agents]);
   /** Which model a seat would really be answered by, in the seat's own words and the server's. */
   const profileOf = (providerName: string | undefined) => (!data || !providerName || providerName === "local"
     ? null
@@ -1803,7 +1806,7 @@ export default function Workbench() {
             <h2>Nothing has been briefed here yet</h2>
             <p>{briefReadiness.ready ? <>Say what you want done. {briefLead?.name ?? "The lead"} answers as the organisation: any teammate it pulls in posts its own answer in this channel, and the report names those posts.</> : briefLead ? "Draft what you want done below; the lead must be ready before the brief can be sent." : briefReadiness.reason}</p>
           </div>}
-          <ConversationSearch key={`${composerActionKey}:${channel.id}:history`} workspaceId={data.workspace.id} kind="team" subjectId={channel.id} />
+          <ConversationSearch key={`${composerActionKey}:${channel.id}:history`} workspaceId={data.workspace.id} kind="team" subjectId={channel.id} currentSeatNames={currentSeatNames} />
           <div className={`thread channel ${chatStyle.thread}`}>
             {data.olderMessages && <button className="ghost load-earlier" type="button" disabled={earlierBusy} onClick={() => void loadEarlier()}><ArrowDown size={13} />{earlierBusy ? "Loading…" : "Load earlier history"}</button>}
             {channelFeed.map((m, i) => {
@@ -1874,7 +1877,7 @@ export default function Workbench() {
           </div>
         </>}
 
-        {!pane && agent && <ConversationSearch key={`${composerActionKey}:${agent.id}:history`} workspaceId={data.workspace.id} kind="seat" subjectId={agent.id} />}
+        {!pane && agent && <ConversationSearch key={`${composerActionKey}:${agent.id}:history`} workspaceId={data.workspace.id} kind="seat" subjectId={agent.id} currentSeatNames={currentSeatNames} />}
         {!pane && agent && <div className={`thread ${chatStyle.thread} ${thread.length < 2 ? "studio-sparse" : ""}`}>
           {thread.length < 2 && <header className="studio-thread-lede"><span className="studio-kicker"><span aria-hidden="true" /> Agent conversation</span><h2>{agent.name}</h2><p>{agent.role}</p>{!data.modelConfigured && <div className="studio-model-note"><span>This workspace is using local replies.</span><button type="button" onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}>Model setup <ArrowUpRight size={14} /></button></div>}</header>}
           {!thread.length && <div className="thread-empty">

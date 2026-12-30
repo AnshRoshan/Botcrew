@@ -47,7 +47,7 @@ function saveFile(blob: Blob, filename: "answer.md" | "answer.json" | "recent-co
 type Conversation = { workspaceId: string; kind: "seat" | "team"; subjectId: string };
 type Source = "current" | "workspace" | "memories" | "runs";
 
-export function ConversationSearch(props: Conversation) {
+export function ConversationSearch({ currentSeatNames, ...props }: Conversation & { currentSeatNames: ReadonlyMap<string, string> }) {
   const sourceField = useId();
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<Source>("current");
@@ -77,7 +77,7 @@ export function ConversationSearch(props: Conversation) {
       {source === "current" && <CurrentConversationSearch {...props} />}
       {source === "workspace" && <WorkspaceHistorySearch workspaceId={props.workspaceId} />}
       {source === "memories" && <TeamMemorySearch workspaceId={props.workspaceId} />}
-      {source === "runs" && <RunSearch workspaceId={props.workspaceId} />}
+      {source === "runs" && <RunSearch workspaceId={props.workspaceId} currentSeatNames={currentSeatNames} />}
     </div>}
   </details>;
 }

@@ -3,6 +3,19 @@ import assert from "node:assert/strict";
 export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   const id = "f6000000-0000-4000-8000-000000000001", subjectId = "f6000000-0000-4000-8000-000000000002";
   const cursor = "f6000000-0000-4000-8000-000000000003", reads = [], memoryReads = [], runReads = [];
+  const deskId = "f6000000-0000-4000-8000-000000000004", studioId = "f6000000-0000-4000-8000-000000000005";
+  const runId = "f6000000-0000-4000-8000-000000000006", otherRunId = "f6000000-0000-4000-8000-000000000007";
+  const missingSeatId = "f6000000-0000-4000-8000-000000000008", missingRunId = "f6000000-0000-4000-8000-000000000009";
+  board.agents[0].id = deskId;
+  board.agents.push({...board.agents[0], id:studioId, name:"Studio"});
+  board.overview.activeAgents = board.agents.length;
+  const stored = { title:"Stored run fixture", status:"QUEUED", startedAt:"2035-01-01T00:00:00Z", truncated:false };
+  const runHits = [
+    {...stored, id:runId, agentId:deskId},
+    {...stored, id:otherRunId, agentId:studioId},
+    {...stored, title:"Stored unavailable-seat run", id:missingRunId, agentId:missingSeatId},
+  ];
+  let runUnavailable = false;
   let onDelayed, releaseDelayed, onSettled;
   const delayed = new Promise(resolve => { onDelayed = resolve; });
   const release = new Promise(resolve => { releaseDelayed = resolve; });
@@ -31,7 +44,7 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
     }
     if (input.scope === "runs") {
       assert.ok(!req.url().includes("?"));
-      const info = { id, agentId:subjectId, title:"Stored run fixture", status:"QUEUED", startedAt:"2035-01-01T00:00:00Z", truncated:false };
+      const info = runHits[0];
       const base = { workspaceId:board.workspace.id, scope:"runs" };
       runReads.push(input);
       if (input.q === "late run") {
@@ -47,13 +60,15 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
       }
       if (input.q === "stale") return route.fulfill({json:{...base,workspaceId:"wrong",matches:[{...info,title:"Never show this run"}],scanned:1,next:null}});
       if (input.recordId) {
-        assert.deepEqual(input,{scope:"runs",agentId:subjectId,recordId:id});
-        return route.fulfill({json:{...base,record:runReads.length===3
-          ? {...info,title:"Fresh run title",status:"COMPLETED",summary:"Never show a run summary"} : null}});
+        const row = runHits.find(row=>row.id===input.recordId);
+        assert.ok(row);
+        assert.deepEqual(input,{scope:"runs",agentId:row.agentId,recordId:row.id});
+        return route.fulfill({json:{...base,record:runUnavailable
+          ? null : {...row,title:"Fresh run title",status:"COMPLETED",summary:"Never show a run summary"}}});
       }
       assert.deepEqual(input,{scope:"runs",q:"run fixture",...(runReads.length===2?{beforeId:cursor}:{})});
       const hit = runReads.length!==1;
-      return route.fulfill({json:{...base,matches:hit?[{...info,summary:"Never show a run summary"}]:[],scanned:hit?1:64,next:hit?null:cursor}});
+      return route.fulfill({json:{...base,matches:hit?runHits.map(row=>({...row,summary:"Never show a run summary"})):[],scanned:hit?runHits.length:64,next:hit?null:cursor}});
     }
     reads.push(input);
     if (input.recordId) {
@@ -165,23 +180,54 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   await page.getByText("0 matches in 64 runs on this page.",{exact:true}).waitFor();
   await page.getByText("No matches on this page. Search older runs to continue.",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Search older runs"}).click();
-  const runHit = page.getByRole("button",{name:/Stored run fixture/});
-  await runHit.focus(); await runHit.press("Enter");
+  const runPanel = page.getByRole("region",{name:"Saved runs search"});
+  const deskHit = runPanel.getByRole("button",{name:/Stored run fixture.*Current seat: Desk/});
+  const studioHit = runPanel.getByRole("button",{name:/Stored run fixture.*Current seat: Studio/});
+  const missingHit = runPanel.getByRole("button",{name:/Stored unavailable-seat run.*Current seat name unavailable/});
+  await deskHit.waitFor(); await studioHit.waitFor(); await missingHit.waitFor();
+  await studioHit.focus(); await studioHit.press("Enter");
   const runPreview = page.getByRole("region",{name:"Saved run metadata"});
   await runPreview.getByRole("heading",{name:"Fresh run title"}).waitFor();
+  await runPreview.getByText("Current seat: Studio",{exact:true}).waitFor();
   await runPreview.getByText(/Recorded status: COMPLETED/).waitFor();
   assert.equal(await page.getByText("Never show a run summary").count(),0);
-  const title = runPreview.locator("h3:focus");
-  await title.waitFor(); await title.press("Escape");
+  await runPreview.locator("h3:focus").waitFor();
+
+  // The existing manual board read updates visible names in both hits and the
+  // already-open exact preview, without replaying the historical request.
+  const activity = page.getByRole("button",{name:"Activity record",exact:true});
+  await activity.click();
+  board.agents[1] = {...board.agents[1],name:"Renamed studio"};
+  await page.getByRole("button",{name:"Refresh activity",exact:true}).click();
+  await runPreview.getByText("Current seat: Renamed studio",{exact:true}).waitFor();
+  const renamedHit = runPanel.getByRole("button",{name:/Stored run fixture.*Current seat: Renamed studio/});
+  await renamedHit.waitFor();
+  assert.equal(await studioHit.count(),0);
+  assert.equal(runReads.length,3);
+  await activity.click();
+
+  await runPreview.getByRole("heading",{name:"Fresh run title"}).focus();
+  await runPreview.locator("h3:focus").press("Escape");
   assert.equal(await runPreview.count(),0);
-  assert.ok(await runHit.evaluate(el=>el===document.activeElement));
-  await runHit.click();
+  assert.ok(await renamedHit.evaluate(el=>el===document.activeElement));
+
+  await deskHit.click();
+  await runPreview.getByText("Current seat: Desk",{exact:true}).waitFor();
+  await runPreview.getByRole("button",{name:"Close run"}).click();
+  await missingHit.click();
+  await runPreview.getByText("Current seat name unavailable in the loaded workspace",{exact:true}).waitFor();
+  const visibleRuns = await runPanel.innerText();
+  for (const value of [deskId,studioId,missingSeatId,runId,otherRunId,missingRunId]) assert.ok(!visibleRuns.includes(value));
+  await runPreview.getByRole("button",{name:"Close run"}).click();
+
+  runUnavailable = true;
+  await renamedHit.click();
   await page.getByText("This saved run is no longer available.",{exact:true}).waitFor();
   assert.equal(await runPreview.count(),0);
   await runField.fill("stale"); await runField.press("Enter");
   await page.getByText("Saved runs could not be read. Refresh or try again.",{exact:true}).waitFor();
   assert.equal(await page.getByText("Never show this run").count(),0);
-  assert.equal(runReads.length,5);
+  assert.equal(runReads.length,7);
 
   // Switching and reopening is local UI state. Never replay a private query in
   // a new scope or leave a prior preview or search result mounted.
@@ -199,12 +245,21 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   assert.equal(await memoryField.count(),0);
   assert.equal(reads.length,10);
   assert.equal(memoryReads.length,5);
-  assert.equal(runReads.length,6);
+  assert.equal(runReads.length,8);
 
   const latest = {scope:"workspace",q:"fixture"};
   const older = {...latest,beforeId:cursor};
   const record = {kind:"team",subjectId,recordId:id,offset:"0"};
   assert.deepEqual(reads,[latest,older,record,{...record,offset:"8192"},record,record,latest,older,record,{scope:"workspace",q:"stale"}]);
+
+  assert.deepEqual(runReads,[
+    {scope:"runs",q:"run fixture"},{scope:"runs",q:"run fixture",beforeId:cursor},
+    {scope:"runs",agentId:studioId,recordId:otherRunId},
+    {scope:"runs",agentId:deskId,recordId:runId},
+    {scope:"runs",agentId:missingSeatId,recordId:missingRunId},
+    {scope:"runs",agentId:studioId,recordId:otherRunId},
+    {scope:"runs",q:"stale"},{scope:"runs",q:"late run"},
+  ]);
 
   // The search module itself fits a narrow viewport with a native selector.
   await page.setViewportSize({width:320,height:740});

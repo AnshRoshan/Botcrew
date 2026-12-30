@@ -26,7 +26,7 @@ function pageOf(v: Record<string, unknown>): Page {
   return { matches: v.matches.map(recordOf), scanned: v.scanned, next: v.next };
 }
 
-export function RunSearch({ workspaceId }: { workspaceId: string }) {
+export function RunSearch({ workspaceId, currentSeatNames }: { workspaceId: string; currentSeatNames: ReadonlyMap<string, string> }) {
   const field = useId(), previewId = useId();
   const active = useRef<AbortController | null>(null);
   const [q, setQ] = useState(""), [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
@@ -80,8 +80,14 @@ export function RunSearch({ workspaceId }: { workspaceId: string }) {
     previewFocus.restore();
     setSelected(null);
   }
+  // Do not save display names with hits or previews. A board refresh may
+  // rename a seat or remove its name from the visible roster.
+  function seatLabel(agentId: string) {
+    const name = currentSeatNames.get(agentId);
+    return name?.trim() ? `Current seat: ${name}` : "Current seat name unavailable in the loaded workspace";
+  }
   return <section aria-label="Saved runs search">
-    <p className="hint">Find a run by its saved title or status. This only reads records, which may include samples; status alone does not verify success.</p>
+    <p className="hint">Find a run by its saved title or status. Seat names reflect the loaded workspace, not necessarily their names when a run started. This only reads records, which may include samples; status alone does not verify success.</p>
     <form className="history-search-form" onSubmit={e => { e.preventDefault(); search(); }}>
       <div className="field"><label htmlFor={field}>Search run titles or status</label>
         <input ref={inputRef} id={field} minLength={2} maxLength={160} value={q} onChange={e => reset(e.target.value)} /></div>
@@ -97,6 +103,7 @@ export function RunSearch({ workspaceId }: { workspaceId: string }) {
       <button type="button" className="ghost history-result" aria-expanded={selected?.id === hit.id}
         aria-controls={selected?.id === hit.id ? previewId : undefined} onClick={e => { previewFocus.remember(e.currentTarget); open(hit); }}>
         <strong>{hit.title || "Untitled run"}{hit.truncated ? "…" : ""}</strong>
+        <span>{seatLabel(hit.agentId)}</span>
         <time dateTime={hit.startedAt}>{new Date(hit.startedAt).toLocaleString()}</time>
         <span>Recorded status: {hit.status}</span>
       </button></li>)}</ul>
@@ -107,6 +114,7 @@ export function RunSearch({ workspaceId }: { workspaceId: string }) {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePreview(); }
     }} aria-label="Saved run metadata">
       <h3 ref={headingRef} tabIndex={-1}>{selected.title || "Untitled run"}</h3>
+      <p className="hint">{seatLabel(selected.agentId)}</p>
       <p className="hint">Recorded status: {selected.status} · Started <time dateTime={selected.startedAt}>{new Date(selected.startedAt).toLocaleString()}</time></p>
       {selected.truncated && <p className="hint">Only the first 512 title characters are shown.</p>}
       <button type="button" className="ghost" onClick={closePreview}>Close run</button>
