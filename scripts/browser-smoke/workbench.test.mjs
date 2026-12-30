@@ -198,6 +198,41 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     }
   });
 
+  await t.test("context budget disclosure renders numeric coverage, not raw metadata or a provider usage claim", async t => {
+    const board = boardFixture();
+    const subject = { agentId: "desk", teamId: null };
+    const bounded = {
+      estimatedInput: 620, estimatedOverhead: 31, outputReserve: 128, window: 900,
+      keptExchanges: 2, omittedExchanges: 29, orphanReplies: 1,
+      earlierRowsNotLoaded: true, lastRequestBodyBytes: 2193,
+    };
+    const refused = { ...bounded, estimatedInput: 1100, estimatedOverhead: 11, keptExchanges: 0,
+      omittedExchanges: 31, lastRequestBodyBytes: null };
+    board.messages.push(
+      message("context-accepted", "Retained synthetic context answer.", subject, { directContext: { ...bounded, untrusted: "<button>not coverage display</button>" } }),
+      { ...message("context-refused", "The direct reply was not sent to the provider.", subject, { directContext: refused }), kind: "provider_error" },
+      message("context-untrusted", "Malformed metadata fixture.", subject, { directContext: { ...bounded, estimatedInput: "not numeric metadata display" } }),
+      message("context-legacy", "Older reply without a receipt.", subject),
+    );
+    const { page, url, requests } = await openFixture(t, browser, appPort, 390, { board });
+    await page.goto(url);
+    await activateSeat(page, "Desk");
+    const details = page.locator("details").filter({ has: page.getByText("Context budget", { exact: true }) });
+    await shown(details.first());
+    assert.equal(await details.count(), 2);
+    for (const disclosure of await details.all()) await disclosure.locator("summary").press("Enter");
+    const openDetails = page.locator("details[open]").filter({ has: page.getByText("Context budget", { exact: true }) });
+    assert.equal(await openDetails.count(), 2);
+    const rendered = await Promise.all((await openDetails.all()).map(async disclosure => (await disclosure.innerText()).replace(/\s+/g, " ").trim()));
+    assert.deepEqual(rendered.sort(), [
+      "Context budget Local estimate: 620 input tokens (including 31 framing) + 128 reserved output; window 900. Prior exchanges: 2 kept, 29 omitted, 1 replies without a loaded question excluded; earlier rows not loaded. 2193 bytes in last direct request body. Not provider token usage.",
+      "Context budget Local estimate: 1100 input tokens (including 11 framing) + 128 reserved output; window 900. Prior exchanges: 0 kept, 31 omitted, 1 replies without a loaded question excluded; earlier rows not loaded. no direct request sent. Not provider token usage.",
+    ].sort());
+    assert.equal(await page.getByRole("button", { name: "not coverage display", exact: true }).count(), 0);
+    assert.equal(await page.getByText("not numeric metadata display", { exact: true }).count(), 0);
+    assert.equal(requests.length, 0);
+  });
+
   for (const width of [320, 390, 1280]) {
     await t.test(`the workspace directory opens a conversation by keyboard at ${width}px`, async t => {
       const { page, url } = await openFixture(t, browser, appPort, width, { board: boardFixture() });
