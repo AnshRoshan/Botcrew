@@ -8,7 +8,7 @@ web
 
 ## Users
 
-One person, every day. They keep a small set of named agents they actually talk to, and the threads accumulate real history. Success is opening the app and continuing where they left off, not touring a dashboard. Secondary audience: whoever they hand a link to, who lands in a fresh cookie-scoped demo workspace with seeded sample agents.
+One person, every day. They keep a small set of named agents they actually talk to, and the threads accumulate real history. Success is opening the app and continuing where they left off, not touring a dashboard. Secondary audience: a person trying the fresh, loopback-only demo, who lands in an empty cookie-scoped workspace and creates their own first agent. Sample agents require explicit seeding.
 
 ## Product Purpose
 
