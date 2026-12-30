@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
       },
       // Header rules are applied in order; the global policy above otherwise overrides
       // a private reference route's response header on the actual wire.
+      { source: "/api/skills/history", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/skills/references", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
