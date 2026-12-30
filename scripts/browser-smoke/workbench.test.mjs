@@ -650,6 +650,68 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.deepEqual([urls.length,requests.length],[5,0]);
   });
 
+  await t.test("owners and viewers can inspect current skill instructions without creating a revision", async t => {
+    for (const role of ["owner", "viewer"]) {
+      const board = boardFixture();
+      board.identity.signedIn.role = role;
+      board.overview.approvalCheckedAtMs = Date.parse(syntheticDate);
+      // An already recorded in-flight run enables the real read-only board polling cadence.
+      if (role === "owner") board.runs = [{ id:"fixture-poll", agentId:"desk", initiator:"person", title:"Fixture board refresh", status:"RUNNING", startedAt:syntheticDate, completedAt:null, summary:"Synthetic in-flight record" }];
+      const literal = "Long synthetic instructions " + "x".repeat(500) + "\n<button>not an action</button>";
+      const skill = { id:"11111111-1111-4111-8111-111111111118", name:"Fixture current instructions", scope:"team", instructions:literal, description:"Stored description", status:"active", currentVersion:1, versions:1, uses:0, toolGrants:["calc"], referenceCount:0 };
+      const sibling = { ...skill, id:"11111111-1111-4111-8111-111111111119", name:"Another fixture skill", instructions:"Distinct skill marker" };
+      board.skills = [skill, sibling];
+      const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+      await page.clock.install({ time: new Date(syntheticDate) });
+      await page.goto(url);
+      await page.getByRole("navigation", {name:"Sections"}).getByRole("button", {name:"Integrations", exact:true}).click();
+      await page.locator("#section-panel").getByRole("button", {name:/Skills/}).click();
+      await shown(page.getByText(/In-place instruction editing is not available here/));
+      const row = page.locator(".tool-surface:visible .row").filter({has:page.getByText(skill.name,{exact:true})});
+      assert.equal(await row.getByRole("button",{name:"Edit",exact:true}).count(),0,"an edit control must not resubmit stored instructions");
+      const open = row.getByRole("button",{name:"View instructions",exact:true});
+      const dialog = page.getByRole("dialog",{name:skill.name,exact:true});
+      await open.click();
+      const close = dialog.getByRole("button",{name:"Close instructions",exact:true});
+      await focused(page,close);
+      const text = dialog.locator('pre[aria-label="Instructions for v1"]');
+      await shown(text); assert.equal(await text.textContent(), literal);
+      await shown(dialog.getByText("Version 1",{exact:true}));
+      await shown(dialog.getByText("Team",{exact:true}));
+      await shown(dialog.getByText("calc",{exact:true}));
+      await shown(dialog.getByText(/Stored labels do not establish effective access/));
+      assert.equal(await dialog.getByRole("button",{name:"not an action"}).count(),0);
+      assert.equal(await dialog.getByText("Distinct skill marker",{exact:true}).count(),0);
+      assert.equal(await dialog.getByRole("button").count(),1,"read-only dialog has no save or activation action");
+      await page.setViewportSize({width:320,height:850});
+      assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().right <= window.innerWidth + 1));
+      await page.setViewportSize({width:1280,height:850});
+      await page.keyboard.press("Escape");
+      await focused(page,open);
+      if (role === "owner") {
+        // A refreshed revision must not leave the old opened instructions on screen.
+        await open.click(); await shown(text);
+        skill.currentVersion = 2; skill.versions = 2; skill.instructions = "Updated synthetic instructions";
+        await page.clock.fastForward(5001);
+        await dialog.waitFor({state:"detached"});
+        await open.click();
+        await shown(dialog.getByText("Version 2",{exact:true}));
+        assert.equal(await dialog.locator("pre").textContent(),"Updated synthetic instructions");
+        assert.equal(await dialog.getByText(literal,{exact:true}).count(),0);
+        // Current-session loss clears the previously authorized loaded snapshot.
+        await page.route("**/api/board", async route => {
+          assert.equal(route.request().method(),"GET");
+          await route.fulfill({status:401,json:{code:"SIGN_IN_REQUIRED", providers:[], error:"Sign in."}});
+        });
+        await page.clock.fastForward(5001);
+        await shown(page.getByRole("heading",{name:"Sign in to Botcrew",exact:true}));
+        assert.equal(await dialog.count(),0);
+        assert.equal(await page.getByText("Updated synthetic instructions",{exact:true}).count(),0);
+      }
+      assert.deepEqual(requests, [], "viewing instructions cannot create a revision or activate a skill");
+    }
+  });
+
   await t.test("selected local reference documents are reviewed on demand and never fetched from their embedded links", async t => {
     const board = boardFixture();
     const skill = { id:"11111111-1111-4111-8111-111111111112", name:"Private handbook", scope:"org", description:"", instructions:"Use this reviewed shape.", status:"draft", currentVersion:1, versions:1, uses:0, toolGrants:[], referenceCount:0 };
