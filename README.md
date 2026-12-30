@@ -28,6 +28,8 @@ The illustration presents an example work sequence, not a live run, actual sched
 
 For a **fresh checkout** on your own Linux/macOS or WSL2 computer with a current Docker Engine (28+), Docker Compose 2.24.4+, Bash and OpenSSL. This example binds the app only to IPv4 loopback, preserves the database and uploaded files, and leaves the in-process routine clock, the durable queue worker and the native sandbox off. It requires no model key or identity provider. It is an anonymous local demo, **not** a production or shared-user deployment; do not forward the port or expose it to a network. Avoid configuring scheduled work in this demo.
 
+**Current verification limit:** the disposable CI checks pass for startup, readiness and data-volume preservation. The extended first-use check encountered a refusal when creating the first agent at the documented local URL ([#62](https://github.com/AnshRoshan/Botcrew/issues/62)). The complete browser journey is not yet verified. Do not expose the port or bypass the request checks to work around this.
+
 Check `docker context show` first: use your own local engine, not a remote/shared Docker host. From the repository root in a clean terminal, create a private local configuration and a new attachment directory outside the checkout. The generated project name separates this demo's database volume from existing stacks. Do not use this setup to modify an existing installation.
 
 ```bash
@@ -58,7 +60,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml \
   -f deploy/docker-compose.attachments.yml -f deploy/docker-compose.local.yml up -d --build --wait db app
 ```
 
-Open **http://127.0.0.1:3000**. Create a first agent and send a harmless message: with no model configured, you should see an explicit local-mode notice, not a provider-generated answer. The first build can take several minutes. If startup fails, inspect `docker compose` service status using the same three files and the same `.env`; do not remove the database volume or attachment directory to troubleshoot.
+Open **http://127.0.0.1:3000**. The intended first-use flow is to create a first agent and send a harmless message: with no model configured, the expected reply is an explicit local-mode notice, not a provider-generated answer. If the first action is refused, stop and consult the issue above. The first build can take several minutes. If startup fails, inspect `docker compose` service status using the same three files and the same `.env`; do not remove the database volume or attachment directory to troubleshoot.
 
 When finished, stop and remove this demo's containers and network without deleting its data (from the same checkout):
 
