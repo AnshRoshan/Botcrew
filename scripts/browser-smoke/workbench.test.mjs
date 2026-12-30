@@ -1407,6 +1407,52 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await noOverflow(page);
   });
 
+  await t.test("live tool labels distinguish reported outcomes without implying reply completion", async t => {
+    const channel = Promise.withResolvers();
+    const board = boardFixture();
+    board.agents[0].capabilities.toolLoop = true;
+    const { page, url, requests } = await openFixture(t, browser, appPort, 390, { board, onAction: (_, res, body) => {
+      assert.equal(body.action, "sendMessage");
+      assert.equal(body.agentId, "desk");
+      assert.equal(body.content, "Synthetic tool status question");
+      assert.equal(body.stream, true);
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      sendFrame(res, { type: "tool", name: "Fixture tool", status: "running" });
+      channel.resolve(res);
+    } });
+    await page.goto(url);
+    const composer = await activateSeat(page, "Desk");
+    await composer.fill("Synthetic tool status question");
+    await page.getByRole("button", { name: "Send message", exact: true }).press("Enter");
+    const res = await channel.promise;
+    t.after(() => res.end());
+    const live = page.locator(".entry-live");
+    const stop = page.locator(".composer").getByRole("button", { name: "Stop this reply", exact: true });
+    async function expectState(heading, card, waiting) {
+      await shown(live.locator(".entry-head").getByText(heading, { exact: true }));
+      await shown(live.locator(".consult-head").getByText(`Fixture tool · ${card}`, { exact: true }));
+      await shown(live.getByText(waiting, { exact: true }));
+      await shown(stop);
+    }
+    await expectState("tool running", "running", "Tool in progress…");
+    sendFrame(res, { type: "tool", name: "Fixture tool", status: "completed" });
+    await expectState("tool reported success", "reported success", "Tool reported success. Waiting for the model…");
+    sendFrame(res, { type: "tool", name: "Fixture tool", status: "failed" });
+    await expectState("tool reported failure", "failed or refused", "Tool failed or was refused. Waiting for the model…");
+    sendFrame(res, { type: "tool", name: "Fixture tool", status: ["completed"] });
+    await expectState("tool status unknown", "status unavailable", "Tool status is unavailable. Waiting for the model…");
+    sendFrame(res, { type: "tool", name: "Fixture tool", status: "running" });
+    await expectState("tool running", "running", "Tool in progress…");
+    sendFrame(res, { type: "tool", name: "Fixture tool" });
+    await expectState("tool status unknown", "status unavailable", "Tool status is unavailable. Waiting for the model…");
+    sendFrame(res, { type: "delta", text: "Synthetic answer text." });
+    await shown(live.getByText("Synthetic answer text.", { exact: true }));
+    assert.equal(await live.getByText("Tool status is unavailable. Waiting for the model…", { exact: true }).count(), 0);
+    await stop.press("Enter"); await stop.waitFor({ state: "detached" });
+    assert.equal(requests.length, 1);
+    await noOverflow(page);
+  });
+
   await t.test("routine starters fill local editable drafts and only confirmed Save creates a routine", async t => {
     const board = boardFixture({ twoSeats: true });
     const { page, url, requests } = await openFixture(t, browser, appPort, 390, { board, onAction: (_, res, body) => {

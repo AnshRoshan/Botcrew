@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { newDraftSession, resetDraftSession, composerScope, composerAddress } from "./composer-drafts.ts";
-import { newLiveTurn, liveTurnForConversation, liveTurnInSession, updateLiveTurn, invalidateTurnRequest, hasStoredPending, type TurnOrigin, type TurnRequest } from "./live-turn.ts";
+import { newLiveTurn, liveTurnForConversation, liveTurnInSession, updateLiveTurn, invalidateTurnRequest, hasStoredPending, liveToolStatusCopy, type TurnOrigin, type TurnRequest } from "./live-turn.ts";
 
 const scope = composerScope("workspace", { email: "fixture@example.invalid", role: "owner" });
 const epoch = resetDraftSession(newDraftSession(), scope);
@@ -73,4 +73,24 @@ test("a repeated prompt is echoed until a new stored user row arrives", () => {
   assert.equal(hasStoredPending(turn, [previous]), false);
   assert.equal(hasStoredPending(turn, [previous, { id: "new-assistant", role: "assistant", content: "repeat me" }]), false);
   assert.equal(hasStoredPending(turn, [previous, { id: "new-user", role: "user", content: "repeat me" }]), true);
+});
+
+test("live tool status labels describe the event and do not imply reply completion", () => {
+  assert.deepEqual(liveToolStatusCopy("running"), {
+    heading: "tool running", card: "running", waiting: "Tool in progress…"
+  });
+  assert.deepEqual(liveToolStatusCopy("completed"), {
+    heading: "tool reported success", card: "reported success",
+    waiting: "Tool reported success. Waiting for the model…"
+  });
+  assert.deepEqual(liveToolStatusCopy("failed"), {
+    heading: "tool reported failure", card: "failed or refused",
+    waiting: "Tool failed or was refused. Waiting for the model…"
+  });
+  for (const status of [undefined, null, "", "success", "COMPLETED", ["completed"], "synthetic unknown input"]) {
+    assert.deepEqual(liveToolStatusCopy(status), {
+      heading: "tool status unknown", card: "status unavailable",
+      waiting: "Tool status is unavailable. Waiting for the model…"
+    });
+  }
 });
