@@ -68,8 +68,7 @@ export function WorkspaceHistorySearch({ workspaceId }: { workspaceId: string })
       setSelected({ hit, text: r.text, nextOffset: r.nextOffset });
     });
   }
-  return <details className="conversation-search" onToggle={e => { if (!e.currentTarget.open) reset(""); }}>
-    <summary>Search across conversations</summary>
+  return <section aria-label="All conversations search">
     <p className="hint">Find words in saved seat and team messages in this workspace. Each page searches up to 64 messages, newest first.</p>
     <form className="history-search-form" onSubmit={e => { e.preventDefault(); if (q.trim().length >= 2) search(); }}>
       <div className="field"><label htmlFor={field}>Search workspace messages</label>
@@ -91,5 +90,5 @@ export function WorkspaceHistorySearch({ workspaceId }: { workspaceId: string })
       {selected.nextOffset !== null && <button type="button" className="ghost" disabled={busy}
         onClick={() => open(selected.hit, selected.nextOffset!)}>Read next portion</button>}
       <button type="button" className="ghost" onClick={() => setSelected(null)}>Close message</button></section>}
-  </details>;
+  </section>;
 }
