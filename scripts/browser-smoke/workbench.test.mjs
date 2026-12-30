@@ -95,7 +95,7 @@ async function openFixture(t, browser, appPort, width, { board = boardFixture(),
         return json(res, { ok: true, attachments: [attachment] });
       }
       // Only fetch built page assets from the isolated child; never proxy a real API.
-      if (req.method === "GET" && (pathname === "/" || pathname === "/favicon.ico" || pathname === "/icon.svg" || pathname === "/brand/crew-network.webp" || pathname.startsWith("/_next/static/"))) {
+      if (req.method === "GET" && (pathname === "/" || pathname === "/favicon.ico" || pathname === "/icon.svg" || pathname === "/manifest.webmanifest" || pathname === "/icon-192.png" || pathname === "/icon-512.png" || pathname === "/apple-touch-icon.png" || pathname === "/brand/crew-network.webp" || pathname.startsWith("/_next/static/"))) {
         const upstream = httpRequest({ host: originHost, port: appPort, path: req.url, method: "GET" }, response => {
           res.writeHead(response.statusCode, response.headers);
           response.pipe(res);
@@ -170,6 +170,32 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     args: ["--disable-background-networking", "--disable-dev-shm-usage"],
   });
   t.after(() => browser.close());
+
+  await t.test("built Workbench exposes the install manifest and local icons", async t => {
+    const { page, url } = await openFixture(t, browser, appPort, 390);
+    await page.goto(url);
+    const href = await page.locator('head link[rel="manifest"]').getAttribute("href");
+    assert.equal(href, "/manifest.webmanifest");
+    const apple = await page.locator('head link[rel="apple-touch-icon"]').getAttribute("href");
+    assert.equal(apple, "/apple-touch-icon.png");
+    const response = await page.request.get(new URL(href, url).href);
+    assert.ok(response.ok(), "manifest is served by the built app");
+    assert.match(response.headers()["content-type"], /(?:manifest\+json|application\/json)/i);
+    const manifest = await response.json();
+    assert.equal(manifest.start_url, "/");
+    assert.equal(manifest.display, "standalone");
+    for (const [path, size] of [["/icon-192.png", 192], ["/icon-512.png", 512], [apple, 180]]) {
+      if (path !== apple) assert.ok(manifest.icons.some(icon =>
+        icon.src === path && icon.sizes === `${size}x${size}` && icon.type === "image/png"));
+      const image = await page.request.get(new URL(path, url).href);
+      assert.ok(image.ok(), `${path} is served by the built app`);
+      assert.match(image.headers()["content-type"], /^image\/png\b/);
+      const bytes = await image.body();
+      assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+      assert.equal(bytes.readUInt32BE(16), size);
+      assert.equal(bytes.readUInt32BE(20), size);
+    }
+  });
 
   for (const width of [320, 390, 1280]) {
     await t.test(`the workspace directory opens a conversation by keyboard at ${width}px`, async t => {

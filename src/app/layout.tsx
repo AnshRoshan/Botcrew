@@ -11,7 +11,8 @@ const monoFont = localFont({ src: "./fonts/jetbrainsmono.woff2", variable: "--fo
 export const metadata: Metadata = {
   title: "Botcrew — Your AI workspace",
   description: "Your agents, automations, and ideas in motion — running around the clock. The workspace built for getting things done.",
-  icons: { icon: "/icon.svg" },
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg", apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
 };
 
 export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark", width: "device-width", initialScale: 1 };
