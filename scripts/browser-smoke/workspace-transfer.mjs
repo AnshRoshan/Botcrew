@@ -18,6 +18,18 @@ export async function assertWorkspaceTransfer(page, url, board, owner) {
   await page.goto(url);
   await page.locator(".workbench").waitFor();
   await clickVisible(settings);
+  const workspaceTab = page.locator("#section-panel").getByRole("button", { name: /^Workspace(?:\s|$)/ });
+  // Opening a section in compact mode intentionally opens its modal drawer
+  // and makes the underlying sheet inert. A programmatic setInputFiles can
+  // still stage a file there; a keyboard user cannot interact until choosing
+  // the destination. Exercise that real navigation before the file picker.
+  await clickVisible(workspaceTab);
+  const main = page.locator("#workspace-main");
+  async function waitForInteractiveSheet() {
+    await page.waitForFunction(() => document.querySelector("#workspace-main")?.inert === false);
+    assert.equal(await main.getAttribute("inert"), null);
+  }
+  await waitForInteractiveSheet();
   const group = page.getByRole("region", { name: "Export and restore" });
   const file = group.getByLabel("Choose a full JSON export");
   const create = group.getByRole("button", { name: "Create paused workspace" });
@@ -41,7 +53,9 @@ export async function assertWorkspaceTransfer(page, url, board, owner) {
   assert.equal(await create.isEnabled(), true);
   assert.deepEqual(imports, [], "choosing a file is local and does not validate or create anything");
   assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "long file name must wrap within its settings region");
-  await clear.press("Enter");
+  await clear.focus();
+  assert.ok(await clear.evaluate(el => document.activeElement === el), "Clear selection is keyboard reachable");
+  await page.keyboard.press("Enter");
   await group.getByText("Selection cleared. No file was sent.").waitFor();
   assert.ok(await file.evaluate(el => document.activeElement === el));
   assert.equal(await create.count(), 0);
@@ -52,13 +66,16 @@ export async function assertWorkspaceTransfer(page, url, board, owner) {
   assert.equal(await create.count(), 0, "invalid replacement must not keep the older file actionable");
   await file.setInputFiles(data);
   await clickVisible(page.getByRole("button", { name: /Models & usage/ }));
-  await clickVisible(page.locator("#section-panel").getByRole("button", { name: /^Workspace(?:\s|$)/ }));
+  await clickVisible(workspaceTab);
+  await waitForInteractiveSheet();
   await group.waitFor();
   assert.equal(await create.count(), 0, "leaving Workspace settings discards a selection");
   assert.deepEqual(imports, []);
 
   await file.setInputFiles(data);
-  await create.press("Enter");
+  await create.focus();
+  assert.ok(await create.evaluate(el => document.activeElement === el), "Create paused workspace is keyboard reachable");
+  await page.keyboard.press("Enter");
   await page.getByText("Synthetic refusal; no workspace created.", { exact: true }).waitFor();
   assert.deepEqual(imports, [{ method: "POST", workspace: board.workspace.id, text: bytes }]);
   assert.equal(await create.count(), 0, "a refused or uncertain attempt is never automatically replayed");
