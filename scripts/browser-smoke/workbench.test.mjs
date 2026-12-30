@@ -233,6 +233,40 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.equal(requests.length, 0);
   });
 
+  for (const width of [320,1280]) {
+    await t.test(`opening and retry reserve a non-interactive shell at ${width}px`, async t => {
+      const board = boardFixture();
+      const {page,url,requests} = await openFixture(t,browser,appPort,width,{board});
+      let reads = 0, release;
+      await page.route("**/api/board", async route => {
+        if (route.request().method() !== "GET") return route.continue();
+        reads++;
+        if (reads > 2) return route.fulfill({json:board});
+        await new Promise(resolve => { release = resolve; });
+        if (reads === 1) await route.fulfill({status:503,json:{error:"synthetic unavailable"}});
+        else await route.fulfill({json:board});
+      });
+      await page.emulateMedia({reducedMotion:"reduce"});
+      await page.goto(url);
+      const opening = page.getByRole("status").filter({hasText:"Opening your workspace"});
+      await shown(opening); assert.equal(await page.getByRole("button").count(),0); await noOverflow(page);
+      const mainBefore = await page.getByRole("main").boundingBox(); assert.ok(mainBefore);
+      for (let i=0;!release && i<200;i++) await delay(20);
+      assert.ok(release,"opening board request started");
+      release(); release = undefined;
+      await shown(page.getByRole("heading",{name:"Botcrew could not open"}));
+      await shown(page.getByRole("alert"));
+      await page.getByRole("button",{name:"Try again"}).click();
+      await shown(opening); assert.equal(await page.getByRole("button").count(),0);
+      for (let i=0;!release && i<200;i++) await delay(20);
+      assert.ok(release,"retry board request started");
+      release(); await shown(page.getByRole("navigation",{name:"Sections"}));
+      const mainAfter = await page.getByRole("main").boundingBox(); assert.ok(mainAfter);
+      assert.ok(Math.abs(mainBefore.x-mainAfter.x)<=1 && Math.abs(mainBefore.width-mainAfter.width)<=1,"opening shell preserves main column geometry");
+      assert.equal(reads,2); assert.equal(requests.length,0); await noOverflow(page);
+    });
+  }
+
   for (const width of [320, 390, 1280]) {
     await t.test(`the workspace directory opens a conversation by keyboard at ${width}px`, async t => {
       const { page, url } = await openFixture(t, browser, appPort, width, { board: boardFixture() });

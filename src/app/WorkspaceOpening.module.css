@@ -1,0 +1,23 @@
+/* Use the established shell and its responsive breakpoints. No fake controls, shimmer,
+   remote assets, or dynamic data before the authenticated board has arrived. */
+.opening .block {
+  background: var(--rule);
+  border-radius: var(--r-sm);
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.opening .square { width: 17px; height: 17px; }
+.opening .railText { width: 58px; height: 10px; }
+.opening .panelTitle { width: 92px; height: 18px; }
+.opening .panelItems { padding: 0 18px; display: grid; gap: 20px; min-width: 0; }
+.opening .panelRow { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.opening .panelText { width: 105px; height: 10px; }
+.opening .status { margin: 0; font-size: 14px; color: var(--ink-2); }
+.opening .content { padding: clamp(16px, 3vw, 36px) var(--gutter); }
+.opening .heading { width: 45%; height: 22px; }
+.opening .line { width: 70%; height: 12px; margin-top: 13px; }
+.opening .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; margin-top: 26px; min-width: 0; }
+.opening .card { min-height: 112px; }
+@media (max-width: 860px) {
+  .opening .railText { width: 28px; height: 9px; }
+}
