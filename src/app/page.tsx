@@ -1380,35 +1380,29 @@ export default function Workbench() {
 
   return <ReadOnlyWorkspace.Provider value={writeBlocked}><ApprovalFocusBoundary scope={JSON.stringify([data.workspace.id, data.identity.signedIn?.role, pane, agentId, channelId, activity])} approvals={data.approvals}><div className={`workbench ${activity ? "show-activity" : ""} ${panelOpen ? "" : "panel-closed"} ${drawerVisible ? "mpanel" : ""}`} data-section={section} style={{ ["--sec" as string]: sectionColor(section) }}>
     {!drawerVisible && !modalOpen && !activity && <a className="skip-to-workspace" href="#workspace-main" onClick={event => { event.preventDefault(); sheetRef.current?.focus({ preventScroll: true }); }}>Skip to workspace content</a>}
-    <nav className="iconrail" aria-label="Sections" onFocusCapture={event => {
-      if (!compactPanel) return;
-      const button = event.target.closest("button");
-      if (!button) return;
-      const dock = event.currentTarget, frame = dock.getBoundingClientRect(), item = button.getBoundingClientRect();
-      if (item.right > frame.right - 2) dock.scrollLeft += item.right - frame.right + 2;
-      else if (item.left < frame.left + 2) dock.scrollLeft -= frame.left + 2 - item.left;
-    }}>
-      <button className="rail-logo" title={`Botcrew · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><Image src="/icon.svg" width={29} height={29} alt="" unoptimized /><span>Botcrew</span></button>
+    <nav className="iconrail" aria-label="Sections">
+      <button type="button" className="rail-logo" aria-label="Botcrew overview" title={`Botcrew · ${data.workspace.name}`} onClick={() => { setPane("overview"); setPanelOpen(true); setRail(false); }}><Image src="/icon.svg" width={29} height={29} alt="" unoptimized /><span>Botcrew</span></button>
+      <div className="rail-context"><span>Workspace</span><b title={data.workspace.name}>{data.workspace.name}</b></div>
       <div className="rail-items">
-        {railItems.map(item => <button key={item.id} className={`rail-btn ${section === item.id ? "on" : ""}`} style={{ ["--sec" as string]: sectionColor(item.id) }} title={item.label} aria-label={item.label} aria-current={section === item.id ? "page" : undefined} onClick={e => goSection(item.id, e.currentTarget)}>
-          <item.icon size={19} strokeWidth={1.8} />
-          <span className="rail-label">{item.label.split(" ")[0]}</span>
-          {item.badge ? <i className="rail-badge">{item.badge}</i> : null}
+        {railItems.map(item => <button type="button" key={item.id} className={`rail-btn ${section === item.id ? "on" : ""}`} style={{ ["--sec" as string]: sectionColor(item.id) }} title={item.label} aria-label={item.label} aria-describedby={item.badge ? "nav-pending-approvals" : undefined} aria-current={section === item.id ? "page" : undefined} onClick={e => goSection(item.id, e.currentTarget)}>
+          <item.icon size={19} strokeWidth={1.8} aria-hidden="true" />
+          <span className="rail-label">{item.label}</span>
+          {item.badge ? <><i className="rail-badge" aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}</i><span id="nav-pending-approvals" hidden>{item.badge} pending {item.badge === 1 ? "approval" : "approvals"}</span></> : null}
         </button>)}
       </div>
       <div className="rail-foot">
-        <button className={`rail-btn ${activity ? "on" : ""}`} title={activity ? "Hide the activity record" : "Show the activity record"} aria-label="Activity record" aria-pressed={activity} onClick={() => { setActivity(a => !a); setRail(false); }}><Activity size={18} strokeWidth={1.8} /></button>
-        <button ref={panelToggleRef} className="rail-btn" title={panelVisible ? "Hide the section panel" : "Show the section panel"} aria-label="Toggle section panel" aria-controls="section-panel" aria-expanded={panelVisible} onClick={e => {
+        <button type="button" className={`rail-btn ${activity ? "on" : ""}`} title={activity ? "Hide the activity record" : "Show the activity record"} aria-label="Activity record" aria-pressed={activity} onClick={() => { setActivity(a => !a); setRail(false); }}><Activity size={18} strokeWidth={1.8} aria-hidden="true" /><span className="rail-label">Activity</span></button>
+        <button type="button" ref={panelToggleRef} className="rail-btn" title={panelVisible ? "Hide the section panel" : "Show the section panel"} aria-label="Toggle section panel" aria-controls="section-panel" aria-expanded={panelVisible} onClick={e => {
           if (compactPanel) { if (rail) closeDrawer(); else openDrawer(e.currentTarget); }
           else setPanelOpen(o => !o);
-        }}>{panelVisible ? <PanelLeftClose size={18} strokeWidth={1.8} /> : <PanelLeftOpen size={18} strokeWidth={1.8} />}</button>
-        <button className="rail-status" title={data.modelConfigured ? "Model provider configured" : "No model provider configured"} onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}><span className={`pulse ${data.modelConfigured ? "on" : ""}`} /></button>
+        }}>{panelVisible ? <PanelLeftClose size={18} strokeWidth={1.8} aria-hidden="true" /> : <PanelLeftOpen size={18} strokeWidth={1.8} aria-hidden="true" />}<span className="rail-label">Panel</span></button>
+        <button type="button" className="rail-btn rail-status" title={data.modelConfigured ? "Model provider configured" : "No model provider configured"} aria-label={`Model setup: ${data.modelConfigured ? "provider configured" : "no provider configured"}`} onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}><span className="rail-model-icon" aria-hidden="true"><Cpu size={18} strokeWidth={1.8} /><i data-configured={data.modelConfigured} /></span><span className="rail-label">Model setup</span></button>
       </div>
     </nav>
 
     <aside id="section-panel" className={`sidepanel ${drawerVisible ? "open" : ""}`} aria-label={`${panelTitle} panel`} inert={!panelVisible || undefined}>
       <div className="sp-head">
-        <div className="sp-title"><h2>{panelTitle}</h2></div>
+        <div className="sp-title"><span className="compact-workspace-name" title={data.workspace.name}>{data.workspace.name}</span><h2>{panelTitle}</h2></div>
         {(section === "agents" || section === "org" || section === "scheduler" || section === "research") && <button disabled={writeBlocked} className="sp-icon" title={section === "agents" ? "New agent" : section === "org" ? "New team" : section === "research" ? "New project" : "New routine"} aria-label="Create new" onClick={() => {
           if (section === "agents") setDialog("agent");
           else if (section === "org") setDialog("team");
