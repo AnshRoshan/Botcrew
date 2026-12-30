@@ -2373,7 +2373,7 @@ export default function Workbench() {
               <span className="row-main"><strong>{s.name}</strong><span>{s.scope} · v{s.currentVersion} · {s.versions} version(s) · grants: {s.toolGrants.join(", ") || "none"}</span><span className="row-when">{s.description || s.instructions.slice(0, 120)}</span></span>
               <span className="row-side"><span className={`chip ${s.status === "active" ? "ran" : s.status === "draft" ? "waiting" : "idle"}`}><i />{s.status === "draft" ? "draft · under review" : s.status}{s.uses > 0 ? ` · used ${s.uses}×` : ""}</span></span>
               <div className="row-actions">
-                {toolsTab === "skills" && scope === draftScope && <SkillHistoryPanel key={JSON.stringify(["history", draftScope, draftGeneration, data.identity.signedIn?.role, s.id, s.currentVersion, s.status])} workspace={data.workspace.id} skill={s.id} />}
+                {toolsTab === "skills" && scope === draftScope && <SkillHistoryPanel key={JSON.stringify(["history", draftScope, draftGeneration, data.identity.signedIn?.role, s.id, s.currentVersion, s.status])} workspace={data.workspace.id} skill={s.id} name={s.name} />}
                 {s.status === "draft" && <details key={s.currentVersion}>
                   <summary>Review draft v{s.currentVersion}</summary>
                   <p>{s.description}</p>
