@@ -15,6 +15,23 @@ export function mergeEarlierMessages<T extends { id: string }>(current: readonly
   return [...unique, ...current];
 }
 
+/** Memory proposals have their own panel above the seat thread. Group only the
+ * messages that actually render in the conversation, while preserving their order.
+ * Use the local calendar date (including the year) as the key, not its display label. */
+export function seatConversationTimeline<T extends { kind: string; createdAt: string }>(
+  messages: readonly T[], labelDay: (timestamp: string) => string,
+): { message: T; heading: string | null }[] {
+  const rows: { message: T; heading: string | null }[] = [];
+  let previousDay: string | undefined;
+  for (const message of messages) {
+    if (message.kind === "memory_proposal") continue;
+    const day = new Date(message.createdAt).toDateString();
+    rows.push({ message, heading: day === previousDay ? null : labelDay(message.createdAt) });
+    previousDay = day;
+  }
+  return rows;
+}
+
 /** Plain Enter sends; Shift+Enter makes a new line. Enter confirming IME composition never sends.
  * Legacy key code 229 covers keyboards where the native composition flag is already cleared. */
 export function submitComposerOnEnter(event: {

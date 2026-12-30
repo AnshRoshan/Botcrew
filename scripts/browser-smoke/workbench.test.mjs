@@ -1063,6 +1063,30 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     });
   }
 
+  await t.test("seat chronology renders one heading per visible day, ignoring memory proposal rows", async t => {
+    const board = boardFixture();
+    const row = (id, content, createdAt, kind = "message") => ({
+      ...message(id, content, { agentId: "desk", teamId: null }), createdAt, kind,
+    });
+    board.messages.push(
+      row("day1-a", "Morning note.", "2026-01-01T09:00:00Z"),
+      row("day1-proposal", "Hidden proposal.", "2026-01-01T10:00:00Z", "memory_proposal"),
+      row("day1-b", "Afternoon note.", "2026-01-01T12:00:00Z"),
+      row("day2-proposal", "Hidden only day.", "2026-01-02T10:00:00Z", "memory_proposal"),
+      row("day3-a", "First recent reply.", "2026-01-03T10:00:00Z"),
+      row("day3-b", "Second recent reply.", "2026-01-03T11:00:00Z"),
+    );
+    const { page, url, requests } = await openFixture(t, browser, appPort, 390, { board });
+    await page.goto(url);
+    await activateSeat(page, "Desk");
+    await shown(page.getByText("Second recent reply.", { exact: true }));
+    assert.deepEqual(await page.locator(".thread .rule-day > span").allTextContents(),
+      ["Thursday, Jan 1", "Saturday, Jan 3"]);
+    assert.deepEqual(await page.locator(".thread .entry-text").allTextContents(),
+      ["Morning note.", "Afternoon note.", "First recent reply.", "Second recent reply."]);
+    assert.deepEqual(requests, []);
+  });
+
   await t.test("chat drafts reflow across seats and narrow screens without sending", async t => {
     const board = boardFixture({ twoSeats: true });
     board.messages.push(message("reply-layout", "An earlier reply.", { agentId: "desk", teamId: null }));
