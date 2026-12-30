@@ -1464,8 +1464,18 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     );
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
     await page.goto(url);
-    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Agents", exact: true }).click();
-    await page.getByRole("button", { name: "Open the Fixture Team channel" }).click();
+    // Existing history may open directly on the touched seat. Clicking the active
+    // Agents rail item then collapses its panel rather than navigating.
+    const rail = page.getByRole("navigation", { name: "Sections" });
+    const agents = rail.getByRole("button", { name: "Agents", exact: true });
+    await shown(agents);
+    if (await agents.getAttribute("aria-current") !== "page") await agents.click();
+    await shown(agents.and(page.locator('[aria-current="page"]')));
+    const panel = rail.getByRole("button", { name: "Toggle section panel", exact: true });
+    if (await panel.getAttribute("aria-expanded") !== "true") await panel.click();
+    const channel = page.locator("#section-panel").getByRole("button", { name: "Open the Fixture Team channel", exact: true });
+    await shown(channel);
+    await channel.click();
     await shown(page.getByText("After midnight.", { exact: true }));
     const year = await page.evaluate(() => new Date().getFullYear());
     const display = (label, dateYear) => year === dateYear ? label : `${label}, ${dateYear}`;
