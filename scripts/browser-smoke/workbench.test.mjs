@@ -544,6 +544,16 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       { ...terminal, id: "skip", title: "Fixture eval skipped", status: "FAILED" },
       { ...terminal, id: "mismatch", title: "Fixture eval mismatch" },
       { ...terminal, id: "poll", title: "Fixture pending refresh", status: "RUNNING", completedAt: null },
+      { ...terminal, id: "example", title: "Fixture sample run", summary: "Sample run: Illustrative record" },
+    ];
+    const step = { runId: "eval-pass", detail: "Synthetic record", createdAt: syntheticDate };
+    board.steps = [
+      { ...step, id:"s-completed", title:"Recorded admission", status:"COMPLETED" },
+      { ...step, id:"s-refused", title:"Recorded refusal", status:"FAILED", detail:"Skipped work: " + "x".repeat(500) },
+      { ...step, id:"s-cancelled", title:"Person recorded cancellation", status:"CANCELLED" },
+      { ...step, id:"s-legacy", title:"Older step without status" },
+      { ...step, id:"s-unclassified", title:"Unclassified step", status:"UNRECOGNIZED_FIXTURE" },
+      { ...step, id:"s-other", runId:"example", title:"Illustrative step", status:"COMPLETED" },
     ];
     const evidence = { taskId: "synthetic-task", agentId: "desk", status: "PASS", score: 1, detail: "Synthetic verdict", durationMs: 1, createdAt: syntheticDate };
     board.evals.results = [
@@ -566,16 +576,38 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     }
     for (const [title, label] of [["Fixture without evidence", "Verification unknown"], ["Fixture eval skipped", "Recorded eval skipped"], ["Fixture eval mismatch", "Verification unknown"]]) {
       const dialog = await inspect(title, label);
+      await shown(dialog.getByText(/No matching steps in this recent history/));
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await dialog.waitFor({ state: "detached" });
     }
+    const sample = await inspect("Fixture sample run", "Verification unknown");
+    const sampleSteps = sample.getByRole("region", {name:"Recent recorded steps"});
+    await shown(sampleSteps.getByText("Sample record", {exact:true}));
+    assert.equal(await sampleSteps.getByText("Recorded: completed", {exact:true}).count(),0);
+    await sample.getByRole("button", {name:"Close", exact:true}).click();
+    await sample.waitFor({state:"detached"});
     const current = await inspect("Fixture eval pass", "Recorded eval passed");
+    const steps = current.getByRole("region", {name:"Recent recorded steps"});
+    await shown(steps.getByText("5 shown", {exact:true}));
+    await shown(steps.getByText("Recorded: failed", {exact:true}));
+    await shown(steps.getByText("Recorded: completed", {exact:true}));
+    await shown(steps.getByText("Recorded: cancelled", {exact:true}));
+    assert.equal(await steps.getByText("Recorded status unavailable", {exact:true}).count(),2);
+    assert.equal(await steps.getByText("Illustrative step", {exact:true}).count(),0);
+    assert.equal(await steps.getByText("UNRECOGNIZED_FIXTURE", {exact:true}).count(),0);
+    await shown(steps.getByText(/not independent verification of the work/));
+    await page.setViewportSize({width:320,height:850});
+    assert.ok(await steps.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "step log wraps long detail at 320px");
+    await page.setViewportSize({width:1280,height:850});
     await shown(current.getByText(/does not establish independent verification/));
     // Remove the row from the next bounded board response while the original dialog stays open.
     board.runs = board.runs.filter(r => r.id !== "eval-pass");
+    board.steps = board.steps.filter(s => s.runId !== "eval-pass");
     await page.clock.fastForward(5001);
     await shown(current.getByText("Verification unknown", { exact: true }));
     assert.equal(await current.getByText("Recorded eval passed", { exact: true }).count(), 0);
+    await shown(steps.getByText(/No matching steps in this recent history/));
+    assert.equal(await steps.getByText("Recorded: completed", {exact:true}).count(),0);
     assert.deepEqual(requests, [], "inspecting recorded evidence cannot mutate state or run a model");
   });
 

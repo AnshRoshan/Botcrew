@@ -31,6 +31,7 @@ import { WorkspaceTransfer } from "./WorkspaceTransfer";
 import { AutomationTabs } from "./AutomationTabs";
 import automationStyles from "./AutomationStudio.module.css";
 import { RunHistoryReview } from "./RunHistoryReview";
+import { RecordedRunSteps, type RecordedStep } from "./RecordedRunSteps";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { ComposerAction } from "./ComposerAction";
 import { ComposerDraftField } from "./ComposerDraftField";
@@ -69,7 +70,7 @@ type Message = { id: string; agentId: string | null; teamId: string | null; role
 const EMPTY_LIVE_POSTS: Message[] = [];
 type Routine = { id: string; agentId: string; name: string; description: string; schedule: string; timezone: string; enabled: boolean; lastRunAt: string | null; nextRunAt: string | null; lastStatus: string | null; failStreak: number };
 type Run = { queueOwnership?: "unlinked" | "lease-recorded" | "unconfirmed"; longRunning?: boolean; id: string; agentId: string; routineId: string | null; agentVersionId: string | null; title: string; status: string; summary: string; initiator: string; startedAt: string; completedAt: string | null };
-type Step = { id: string; runId: string; title: string; detail: string; createdAt: string };
+type Step = RecordedStep;
 type Approval = { id: string; agentId: string; title: string; detail: string; status: string; createdAt: string };
 type Profile = { name: string; label: string; model: string; configured: boolean; builtIn: boolean; modelPinned?: boolean; maxContextTokens: number };
 type ModelSelection = { name: string; model: string; auto: boolean; served: boolean; checkedAt: number; suggestion?: string };
@@ -2710,7 +2711,7 @@ export default function Workbench() {
         {data.runs.some(r => r.id === dialog.id && r.status === "RUNNING" && r.queueOwnership === "lease-recorded") && <p className="hint">The linked queue attempt has a current recorded lease. This is not proof of progress or delivery.</p>}
         {data.runs.some(r => r.id === dialog.id && r.status === "RUNNING" && r.queueOwnership === "unconfirmed") && <p className="hint">The original queue attempt has no matching current lease. Its outcome is uncertain; inspect the recorded steps before taking action.</p>}
         {data.runs.some(r => r.id === dialog.id && r.longRunning) && <p className="hint">This run has been recorded as running for at least 15 minutes. Its age does not confirm progress, failure, or external effects. Inspect recorded steps and queue activity before deciding whether to stop it; never replay solely because it is old.</p>}
-        <div className="rows">{data.steps.filter(s => s.runId === dialog.id).map(s => <div className="row" key={s.id}><span className="row-face"><Check size={14} /></span><span className="row-main"><strong>{s.title}</strong><span>{s.detail}</span></span><span className="row-side"><time className="mono">{clock(s.createdAt)}</time></span></div>)}{!data.steps.some(s => s.runId === dialog.id) && <div className="row"><span className="row-main"><span>No steps recorded.</span></span></div>}</div>
+        <RecordedRunSteps steps={data.steps.filter(s => s.runId === dialog.id)} sample={isSample(dialog)} />
         {data.steps.some(s => s.runId === dialog.id) && <div className="dialog-actions"><button className="ghost" disabled={writeBlocked || busy} onClick={async () => { const visit = dialogVisit.current; if (await act("draftSkillFromRun", { runId: dialog.id }, "Skill drafted from this run — review it in Integrations › Skills") && dialogVisit.current === visit) setDialog(null); }}><BookOpen size={14} />Draft skill from this run</button></div>}
         {["FAILED", "TIMED_OUT"].includes(dialog.status) && <div className="dialog-actions" style={{ width: "100%", flexDirection: "column", alignItems: "stretch" }}>
           <div className="field"><label htmlFor="promote-expected">Promote this failure into the suite — the answer must never contain</label><input disabled={writeBlocked} id="promote-expected" maxLength={500} placeholder="the fragment that would prove this was wrong" value={promoteExpected} onChange={e => setPromoteExpected(e.target.value)} /></div>
