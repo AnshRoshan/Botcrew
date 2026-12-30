@@ -304,25 +304,59 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await shown(sheet.getByRole("textbox", { name: "Message Desk", exact: true }));
       assert.equal(await page.locator(".workbench").evaluate(el => getComputedStyle(el).backgroundColor), "rgb(0, 0, 0)");
       await noOverflow(page);
+      const utilities = nav.locator(".rail-foot button");
+      assert.equal(await utilities.count(), 3);
+      assert.deepEqual(await utilities.locator(".rail-label").allTextContents(), ["Activity", "Panel", "Model setup"]);
+      await shown(nav.getByRole("button", { name: "Model setup: no provider configured", exact: true }));
       if (width < 400) {
         const [surface, dock] = await Promise.all([sheet.boundingBox(), nav.boundingBox()]);
         assert.ok(surface.width >= width - 1, "the phone retains its full conversation width");
         assert.ok(dock.y >= surface.y + surface.height - 1, "section controls remain below the work surface");
-        await overview.focus();
-        const sections = nav.locator(".rail-items .rail-btn");
-        for (const el of await sections.all()) {
-          const rect = await el.boundingBox();
-          assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, "every primary section is fully visible");
+        const controls = nav.locator(".rail-items button, .rail-foot button");
+        assert.equal(await controls.count(), 10);
+        for (const control of await controls.all()) {
+          const rect = await control.boundingBox();
+          assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width + 1 && rect.y >= dock.y && rect.y + rect.height <= dock.y + dock.height + 1,
+            "all ten primary and utility controls are fully visible without panning");
+          assert.ok(rect.width >= 44 && rect.height >= 44, "tap targets fit fingers on compact screens");
+          const label = control.locator(".rail-label");
+          assert.ok(await label.isVisible());
+          assert.ok(await label.evaluate(el => parseFloat(getComputedStyle(el).fontSize)) >= 10,
+            "nav labels no longer shrink below ten CSS pixels on the narrowest fixture");
+          assert.ok(await label.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "label fits its cell");
         }
+        await overview.focus();
         for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
         await focused(page, nav.getByRole("button", { name: "Settings", exact: true }));
         await page.keyboard.press("Tab");
-        const utility = nav.getByRole("button", { name: "Activity record", exact: true });
-        await focused(page, utility);
-        const rect = await utility.boundingBox();
-        assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1, "keyboard focus reveals offscreen utilities");
-
+        await focused(page, nav.getByRole("button", { name: "Activity record", exact: true }));
+        await page.keyboard.press("Tab");
+        const panel = nav.getByRole("button", { name: "Toggle section panel", exact: true });
+        await focused(page, panel);
+        await page.keyboard.press("Enter");
+        await shown(page.locator("#section-panel.open .compact-workspace-name").filter({hasText: "Synthetic workspace"}));
+        for (const overlay of [page.locator("#section-panel.open"), page.getByRole("button", {name: "Close section panel", exact: true})]) {
+          const bounds = await overlay.boundingBox();
+          assert.ok(bounds && Math.abs(bounds.y + bounds.height - dock.y) <= 1,
+            `overlay meets dock without covering it or exposing a gap (overlay bottom: ${bounds ? bounds.y + bounds.height : "unavailable"}, dock top: ${dock.y})`);
+        }
+        for (const control of await controls.all()) {
+          assert.equal(await control.evaluate(el => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          }), true, "every dock control receives pointer input while the drawer is open");
+        }
+        await page.keyboard.press("Escape");
+        await focused(page, panel);
+        assert.equal(await nav.evaluate(el => el.scrollLeft), 0, "no horizontal navigation pan required");
+      } else {
+        await shown(nav.getByText("Synthetic workspace", { exact: true }));
+        await shown(nav.getByRole("button", { name: "Botcrew overview", exact: true }));
       }
+      await nav.getByRole("button", {name: "Model setup: no provider configured", exact: true}).click();
+      await shown(sheet.getByRole("heading", {name: "Model providers", exact: true}));
+      assert.equal(await nav.getByRole("button", {name: "Settings", exact: true}).getAttribute("aria-current"), "page");
+      await noOverflow(page);
     });
   }
 

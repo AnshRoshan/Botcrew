@@ -12,19 +12,40 @@
 }
 .skip-to-workspace { position: fixed; z-index: 54; inset-block-start: 8px; inset-inline-start: 8px; padding: 9px 13px; background: var(--studio-moss); color: var(--on-azure); border-radius: 5px; font-weight: 700; text-decoration: underline; transform: translateY(calc(-100% - 16px)); }
 .skip-to-workspace:focus { transform: none; }
-.workbench .iconrail { padding: 20px 9px 12px; gap: 15px; background: var(--studio-deep); border-right: 1px solid var(--rule); }
-.workbench .rail-logo { display: flex; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; height: 35px; padding-left: 8px; margin: 0 0 9px; background: transparent; box-shadow: none; border: 0; color: var(--studio-moss); transform: none; }
+/* The primary destinations form one index; persistent utilities sit under the rule.
+   Workspace identity comes from the current board, not an extra switcher or account menu. */
+.workbench .iconrail { padding: 16px 8px 10px; gap: 10px; min-width: 0; background: var(--studio-deep); border-right: 1px solid var(--rule); }
+.workbench .rail-logo { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; min-height: 36px; padding-left: 7px; margin: 0; background: transparent; box-shadow: none; border: 0; color: var(--studio-moss); transform: none; }
 .rail-logo span { font-family: var(--studio-serif); font-size: 26px; line-height: 1; color: var(--ink); letter-spacing: -.065em; }
-.workbench .rail-items { align-items: stretch; gap: 3px; }
-.workbench .rail-btn { flex-direction: row; justify-content: flex-start; width: 100%; min-height: 40px; gap: 9px; padding: 9px 8px; border: 0; border-radius: 5px; box-shadow: none; color: var(--ink-2); }
-.workbench .rail-label { font-size: 12px; font-weight: 540; letter-spacing: -.01em; }
-.workbench .rail-btn svg { width: 17px; height: 17px; color: inherit; filter: none; }
+.rail-context { flex: none; width: 100%; padding: 5px 7px 10px; border-bottom: 1px solid var(--rule); }
+.rail-context span, .compact-workspace-name { display: block; font-size: .625rem; font-weight: 650; line-height: 1.25; color: var(--ink-3); letter-spacing: .06em; }
+.rail-context b, .compact-workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-context b { display: block; margin-top: 3px; font-size: .8125rem; line-height: 1.35; font-weight: 600; color: var(--ink); }
+.compact-workspace-name { display: none; }
+.workbench .rail-items { min-height: 0; align-items: stretch; gap: 3px; }
+.workbench .rail-btn { display: flex; flex: none; flex-direction: row; justify-content: flex-start; width: 100%; min-height: 40px; gap: 8px; padding: 7px; border: 0; border-radius: 5px; box-shadow: none; color: var(--ink-2); }
+.workbench .rail-label { font-size: .8125rem; font-weight: 540; line-height: 1.25; letter-spacing: -.01em; }
+.workbench .rail-btn svg { flex: none; width: 17px; height: 17px; color: inherit; filter: none; }
 .workbench .rail-btn:hover { color: var(--ink); background: var(--raised); }
 .workbench .rail-btn.on { background: var(--azure-wash); color: var(--azure-bright); box-shadow: inset 2px 0 var(--studio-moss); }
+.workbench .rail-btn.on .rail-label { font-weight: 700; }
 .workbench .rail-btn.on::before { display: none; }
-.workbench .rail-badge { position: static; margin-left: auto; }
-.workbench .rail-foot { flex-direction: row; flex-wrap: wrap; gap: 0; justify-content: space-around; border-top: 1px solid var(--rule); padding-top: 6px; }
-.workbench .rail-foot .rail-btn { width: 37px; min-height: 38px; justify-content: center; }
+.workbench .rail-btn:focus-visible, .workbench .rail-logo:focus-visible { outline: 2px solid var(--azure-bright); outline-offset: -2px; }
+.workbench .rail-badge { position: static; margin-left: auto; min-width: 14px; padding: 0 3px; box-shadow: none; }
+.workbench .rail-foot { flex: none; align-items: stretch; gap: 2px; border-top: 1px solid var(--rule); padding-top: 8px; }
+.workbench .rail-foot .rail-btn { width: 100%; min-height: 34px; height: auto; padding: 5px 7px; }
+.workbench .rail-foot .rail-label { font-size: .75rem; }
+.rail-model-icon { position: relative; display: inline-flex; }
+.rail-model-icon i { position: absolute; bottom: -1px; right: -1px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); outline: 2px solid var(--studio-deep); }
+.rail-model-icon i[data-configured="true"] { background: var(--ran); }
+@media (min-width: 861px) and (max-height: 520px) {
+  .workbench .iconrail { gap: 4px; padding-block: 6px; }
+  .rail-context { padding-block: 3px 6px; }
+  .rail-context span { display: none; }
+  .workbench .rail-foot { flex-direction: row; justify-content: space-between; padding-top: 5px; }
+  .workbench .rail-foot .rail-btn { width: auto; flex: 1 1 0; justify-content: center; padding-inline: 0; }
+  .workbench .rail-foot .rail-label { display: none; }
+}
 .workbench .sidepanel { background: var(--studio-night); border-right: 1px solid var(--rule); }
 .workbench .sp-head { min-height: 69px; }
 .workbench .sp-head h2 { font-size: 17px; font-weight: 650; background: none; color: var(--ink); -webkit-text-fill-color: var(--ink); }
@@ -131,9 +152,9 @@
 .workbench .composer-box { background: var(--card); border-color: var(--control-line); box-shadow: none; border-radius: 10px; }
 .workbench .composer-box:focus-within { background: var(--card); border-color: var(--studio-moss); box-shadow: 0 0 0 2px #5b7053; }
 @media (max-width: 1260px) {
-  .workbench { --rail-w: 112px; --panelw: 188px; }
+  .workbench { --rail-w: 128px; --panelw: 188px; }
   .workbench .rail-btn { gap: 6px; padding-inline: 5px; }
-  .workbench .rail-label { font-size: 11px; }
+  .workbench .rail-label { font-size: .75rem; }
   .workbench .studio-agent { grid-template-columns: 34px minmax(60px,1fr) auto 16px; gap: 9px; }
   .studio-agent-count { display: none; }
 }
@@ -142,28 +163,47 @@
   .workbench .overview-aside { display: grid; grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 860px) {
-  .workbench, .workbench.show-activity, .workbench.panel-closed, .workbench.panel-closed.show-activity { --rail-w: 0px; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
-  .workbench > .sheet { grid-row: 1; grid-column: 1; }
-  .workbench > .iconrail { grid-row: 2; grid-column: 1; display: flex; flex-direction: row; justify-content: space-between; border: 0; border-top: 1px solid var(--rule-2); padding: 2px 4px max(2px, env(safe-area-inset-bottom)); gap: 0; }
-  .workbench .rail-logo { display: none; }
-  .workbench .rail-items { flex: 1 1 auto; flex-direction: row; gap: 0; align-items: stretch; overflow: auto; }
-  .workbench .rail-items .rail-btn { flex: 1 0 56px; width: auto; min-height: 48px; padding: 5px 4px; flex-direction: column; justify-content: center; gap: 4px; }
-  .workbench .rail-label { display: block; font-size: 9px; font-weight: 600; }
-  .workbench .rail-badge { position: absolute; top: 2px; right: 1px; min-width: 13px; height: 13px; }
-  /* The tab strip can be panned or traversed by keyboard without taking horizontal
-     space away from the conversation. Utility actions remain real focusable buttons. */
-  .workbench > .iconrail { overflow-x: auto; scrollbar-width: thin; }
-  .workbench .rail-items { display: grid; grid-template-columns: 1fr .78fr 1.18fr 1fr 1.15fr 1.13fr .91fr; flex: 0 0 100%; width: 100%; min-width: 0; overflow: visible; }
-  .workbench .rail-items .rail-btn { width: 100%; min-width: 0; padding-inline: 1px; }
-  .workbench .rail-items .rail-label { font-size: clamp(8.5px, 2.32vw, 11px); line-height: 1.15; letter-spacing: -.02em; white-space: nowrap; }
-
-  .workbench .rail-foot { display: flex; flex: 0 0 auto; flex-wrap: nowrap; width: auto; gap: 1px; margin-left: 4px; padding: 0 2px 0 4px; border: 0; border-left: 1px solid var(--rule); }
-  .workbench .rail-foot .rail-btn, .workbench .rail-status { width: 44px; min-height: 44px; }
-
-  .workbench.mpanel .sidepanel { left: 0; top: 0; bottom: calc(53px + env(safe-area-inset-bottom)); width: min(320px, 86vw); }
-  .workbench.mpanel .mobile-panel-scrim { inset: 0 0 calc(53px + env(safe-area-inset-bottom)) 0; }
+  .workbench, .workbench.show-activity, .workbench.panel-closed, .workbench.panel-closed.show-activity {
+    position: relative; --rail-w: 0px; grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto;
+  }
+  .workbench > .sheet { grid-area: 1 / 1; }
+  /* Ten labelled controls fit one row on tablets and two on phones. No utility
+     is parked offscreen; primary controls still precede utilities in DOM/tab order. */
+  .workbench > .iconrail {
+    grid-area: 2 / 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-auto-rows: minmax(44px, auto); gap: 2px; align-items: stretch; padding: 2px 3px calc(2px + env(safe-area-inset-bottom));
+    border: 0; border-top: 1px solid var(--rule-2);
+  }
+  .workbench .rail-logo, .rail-context { display: none; }
+  .workbench .rail-items, .workbench .rail-foot { display: contents; }
+  .workbench .rail-items .rail-btn, .workbench .rail-foot .rail-btn {
+    width: 100%; min-width: 0; min-height: 44px; height: auto; padding: 3px 1px; flex-direction: column; justify-content: center; gap: 2px;
+  }
+  .workbench .rail-label, .workbench .rail-foot .rail-label {
+    display: block; font-size: clamp(.625rem, 1.8vw, .72rem); line-height: 1.16; letter-spacing: -.015em;
+    max-width: 100%; overflow-wrap: anywhere;
+  }
+  .workbench .rail-foot .rail-btn { color: var(--ink-3); }
+  .workbench .rail-foot .rail-btn.on { color: var(--azure-bright); }
+  .workbench .rail-btn.on { box-shadow: inset 0 2px var(--studio-moss); }
+  .workbench .rail-badge { position: absolute; top: 1px; right: 1px; min-width: 13px; height: 13px; padding-inline: 2px; }
+  .compact-workspace-name { display: block; margin-bottom: 2px; letter-spacing: 0; }
+  .workbench .sp-title { min-width: 0; }
+  /* Anchor both absolute overlays to all four lines of the work surface.
+     An auto end line for a positioned grid child reaches the container edge,
+     including the dock, instead of spanning just one cell. */
+  .workbench.mpanel .sidepanel { position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0 auto 0 0; width: min(320px, 86vw); }
+  .workbench.mpanel .mobile-panel-scrim { position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; }
   .workbench .sheet-bar { min-height: 0; }
   .workbench .overview-page { padding: 0 20px 24px; }
+}
+@media (max-width: 599px) {
+  .workbench > .iconrail { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .workbench .rail-label, .workbench .rail-foot .rail-label { font-size: clamp(.625rem, 2.9vw, .75rem); }
+}
+@media (max-width: 599px) and (max-height: 420px) {
+  .workbench > .iconrail { grid-auto-rows: minmax(34px, auto); }
+  .workbench .rail-items .rail-btn, .workbench .rail-foot .rail-btn { min-height: 34px; gap: 1px; padding-block: 1px; }
 }
 @media (min-width: 861px) and (max-width: 1080px) { .studio-masthead { grid-template-columns: minmax(0,1fr) minmax(160px,.7fr); gap: 9px; } }
 @media (max-width: 650px) {
@@ -191,6 +231,5 @@
 @media (prefers-reduced-motion: reduce) { .workbench .studio-agent { transition: none; } }
 
 @media (max-width: 365px) {
-  .workbench .rail-items .rail-label { font-size: 8.5px; }
   .workbench .sheet-bar:has(.ident) .ghost { width: 34px; min-height: 34px; justify-content: center; padding: 3px; font-size: 0; gap: 0; }
 }
