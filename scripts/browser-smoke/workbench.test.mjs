@@ -1630,6 +1630,79 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.deepEqual(requests, []);
   });
 
+  await t.test("viewer reviews and downloads only selected team structure without making requests to change it", async t => {
+    const board = boardFixture();
+    board.identity.signedIn.role = "viewer";
+    const teamId = "private-team-id", otherId = "other-team-id";
+    board.teams = [
+      { id: teamId, name: "Template Fixture Team", brief: "private-team-brief", leadAgentId: "private-child-id", creatorAgentId: null, createdAt: syntheticDate },
+      { id: otherId, name: "Other Fixture Team", brief: "", leadAgentId: null, creatorAgentId: null, createdAt: syntheticDate },
+    ];
+    board.agents = [
+      { ...seat("private-child-id", "Analyst"), teamId, role: "Researcher", managerId: "private-parent-id", instructions: "private-seat-instructions", provider: "private-model" },
+      { ...seat("private-parent-id", "Lead"), teamId, role: "Reviewer" },
+      { ...seat("private-other-id", "Other private seat"), teamId: otherId },
+    ];
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+    let downloadCount = 0;
+    page.on("download", () => { downloadCount++; });
+    await page.goto(url);
+    const rail = page.getByRole("navigation", { name: "Sections" });
+    await rail.getByRole("button", { name: "Organisation", exact: true }).click();
+    const template = page.getByRole("region", { name: "Team structure template" });
+    const review = template.getByRole("button", { name: "Review structural template", exact: true });
+    const preview = template.getByRole("textbox", { name: "Exact JSON to download" });
+    const download = template.getByRole("button", { name: "Download reviewed template (.json)", exact: true });
+    await shown(review);
+    assert.equal(await download.count(), 0);
+    await review.press("Enter");
+    await shown(preview);
+    const json = await preview.inputValue();
+    assert.equal(downloadCount, 0, "reviewing never downloads a file automatically");
+    assert.deepEqual(JSON.parse(json), { format: "botcrew-team-structure", version: 1, team: { name: "Template Fixture Team", leadSeatKey: "seat-1", seats: [
+      { key: "seat-1", name: "Analyst", role: "Researcher", reportsTo: "seat-2" },
+      { key: "seat-2", name: "Lead", role: "Reviewer", reportsTo: null },
+    ] } });
+    assert.doesNotMatch(json, /private-|other-team-id|Other private seat/);
+    const received = page.waitForEvent("download");
+    await download.press("Enter");
+    const file = await received;
+    assert.equal(file.suggestedFilename(), "botcrew-team-structure.json");
+    const stream = await file.createReadStream(), chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString("utf8"), json, "download is the exact reviewed document");
+    assert.equal(downloadCount, 1);
+
+    // A read-only activity refresh installs a changed board, invalidating the
+    // review even if the previous structure subsequently returns.
+    await rail.getByRole("button", { name: "Activity record", exact: true }).click();
+    const refresh = page.getByRole("button", { name: "Refresh activity", exact: true });
+    board.agents[0].role = "Updated synthetic role";
+    await refresh.click();
+    await shown(template.getByText("The displayed team structure changed. Review the current version before downloading.", { exact: true }));
+    assert.equal(await preview.count(), 0);
+    assert.equal(await download.count(), 0);
+    const next = page.waitForResponse(response => response.url() === url + "api/board" && response.request().method() === "GET" && response.ok());
+    board.agents[0].role = "Researcher";
+    await refresh.click();
+    await next;
+    await shown(page.getByText("Researcher", { exact: true }).first());
+    assert.equal(await preview.count(), 0);
+    await rail.getByRole("button", { name: "Activity record", exact: true }).click();
+
+    await review.click();
+    await shown(preview);
+    const panel = page.locator("#section-panel");
+    await panel.getByRole("button", { name: /Other Fixture Team/ }).click();
+    await shown(template.getByRole("button", { name: "Review structural template", exact: true }));
+    assert.equal(await preview.count(), 0, "switching teams retires the previous review");
+    await panel.getByRole("button", { name: /Template Fixture Team/ }).click();
+    await shown(review);
+    assert.equal(await preview.count(), 0);
+    assert.equal(downloadCount, 1);
+    assert.deepEqual(requests, []);
+  });
+
   await t.test("team brief Stop keeps its partial post in the team channel", async t => {
     const board = boardFixture();
     board.teams = [{ id: "fixtures", name: "Fixture Team", brief: "Synthetic", leadAgentId: "desk", creatorAgentId: null, createdAt: syntheticDate }];
