@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { WorkspaceHistorySearch } from "./WorkspaceHistorySearch";
 import { TeamMemorySearch } from "./TeamMemorySearch";
 import { RunSearch } from "./RunSearch";
+import { useSearchPreviewFocus } from "./useSearchPreviewFocus";
 import styles from "./RecordSearch.module.css";
 import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
 
@@ -82,12 +83,16 @@ export function ConversationSearch(props: Conversation) {
 }
 
 function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversation) {
-  const queryId = useId();
+  const queryId = useId(), previewId = useId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
   const [record, setRecord] = useState<RecordChunk | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const previewFocus = useSearchPreviewFocus(record ?? undefined, inputRef, headingRef);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
@@ -112,7 +117,7 @@ function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversatio
     } catch {
       if (!controller.signal.aborted && active.current === controller) {
         // A refusal or stale workspace may mean previously returned content is no longer safe.
-        setResults(null); setRecord(null); setNotice(failure);
+        previewFocus.unavailable(); setResults(null); setRecord(null); setNotice(failure);
       }
     } finally {
       if (!controller.signal.aborted && active.current === controller) { active.current = null; setBusy(false); }
@@ -129,7 +134,7 @@ function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversatio
     void request({ recordId: id, offset: String(offset) }, data => {
       const selected = asRecord(data.record, id, offset);
       setRecord(selected);
-      if (!selected) setNotice("This saved record is no longer available.");
+      if (!selected) { previewFocus.unavailable(); setNotice("This saved record is no longer available."); }
     });
   }
   function downloadHandoff() {
@@ -155,6 +160,7 @@ function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversatio
   }
   function closeRecord() {
     active.current?.abort(); active.current = null;
+    previewFocus.restore();
     setRecord(null); setBusy(false); setNotice("");
   }
   function submit(e: FormEvent) { e.preventDefault(); scan(); }
@@ -162,21 +168,27 @@ function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversatio
   return <section aria-label="Current conversation search">
     <p className="hint">Search all saved history in this conversation, including records outside the loaded thread. Each search scans a bounded page of earlier messages.</p>
     <form className="history-search-form" onSubmit={submit}>
-      <div className="field"><label htmlFor={queryId}>Search saved history</label><input id={queryId} maxLength={160} minLength={2} value={query} onChange={event => reset(event.target.value)} /></div>
+      <div className="field"><label htmlFor={queryId}>Search saved history</label><input ref={inputRef} id={queryId} maxLength={160} minLength={2} value={query} onChange={event => reset(event.target.value)} /></div>
       <button type="submit" className="ghost" disabled={busy || query.trim().length < 2}>Search</button>
     </form>
     <div>
       <button type="button" className="ghost" disabled={busy} onClick={downloadHandoff}>Download recent messages (.txt)</button>
       <p className="hint">Up to 20 messages, 2,000 characters each. No attachments or tool activity. Review the text before sharing.</p>
     </div>
-    <div role="status" aria-live="polite" className="hint">
+    <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="hint">
       {busy ? "Reading saved history…" : notice || (results && `${results.scanned} saved records scanned. ${results.matches.length} matching records.`)}
     </div>
     {results && <>
       {!results.matches.length && <p>No matches in this page of saved records.</p>}
-      <ul className="history-search-results">
+      <ul className="history-search-results" aria-busy={busy}>
         {results.matches.map(hit => <li key={hit.id}>
-          <button className="ghost history-result" type="button" disabled={busy} aria-label={`Open saved record by ${hit.author}: ${hit.snippet}`} onClick={() => openRecord(hit.id)}>
+          <button className="ghost history-result" type="button" aria-disabled={busy}
+            aria-expanded={record?.id === hit.id} aria-controls={record?.id === hit.id ? previewId : undefined}
+            aria-label={`Open saved record by ${hit.author}: ${hit.snippet}`} onClick={e => {
+              if (busy) return;
+              previewFocus.remember(e.currentTarget);
+              openRecord(hit.id);
+            }}>
             <strong>{hit.author}</strong><time dateTime={hit.createdAt}>{new Date(hit.createdAt).toLocaleString()}</time><span>{hit.snippet}</span>
           </button>
         </li>)}
@@ -184,10 +196,15 @@ function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversatio
       {results.next && <button className="ghost" disabled={busy} type="button" onClick={() => scan(results.next!)}>Search earlier records</button>}
       <button className="ghost" disabled={busy} type="button" onClick={() => scan()}>Search from latest</button>
     </>}
-    {record && <section className="history-record" aria-label="Selected saved record">
-      <h3>Saved record</h3><strong>{record.author}</strong> <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time>
+    {record && <section id={previewId} className="history-record" aria-label="Selected saved record" onKeyDown={e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeRecord(); }
+    }}>
+      <h3 ref={headingRef} tabIndex={-1}>Saved record</h3><strong>{record.author}</strong> <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time>
       <p className="entry-text">{record.text || "No visible text in this portion."}</p>
-      {record.nextOffset !== null && <button className="ghost" type="button" disabled={busy} onClick={() => openRecord(record.id, record.nextOffset!)}>Read next portion</button>}
+      {record.nextOffset !== null && <button className="ghost" type="button" disabled={busy} onClick={e => {
+        previewFocus.waitAt(e.currentTarget, statusRef.current);
+        openRecord(record.id, record.nextOffset!);
+      }}>Read next portion</button>}
       {(record.formats === "markdown" || record.formats === "markdown+json") && <>
         <button className="ghost" type="button" disabled={busy} onClick={() => downloadAnswer(record.id, "markdown")}>Download answer (.md)</button>
         {record.formats === "markdown+json" && <button className="ghost" type="button" disabled={busy} onClick={() => downloadAnswer(record.id, "json")}>Download JSON (.json)</button>}

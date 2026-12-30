@@ -14,6 +14,7 @@ import { TOOL_REGISTRY, mcpSummary, resolveTools, tokenBudgetFor, type Capabilit
 import { skillExport } from "@/lib/saved-skills";
 import { WorkspaceOpening } from "./WorkspaceOpening";
 import { SkillHistoryPanel } from "./SkillHistoryPanel";
+import { SkillInstructionsPreview } from "./SkillInstructionsPreview";
 import { SkillReferencePanel } from "./SkillReferencePanel";
 import { SkillImportForm } from "./SkillImportForm";
 import { SKILL_REGISTRY, resolveSkills } from "@/lib/skills";
@@ -2367,6 +2368,7 @@ export default function Workbench() {
             </div></div>
             <SkillImportForm key={JSON.stringify([data.workspace.id, data.identity.signedIn, draftGeneration])} disabled={writeBlocked || busy} onImport={async markdown => Boolean(await act("importSkill", { markdown }, "Imported as a draft. Review the instructions before activating."))} />
             <h2 className="pane-h2">Saved skills<span className="mono">{data.skills.length}</span></h2>
+            {data.skills.length > 0 && <p className="hint">In-place instruction editing is not available here. Inspect current instructions, compare stored revisions or export instructions. Importing SKILL.md creates a separate unpublished draft with workspace scope and no imported grants or files.</p>}
             {data.skills.length ? <div className="rows">{data.skills.map(s => <div className="row" key={s.id}>
               <span className="row-face"><BookOpen size={15} /></span>
               <span className="row-main"><strong>{s.name}</strong><span>{s.scope} · v{s.currentVersion} · {s.versions} version(s) · grants: {s.toolGrants.join(", ") || "none"}</span><span className="row-when">{s.description || s.instructions.slice(0, 120)}</span></span>
@@ -2384,7 +2386,7 @@ export default function Workbench() {
                 </details>}
                 {s.status === "active" && (s.referenceCount ?? 0) > 0 && <SkillReferencePanel key={JSON.stringify([draftScope, draftGeneration, s.id, s.currentVersion, s.status])} workspace={data.workspace.id} id={s.id} version={s.currentVersion} count={s.referenceCount ?? 0} draft={false} disabled save={async () => false} activate={() => {}} />}
                 {s.status === "active" && <button className="ghost" disabled={writeBlocked || busy} onClick={() => act("pauseSkill", { skillId: s.id }, "Skill back to draft — out of every prompt")}>Unpublish</button>}
-                <button className="ghost" disabled={writeBlocked || busy} onClick={async () => { const r = await act("updateSkill", { skillId: s.id, instructions: s.instructions, toolGrants: s.toolGrants, notes: "edited from the board" }, `Skill re-versioned`); const v = r?.version as number | undefined; if (v) setToast(`Skill is now v${v}; history is immutable.`); }}><Pencil size={14} />Edit</button>
+                {s.status !== "draft" && toolsTab === "skills" && scope === draftScope && <SkillInstructionsPreview key={JSON.stringify(["instructions", draftScope, draftGeneration, data.identity.signedIn?.role, s.id, s.currentVersion, s.status])} skill={s} />}
                 <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(skillExport({ ...s, version: s.currentVersion })); setToast("Skill instructions copied. Reference documents are included only in the full backup."); } catch { setToast("Copy failed"); } }}><Copy size={14} />Export instructions</button>
                 <button className="icon-btn" title="Delete skill" disabled={writeBlocked || busy} onClick={() => setAskDelete({ kind: "skill", id: s.id, name: s.name })}><Trash2 size={15} /></button>
               </div>
