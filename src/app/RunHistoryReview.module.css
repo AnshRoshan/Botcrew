@@ -1,0 +1,32 @@
+.panel { min-inline-size: 0; margin-block: 1.5rem; color: var(--ink); }
+.panel h2 { margin: 0; }
+.intro, .legend, .notes p, .missing { margin: .35rem 0; color: var(--ink-2); line-height: 1.5; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin-block: .9rem .35rem; }
+.toolbar label { display: grid; gap: .25rem; min-inline-size: 0; font-size: .8125rem; color: var(--ink-2); }
+.toolbar select, .toolbar button { min-block-size: 2.5rem; }
+.status, .error { font-size: .875rem; margin: .6rem 0; color: var(--ink-2); }
+.status:empty { margin: 0; }
+.error, .empty { padding: .65rem .8rem; border-inline-start: 2px solid var(--fault); background: var(--card); color: var(--ink); }
+.empty { border-color: var(--rule-2); }
+.bounds, .source { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .65rem 1.2rem; }
+.bounds { padding: .65rem 0; border-block: 1px solid var(--rule); }
+.bounds > div, .source > div { min-inline-size: 0; }
+.bounds span, .source dt { display: block; color: var(--ink-3); font-size: .75rem; }
+.bounds time, .source dd { margin: .2rem 0 0; overflow-wrap: anywhere; font: .8125rem/1.5 ui-monospace, monospace; }
+.legend, .notes { margin-block: .65rem; font-size: .8125rem; }
+.groups, .records { list-style: none; margin: 0; padding: 0; }
+.groups > li { border-block-end: 1px solid var(--rule); }
+.groups summary, .zero { padding: .62rem .35rem; font-variant-numeric: tabular-nums; }
+.groups summary { cursor: pointer; color: var(--ink); }
+.groups summary span { font-size: .75rem; margin-inline-start: .75rem; color: var(--ink-3); }
+.groups summary:focus-visible, .inspect:focus-visible { outline: 2px solid var(--azure); outline-offset: -2px; }
+.zero { color: var(--ink-3); font-size: .875rem; }
+.records { padding-inline-start: .55rem; border-inline-start: 2px solid var(--rule-2); margin: 0 0 .6rem .4rem; }
+.inspect { display: flex; flex-wrap: wrap; gap: .3rem .75rem; align-items: center; inline-size: 100%; text-align: start; min-block-size: 2.5rem; padding: .4rem; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.inspect:hover { background: var(--raised); }
+.inspect time { font-size: .8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.inspect span { margin-inline-start: auto; font-size: .8125rem; color: var(--azure-bright); }
+.panel [aria-disabled="true"] { cursor: progress; }
+.source { margin: .2rem 0 .55rem; padding: .65rem; background: var(--card); border: 1px solid var(--rule); }
+.source code { overflow-wrap: anywhere; }
+.missing { padding: .4rem; font-size: .8125rem; }

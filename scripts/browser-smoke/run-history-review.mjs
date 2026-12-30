@@ -19,7 +19,8 @@ export async function assertRunHistoryReview(page, url, board) {
   const reads = [];
   let releaseFirst;
   const firstRead = new Promise(resolve => { releaseFirst = resolve; });
-  const expected = [{ window: "24h" }, { window: "24h", runId: id }, { window: "7d" }, { window: "7d" }, { window: "7d" }, { window: "7d" }];
+  const expected = [{ window: "24h" }, { window: "24h", runId: id }, { window: "24h", runId: id },
+    { window: "7d" }, { window: "7d" }, { window: "7d" }, { window: "7d" }, { window: "7d" }];
   await page.route("**/api/history/runs", async route => {
     const req = route.request();
     assert.equal(req.url(), new URL("/api/history/runs", url).href);
@@ -36,9 +37,11 @@ export async function assertRunHistoryReview(page, url, board) {
       return route.fulfill({ json: { workspaceId, review: report("24h", true) } });
     }
     if (index === 1) return route.fulfill({ json: { workspaceId, source: run } });
-    if (index === 2) return route.fulfill({ json: { workspaceId, review: report("7d", false) } });
-    if (index === 3) return route.fulfill({ status: 504, json: { error: "Synthetic timeout" } });
-    if (index === 4) return route.fulfill({ json: { workspaceId: "foreign", review: report("7d", true) } });
+    if (index === 2) return route.fulfill({ json: { workspaceId, source: null } });
+    if (index === 3) return route.fulfill({ json: { workspaceId, review: report("7d", false) } });
+    if (index === 4) return route.fulfill({ status: 504, json: { error: "Synthetic timeout" } });
+    if (index === 5) return route.fulfill({ json: { workspaceId: "foreign", review: report("7d", true) } });
+    if (index === 6) return route.fulfill({ json: { workspaceId, review: { ...report("7d", false), groups: [] } } });
     return route.fulfill({ json: { workspaceId, review: report("7d", false) } });
   });
 
@@ -76,16 +79,32 @@ export async function assertRunHistoryReview(page, url, board) {
     releaseFirst();
     await panel.getByText("Completed: 1", { exact: true }).waitFor();
     await panel.getByText(/Known terminal records without an end time: 2 across all dates/).waitFor();
-    await inspect.focus();
+    await status.filter({ hasText: "1 recorded outcome." }).waitFor();
+    for (const iso of [report("24h", true).from, through]) {
+      const instant = panel.locator(`time[datetime="${iso}"]`);
+      assert.ok((await instant.textContent()).endsWith(iso.slice(11, -1)), "visible UTC time preserves exact microseconds");
+    }
+    const completed = panel.locator("summary").filter({ hasText: "Completed: 1" });
+    await completed.focus(); await completed.press("Enter");
+    await inspect.focus(); await inspect.press("Enter");
+    const source = panel.locator('dl[aria-label="Current source"]');
+    await source.locator("code").filter({ hasText: id }).waitFor();
+    await source.locator("time").filter({ hasText: completedAt }).waitFor();
+    await status.filter({ hasText: "Current source loaded." }).waitFor();
+    assert.equal(await inspect.evaluate(el => document.activeElement === el), true, "inspecting preserves keyboard focus");
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.ok(await panel.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1), "exact UTC bounds and identifiers reflow");
+      assert.ok(await source.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "source detail reflows");
+    }
     await inspect.press("Enter");
-    await panel.getByText("Current source:", { exact: false }).waitFor();
-    await panel.locator("code").filter({ hasText: id }).waitFor();
-    await panel.locator("time").filter({ hasText: completedAt }).waitFor();
-    assert.equal(reads.length, 2);
+    await status.filter({ hasText: "This source is no longer available" }).waitFor();
+    assert.equal(await source.count(), 0, "missing lookup clears previous source");
+    assert.equal(reads.length, 3);
 
     await period.selectOption("7d");
-    assert.equal(reads.length, 2, "changing period clears state without issuing a read");
-    assert.equal(await panel.getByText("Current source:", { exact: false }).count(), 0);
+    assert.equal(reads.length, 3, "changing period clears state without issuing a read");
+    assert.equal(await source.count(), 0);
     assert.equal(await inspect.count(), 0);
     await read.press("Enter");
     for (const label of ["Completed", "Failed", "Cancelled", "Timed out", "Unclassified"]) {
@@ -101,8 +120,12 @@ export async function assertRunHistoryReview(page, url, board) {
     assert.equal(await panel.getByText("Completed: 1", { exact: true }).count(), 0, "do not render another workspace's report");
     assert.equal(await inspect.count(), 0);
     await read.press("Enter");
+    await status.filter({ hasText: "Run history is unavailable." }).waitFor();
+    assert.equal(await panel.getByText(/No dated run outcomes in this period/).count(), 0, "malformed results are never a zero report");
+    await read.press("Enter");
     await panel.getByText("Completed: 0", { exact: true }).waitFor();
-    assert.equal(await status.textContent(), "");
+    await panel.getByText(/No dated run outcomes in this period/).waitFor();
+    assert.equal(await status.textContent(), "0 recorded outcomes.");
     assert.deepEqual(reads, expected);
   } finally {
     releaseFirst(); // Do not strand an intercepted request if an assertion fails.
