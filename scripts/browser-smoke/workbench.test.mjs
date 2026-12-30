@@ -1487,6 +1487,47 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.equal(requests.length, 1);
   });
 
+  await t.test("team channel headings distinguish historical years without dropping recorded posts", async t => {
+    const board = boardFixture();
+    board.identity.signedIn.role = "viewer";
+    const teamId = "fixtures";
+    board.teams = [{ id: teamId, name: "Fixture Team", brief: "Synthetic", leadAgentId: "desk", creatorAgentId: null, createdAt: syntheticDate }];
+    board.agents[0].teamId = teamId;
+    const row = (id, content, createdAt, kind = "channel_post", scope = teamId) => ({
+      ...message(id, content, { agentId: "desk", teamId: scope }), createdAt, kind,
+    });
+    board.messages.push(
+      row("year1", "Older team note.", "2026-01-02T09:00:00Z"),
+      row("year1-memory", "Recorded team memory.", "2026-01-02T11:00:00Z", "channel_memory"),
+      row("seat-only", "Seat-only note.", "2026-01-02T12:00:00Z", "message", null),
+      row("year2", "Later team note.", "2032-01-02T09:00:00Z"),
+      row("year2-repeat", "Second later note.", "2032-01-02T23:59:00Z"),
+      row("newday", "After midnight.", "2032-01-03T00:01:00Z"),
+    );
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+    await page.goto(url);
+    // Existing history may open directly on the touched seat. Clicking the active
+    // Agents rail item then collapses its panel rather than navigating.
+    const rail = page.getByRole("navigation", { name: "Sections" });
+    const agents = rail.getByRole("button", { name: "Agents", exact: true });
+    await shown(agents);
+    if (await agents.getAttribute("aria-current") !== "page") await agents.click();
+    await shown(agents.and(page.locator('[aria-current="page"]')));
+    const panel = rail.getByRole("button", { name: "Toggle section panel", exact: true });
+    if (await panel.getAttribute("aria-expanded") !== "true") await panel.click();
+    const channel = page.locator("#section-panel").getByRole("button", { name: "Open the Fixture Team channel", exact: true });
+    await shown(channel);
+    await channel.click();
+    await shown(page.getByText("After midnight.", { exact: true }));
+    const year = await page.evaluate(() => new Date().getFullYear());
+    const display = (label, dateYear) => year === dateYear ? label : `${label}, ${dateYear}`;
+    assert.deepEqual(await page.locator(".thread.channel .rule-day > span").allTextContents(),
+      [display("Friday, Jan 2", 2026), display("Friday, Jan 2", 2032), display("Saturday, Jan 3", 2032)]);
+    assert.deepEqual(await page.locator(".thread.channel .entry-text").allTextContents(),
+      ["Older team note.", "Recorded team memory.", "Later team note.", "Second later note.", "After midnight."]);
+    assert.deepEqual(requests, []);
+  });
+
   await t.test("team brief Stop keeps its partial post in the team channel", async t => {
     const board = boardFixture();
     board.teams = [{ id: "fixtures", name: "Fixture Team", brief: "Synthetic", leadAgentId: "desk", creatorAgentId: null, createdAt: syntheticDate }];
