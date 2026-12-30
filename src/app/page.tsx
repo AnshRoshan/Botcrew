@@ -41,6 +41,7 @@ import { RoutineStarters } from "./RoutineStarters";
 import { orgTree, type OrgNode } from "@/lib/org";
 import { resolveLead, summonCeiling } from "@/lib/channel";
 import { teamBriefReadiness } from "@/lib/brief-readiness";
+import { channelDayHeading } from "@/lib/channel-day-heading";
 import { searchRegistry, type RegistryRow } from "@/lib/registry";
 import { boardPollDelay, startBoardPolling } from "@/lib/board-polling";
 import { approvalRefreshDelay } from "@/lib/approval-state";
@@ -1804,6 +1805,7 @@ export default function Workbench() {
           <div className={`thread channel ${chatStyle.thread}`}>
             {data.olderMessages && <button className="ghost load-earlier" type="button" disabled={earlierBusy} onClick={() => void loadEarlier()}><ArrowDown size={13} />{earlierBusy ? "Loading…" : "Load earlier history"}</button>}
             {channelFeed.map((m, i) => {
+              const heading = channelDayHeading(m.createdAt, channelFeed[i - 1]?.createdAt);
               const attachmentNotice = attachmentOmissionNotice(m.metadata);
               const authorId = m.metadata?.authoredBy ? String(m.metadata.authoredBy) : null;
               const author = authorId ? byId(authorId) : null;
@@ -1820,7 +1822,7 @@ export default function Workbench() {
               const kind = m.kind === "channel_summary" ? "report" : m.kind === "channel_post" ? "teammate post" : m.kind === "channel_memory" ? "memory" : m.kind === "channel_opened" || m.kind === "channel_lead" || m.kind === "channel_seat" ? "notice" : "";
               const r = splitReasoning(m.content);
               return <div key={m.id} id={`post-${m.id}`}>
-                {(i === 0 || dayLabel(channelFeed[i - 1].createdAt) !== dayLabel(m.createdAt)) && <div className="rule-day"><span>{dayLabel(m.createdAt)}</span><i /></div>}
+                {heading !== null && <div className="rule-day"><span>{heading}</span><i /></div>}
                 <div className={`entry ${human ? "entry-user" : "entry-assistant"} ${bad ? "entry-fault" : ""}`} style={human ? undefined : hueOf(authorId)}>
                   <span className="entry-face">{human ? <User size={15} /> : author ? <FaceIcon agent={author} /> : <Network size={15} />}</span>
                   <div className="entry-main">
