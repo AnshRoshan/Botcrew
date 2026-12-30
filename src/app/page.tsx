@@ -1,6 +1,7 @@
 "use client";
 
 import { directContextLabel } from "@/lib/direct-context-label";
+import { describeRunVerification } from "@/lib/run-verification-evidence";
 import Image from "next/image";
 import { browserDictationUnavailable, checkingDictation } from "@/lib/dictation-availability";
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type MouseEvent } from "react";
@@ -1282,6 +1283,14 @@ export default function Workbench() {
   </main>;
   if (!data) return <div className="blank" style={{ margin: 40 }}><h3>Botcrew could not open</h3><p>{toast ?? "The workspace did not load."}</p><button className="primary" onClick={load}>Try again</button></div>;
 
+  // The selected dialog is a snapshot; a fresh, matching board row is required for an eval claim.
+  const selectedRunForEvidence = dialog && typeof dialog === "object"
+    ? data.runs.find(r => r.id === dialog.id && r.agentId === dialog.agentId)
+    : undefined;
+  const runVerification = describeRunVerification(selectedRunForEvidence ? {
+    id: selectedRunForEvidence.id, agentId: selectedRunForEvidence.agentId, status: selectedRunForEvidence.status,
+    completedAt: selectedRunForEvidence.completedAt, sample: isSample(selectedRunForEvidence),
+  } : null, data.evals.results);
   const realRuns = data.runs.filter(r => !isSample(r));
   const upcoming = data.routines.filter(r => r.enabled && r.nextRunAt && new Date(r.nextRunAt).getTime() > nowMs).sort((x, y) => String(x.nextRunAt).localeCompare(String(y.nextRunAt))).slice(0, 5);
   const callsToday = data.limits.usage.reduce((n, u) => n + u.calls, 0);
@@ -2695,6 +2704,7 @@ export default function Workbench() {
         <div className="dialog-top"><span className="mark"><Activity size={14} /></span><h2 id="run-detail-title">{dialog.title}</h2><button type="button" data-dialog-initial-focus className="icon-btn x" onClick={() => setDialog(null)} aria-label="Close"><X size={15} /></button></div>
         <div className="dialog-meta"><State status={dialog.status} sample={isSample(dialog)} /><span className="mono">{dayLabel(dialog.startedAt)} {clock(dialog.startedAt)}</span><span>{byId(dialog.agentId)?.name ?? "removed agent"}</span><span title="A run pins the instructions and capabilities it started with; a later edit cannot rewrite it.">{dialog.agentVersionId ? "instructions pinned" : "instructions were not pinned for this run"}</span></div>
         <p className="dialog-summary">{dialog.summary}</p>
+        <p className="hint"><strong>{runVerification.label}</strong> — {runVerification.detail}</p>
         {data.runs.some(r => r.id === dialog.id && r.status === "RUNNING" && r.queueOwnership === "lease-recorded") && <p className="hint">The linked queue attempt has a current recorded lease. This is not proof of progress or delivery.</p>}
         {data.runs.some(r => r.id === dialog.id && r.status === "RUNNING" && r.queueOwnership === "unconfirmed") && <p className="hint">The original queue attempt has no matching current lease. Its outcome is uncertain; inspect the recorded steps before taking action.</p>}
         {data.runs.some(r => r.id === dialog.id && r.longRunning) && <p className="hint">This run has been recorded as running for at least 15 minutes. Its age does not confirm progress, failure, or external effects. Inspect recorded steps and queue activity before deciding whether to stop it; never replay solely because it is old.</p>}
