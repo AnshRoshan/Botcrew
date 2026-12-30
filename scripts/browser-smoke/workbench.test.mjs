@@ -708,12 +708,44 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.equal(requests.length, 0);
   });
 
+  await t.test("default site policy explains disabled dictation without requesting a microphone", async t => {
+    const { page, url, requests } = await openFixture(t, browser, appPort, 390);
+    await page.addInitScript(() => {
+      window.fixtureMicRequests = 0;
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia() {
+        window.fixtureMicRequests++;
+        throw Error("default policy must not start capture");
+      } } });
+    });
+    const response = await page.goto(url);
+    assert.match(response.headers()["permissions-policy"] ?? "", /microphone=\(\)/);
+    const composer = await activateSeat(page, "Desk");
+    const start = page.getByRole("button", { name: "Start dictation", exact: true });
+    await shown(start);
+    const reason = page.locator("#dictation-unavailable");
+    await shown(reason);
+    assert.match(await reason.textContent(), /policy blocks microphone/);
+    assert.equal(await start.getAttribute("aria-describedby"), "dictation-unavailable");
+    assert.equal(await start.isDisabled(), true);
+    await start.evaluate(button => button.click());
+    await composer.fill("Typing still works");
+    assert.equal(await composer.inputValue(), "Typing still works");
+    assert.equal(await page.evaluate(() => window.fixtureMicRequests), 0);
+    assert.equal(requests.length, 0);
+  });
+
   await t.test("conversation change stops synthetic microphone and preserves unsent draft", async t => {
     const board = boardFixture({ twoSeats: true });
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
     await page.addInitScript(() => {
-      window.fixtureMicrophone = { stopped: 0, started: 0 };
-      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => { window.fixtureMicrophone.stopped++; } }] }) } });
+      // Simulate an allowed effective policy and devices in this fixture only.
+      // The server still returns its original deny policy; no real media API is used.
+      Object.defineProperty(document, "permissionsPolicy", { configurable: true, value: {
+        allowsFeature: name => name === "microphone" && window.fixtureMicAllowed,
+      } });
+      window.fixtureMicAllowed = true;
+      window.fixtureMicrophone = { requested: 0, stopped: 0, started: 0 };
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => { window.fixtureMicrophone.requested++; return { getTracks: () => [{ stop: () => { window.fixtureMicrophone.stopped++; } }] }; } } });
       window.MediaRecorder = class {
         state = "inactive";
         start() { this.state = "recording"; window.fixtureMicrophone.started++; }
@@ -723,7 +755,16 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await page.goto(url);
     const composer = await activateSeat(page, "Desk");
     await composer.fill("Draft preserved across seats");
-    await page.getByTitle("Dictate — the transcript lands in the draft box for review").click();
+    const start = page.getByRole("button", { name: "Start dictation", exact: true });
+    await start.evaluate(button => {
+      window.fixtureMicAllowed = false;
+      button.click(); // policy changed after render; explicit Start rechecks it
+      window.fixtureMicAllowed = true;
+    });
+    await shown(page.locator(".toast").getByText("This site's permissions policy blocks microphone dictation. You can still type a message.", { exact: true }));
+    assert.equal(await page.evaluate(() => window.fixtureMicrophone.requested), 0);
+    assert.equal(await page.evaluate(() => window.fixtureMicrophone.started), 0);
+    await start.click();
     await page.waitForFunction(() => window.fixtureMicrophone.started === 1);
     await activateSeat(page, "Studio");
     await page.waitForFunction(() => window.fixtureMicrophone.stopped === 1);

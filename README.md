@@ -104,7 +104,8 @@ A configured flag, a saved connection, or a selected provider means the prerequi
 | MCP | Per-seat streamable HTTP server URL and optional vault-label credential | Integrations → MCP → Discover tools shows the server's actual response. Test one harmless read tool and inspect its call record; discovery alone is not a tool execution. |
 | Delivery channels | Saved webhook/app/bot/SMTP settings with the appropriate credential, a valid vault key shared by app and worker for encrypted destinations, and a test destination | Send a test delivery explicitly; inspect the delivery ledger. For inbound workflows, check the accepted job/run and its recorded terminal outcome separately. |
 | Shell sandbox | `AROVA_SANDBOX_PROVIDER=local-os` or `wsl` plus the required host runtime | Run a harmless command in Integrations → Sandbox and inspect its result. Host-kernel isolation is not a public multi-tenant boundary. |
-| Push and microphone | Both `PUSH_VAPID_PUBLIC_KEY` and `PUSH_VAPID_PRIVATE_KEY`; separately `TRANSCRIBE_BASE_URL` and `TRANSCRIBE_API_KEY` for transcription | Enable a test browser subscription and observe a delivery; for microphone, obtain a transcript from a short test clip. Configuration alone verifies neither service. |
+| Push notifications | Both `PUSH_VAPID_PUBLIC_KEY` and `PUSH_VAPID_PRIVATE_KEY` | Enable a test browser subscription and observe a delivery. |
+| Dictation | The default site policy disables microphone capture. Transcription provider configuration alone does not enable the microphone. | In the default deployment the composer explains why dictation is disabled; typing and sending still work. This is not a test of the transcription service. |
 
 Never paste real keys, vault entries, connection URLs with credentials, inbound tokens, or environment files into chat, logs, issue reports, or commits.
 
