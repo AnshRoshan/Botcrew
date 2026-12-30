@@ -396,6 +396,52 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     });
   }
 
+  await t.test("run inspector separates recorded eval evidence from unknown verification", async t => {
+    const board = boardFixture();
+    board.identity.signedIn.role = "viewer";
+    board.overview.approvalCheckedAtMs = Date.parse(syntheticDate);
+    const terminal = { agentId: "desk", initiator: "person", status: "COMPLETED", startedAt: syntheticDate, completedAt: syntheticDate, summary: "Synthetic record" };
+    board.runs = [
+      { ...terminal, id: "eval-pass", title: "Fixture eval pass" },
+      { ...terminal, id: "ordinary", title: "Fixture without evidence" },
+      { ...terminal, id: "skip", title: "Fixture eval skipped", status: "FAILED" },
+      { ...terminal, id: "mismatch", title: "Fixture eval mismatch" },
+      { ...terminal, id: "poll", title: "Fixture pending refresh", status: "RUNNING", completedAt: null },
+    ];
+    const evidence = { taskId: "synthetic-task", agentId: "desk", status: "PASS", score: 1, detail: "Synthetic verdict", durationMs: 1, createdAt: syntheticDate };
+    board.evals.results = [
+      { ...evidence, id: "one", runId: "eval-pass" },
+      { ...evidence, id: "two", runId: "skip", status: "SKIPPED", score: 0 },
+      { ...evidence, id: "three", runId: "mismatch", agentId: "another-seat" },
+    ];
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+    await page.clock.install({ time: new Date(syntheticDate) });
+    await page.goto(url);
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Automations", exact: true }).click();
+    if (await page.locator("#section-panel.open").count()) await page.getByRole("button", { name: "Collapse panel" }).click();
+    await page.getByRole("tablist", { name: "Automation sections" }).getByRole("tab", { name: /Runs/ }).click();
+    const runPanel = page.getByRole("tabpanel", { name: /Runs/ });
+    async function inspect(title, label) {
+      await runPanel.getByRole("button", { name: new RegExp(title) }).click();
+      const dialog = page.getByRole("dialog", { name: title, exact: true });
+      await shown(dialog.getByText(label, { exact: true }));
+      return dialog;
+    }
+    for (const [title, label] of [["Fixture without evidence", "Verification unknown"], ["Fixture eval skipped", "Recorded eval skipped"], ["Fixture eval mismatch", "Verification unknown"]]) {
+      const dialog = await inspect(title, label);
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await dialog.waitFor({ state: "detached" });
+    }
+    const current = await inspect("Fixture eval pass", "Recorded eval passed");
+    await shown(current.getByText(/does not establish independent verification/));
+    // Remove the row from the next bounded board response while the original dialog stays open.
+    board.runs = board.runs.filter(r => r.id !== "eval-pass");
+    await page.clock.fastForward(5001);
+    await shown(current.getByText("Verification unknown", { exact: true }));
+    assert.equal(await current.getByText("Recorded eval passed", { exact: true }).count(), 0);
+    assert.deepEqual(requests, [], "inspecting recorded evidence cannot mutate state or run a model");
+  });
+
   await t.test("due and upcoming routine labels use the last server observation, not a skewed client clock", async t => {
     const board = boardFixture();
     board.routines = ["Past check", "Future check"].map((name, i) => ({ id: `routine-${i}`, agentId: "desk", name, description: "Fixture", schedule: "Every day at 8:00 AM", timezone: "UTC", enabled: true, lastRunAt: null, nextRunAt: i ? "2026-01-02T12:10:00Z" : "2026-01-02T11:50:00Z", lastStatus: null, failStreak: 0 }));
