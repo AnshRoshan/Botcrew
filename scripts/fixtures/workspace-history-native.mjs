@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { assertRunReview } from "./run-history-review-native.mjs";
+import { assertRunSearch } from "./run-search-native.mjs";
 
 export async function assertWorkspaceHistory({ base, pool, workspace, ownerToken, viewerToken }) {
   const id = i => "ce290000-0000-4000-8000-" + String(i).padStart(12, "0");
@@ -115,4 +116,5 @@ export async function assertWorkspaceHistory({ base, pool, workspace, ownerToken
     await pool.query("delete from teams where id=$1",[team]); await pool.query("delete from workspaces where id=$1",[other]);
   }
   await assertRunReview({ base, pool, workspace, ownerToken, viewerToken });
+  await assertRunSearch({ base, pool, workspace, ownerToken, viewerToken });
 }

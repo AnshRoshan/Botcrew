@@ -45,7 +45,20 @@ test("history POST rejects untrusted context and oversized or malformed forms be
     const exact = await post(new URLSearchParams({ scope: "team-memories", teamId: subjectId, recordId: subjectId }).toString());
     assert.deepEqual(await exact.json(), { workspaceId: workspace, scope: "team-memories", record: null });
     assert.equal((await post("scope=team-memories&q=saved&q=another")).status, 400);
-    assert.equal(state.tx, 3);
+    const runs = await post("scope=runs&q=fixture");
+    assert.equal(runs.status, 200);
+    assert.equal(runs.headers.get("cache-control"), "private, no-store");
+    assert.equal(runs.headers.get("referrer-policy"), "no-referrer");
+    assert.deepEqual(await runs.json(), { workspaceId: workspace, scope: "runs", matches: [], scanned: 0, next: null });
+    const run = await post(new URLSearchParams({ scope: "runs", agentId: subjectId, recordId: subjectId }).toString());
+    assert.deepEqual(await run.json(), { workspaceId: workspace, scope: "runs", record: null });
+    assert.equal((await post("scope=runs&q=term&agentId=" + subjectId)).status, 400);
+    assert.equal((await post("scope=runs&q=term&q=other")).status, 400);
+    state.ok = false;
+    assert.equal((await post("scope=runs&q=fixture")).status, 401);
+    state.ok = true;
+    assert.equal((await post("scope=runs&q=fixture", { "x-arova-workspace": subjectId })).status, 409);
+    assert.equal(state.tx, 5);
     assert.ok(state.modes.length > 0 && state.modes.every(x => x === "read"));
   } finally { hooks.deregister(); }
 });
