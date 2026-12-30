@@ -23,6 +23,7 @@ import { AlwaysOn, type SchedulerInfo } from "./AlwaysOn";
 import { ModelProviderSetup } from "./ModelProviderSetup";
 import { AutomationTabs } from "./AutomationTabs";
 import automationStyles from "./AutomationStudio.module.css";
+import { RunHistoryReview } from "./RunHistoryReview";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { ComposerAction } from "./ComposerAction";
 import { ConversationSearch } from "./ConversationSearch";
@@ -1967,6 +1968,7 @@ export default function Workbench() {
           </div>
           <div className={automationStyles.content} id="automation-content" role="tabpanel" aria-labelledby={`automation-tab-${autoTab}`} tabIndex={0}>
           {autoTab === "goals" && <div>
+            <RunHistoryReview key={data.workspace.id} workspace={data.workspace.id} />
             <h2 className="pane-h2">Attention<span className="mono">{data.attention.filter(a => a.status === "open").length} open</span></h2>
             <p className="hint">One deduplicated item per observation, with the evidence it stood on — never notification spam. Dismissed things may return as genuinely new events; resolved ones stay resolved.</p>
             {data.attention.length ? <div className="rows">{data.attention.map(a => <div className="row" key={a.id}>
