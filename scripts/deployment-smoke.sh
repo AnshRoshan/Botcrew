@@ -122,6 +122,32 @@ ENV
 )
 env_created=1
 
+# Validate the base Compose password contract without starting another service.
+# Use a separate empty interpolation file so the missing-value check cannot
+# inherit the valid fixture password from .env; service env_file stays unchanged.
+empty_config_env="$fixture/empty-compose.env"
+: > "$empty_config_env"
+password_config=(docker compose -p "$project" --env-file "$empty_config_env" -f deploy/docker-compose.yml --profile worker)
+if env -u POSTGRES_PASSWORD "${password_config[@]}" config --quiet > "$fixture/missing-password.log" 2>&1; then
+  fail "base Compose accepted missing POSTGRES_PASSWORD"
+fi
+grep -Fq 'Set POSTGRES_PASSWORD explicitly in .env' "$fixture/missing-password.log" || fail "missing password was not rejected by interpolation"
+if POSTGRES_PASSWORD= "${base[@]}" config --quiet > "$fixture/empty-password.log" 2>&1; then
+  fail "base Compose accepted empty POSTGRES_PASSWORD"
+fi
+grep -Fq 'Set POSTGRES_PASSWORD explicitly in .env' "$fixture/empty-password.log" || fail "empty password was not rejected by interpolation"
+# Inspect only the synthetic configuration in memory; never print its values.
+"${stack[@]}" config --format json | python3 -c '
+import json,sys
+services=json.load(sys.stdin)["services"]
+password=services["db"]["environment"]["POSTGRES_PASSWORD"]
+assert password == "arova_smoke_fixture"
+expected="postgresql://arova:" + password + "@db:5432/arova"
+assert services["app"]["environment"]["DATABASE_URL"] == expected
+assert services["worker"]["environment"]["DATABASE_URL"] == expected
+'
+echo "PASS base Compose requires an explicit password shared by the database, app and worker"
+
 [[ "$("${base[@]}" config --services | sort)" == $'app\ndb' ]] || fail "worker was active without its profile"
 [[ "$("${stack[@]}" config --services | sort)" == $'app\ndb\nworker' ]] || fail "worker profile not resolved"
 "${stack[@]}" build app worker

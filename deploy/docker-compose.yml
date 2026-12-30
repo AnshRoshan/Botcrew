@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: arova
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arova-change-me}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD explicitly in .env}"
       POSTGRES_DB: arova
     volumes:
       - arova-db:/var/lib/postgresql/data
@@ -38,7 +38,7 @@ services:
     env_file: [../.env]
     environment:
       # overrides any DATABASE_URL in .env so the app talks to the bundled database
-      DATABASE_URL: &arova-database-url postgresql://arova:${POSTGRES_PASSWORD:-arova-change-me}@db:5432/arova
+      DATABASE_URL: &arova-database-url "postgresql://arova:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD explicitly in .env}@db:5432/arova"
       SCHEDULER_WORKER: "on"
       PORT: "3000"
     ports: ["3000:3000"]

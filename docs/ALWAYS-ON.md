@@ -43,6 +43,13 @@ docker compose --env-file .env -f deploy/docker-compose.yml \
   -f deploy/docker-compose.attachments.yml --profile worker up -d --build
 ```
 
+The bundled Compose database requires an explicit, nonempty `POSTGRES_PASSWORD`; there is no
+implicit fallback. Use a unique URI-safe password for a new volume. For an existing volume,
+keep its current database password in protected configuration before running this Compose file,
+even if the previous deployment relied on a default. Changing `.env` alone does not rotate a
+PostgreSQL role password. Plan and verify a separate credential rotation if needed; do not delete
+or recreate the database volume to resolve a credential mismatch.
+
 **Fresh database vs. upgrade.** On an empty Compose database volume, Postgres applies the numbered
 `drizzle/*.sql` files in order and in one transaction. The web process never pushes schema changes,
 even if an older environment still sets `DRIZZLE_PUSH`. An existing volume is left untouched.
