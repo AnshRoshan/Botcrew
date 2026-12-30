@@ -50,3 +50,18 @@ export function invalidateTurnRequest(request: TurnRequest | null, epoch?: Draft
 export function hasStoredPending(turn: LiveTurn<unknown> | null, messages: readonly { id: string; role: string; content: string }[]): boolean {
   return !!turn && messages.some(m => m.role === "user" && m.content === turn.pending && !turn.previousUserIds.has(m.id));
 }
+
+/** Present only the latest reported tool event. A completed tool event is not
+ * proof that the overall reply finished, or that its answer is verified. */
+export function liveToolStatusCopy(status: unknown) {
+  switch (status) {
+    case "running":
+      return { heading: "tool running", card: "running", waiting: "Tool in progress…" };
+    case "completed":
+      return { heading: "tool reported success", card: "reported success", waiting: "Tool reported success. Waiting for the model…" };
+    case "failed":
+      return { heading: "tool reported failure", card: "failed or refused", waiting: "Tool failed or was refused. Waiting for the model…" };
+    default:
+      return { heading: "tool status unknown", card: "status unavailable", waiting: "Tool status is unavailable. Waiting for the model…" };
+  }
+}

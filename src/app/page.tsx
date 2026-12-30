@@ -60,7 +60,7 @@ import { destructivePlan, type DestructiveTarget } from "@/lib/destructive-actio
 import { composerScope, emptyComposerDraft, newDraftSession, resetDraftSession, composerAddress, readComposerDraft, updateComposerDraft, recoverComposerDraft, invalidateDraftSession, removeComposerAttachment, branchBlocksAttachments, type ComposerDraft, type DraftAddress, type DraftEpoch } from "@/lib/composer-drafts";
 import { getCompactPanelSnapshot, subscribeCompactPanel, serverCompactPanelSnapshot, sectionPanelVisible } from "@/lib/panel-navigation";
 import { newTeamMemorySession, readTeamMemoryScratch, updateTeamMemoryScratch, acknowledgeMemoryDraft, acknowledgeMemoryEdit, acknowledgeMemoryProposal, type TeamMemoryScratch, type MemoryKind, type MemoryProposal } from "@/lib/team-memory-scratch";
-import { newLiveTurn, liveTurnInSession, liveTurnForConversation, updateLiveTurn, invalidateTurnRequest, sameEpoch, hasStoredPending, type LiveTurn, type TurnOrigin, type TurnRequest } from "@/lib/live-turn";
+import { newLiveTurn, liveTurnInSession, liveTurnForConversation, updateLiveTurn, invalidateTurnRequest, sameEpoch, hasStoredPending, liveToolStatusCopy, type LiveTurn, type TurnOrigin, type TurnRequest } from "@/lib/live-turn";
 
 type ScopedTurnRequest = TurnRequest & { workspaceId: string };
 
@@ -977,7 +977,7 @@ export default function Workbench() {
           let ev: { type: string; text?: string; board?: Board; error?: string; name?: string; status?: string; detail?: string };
           try { ev = JSON.parse(line.slice(6)); } catch { continue; }
           if (ev.type === "delta") { answer += ev.text ?? ""; streamed = answer; const text = answer; updateTurn(request, turn => ({ ...turn, stream: text, consulting: null })); }
-          else if (ev.type === "tool") updateTurn(request, turn => ({ ...turn, toolState: { name: String(ev.name ?? "tool"), status: String(ev.status ?? "running"), detail: ev.detail ? String(ev.detail) : undefined } }));
+          else if (ev.type === "tool") updateTurn(request, turn => ({ ...turn, toolState: { name: String(ev.name ?? "tool"), status: typeof ev.status === "string" ? ev.status : "unknown", detail: ev.detail ? String(ev.detail) : undefined } }));
           else if (ev.type === "consult") updateTurn(request, turn => ({ ...turn, consulting: { from: String((ev as { from?: string }).from), to: String((ev as { to?: string }).to), question: String((ev as { question?: string }).question) } }));
           else if (ev.type === "end") finalBoard = ev.board ?? null;
           else if (ev.type === "error") setToast(ev.error || "The reply could not be completed");
@@ -1953,15 +1953,15 @@ export default function Workbench() {
           })}
 
           {pending && !threadHasPending && <div className="entry entry-user"><span className="entry-face"><User size={15} /></span><div className="entry-main"><div className="entry-head"><strong>You</strong><time>sending</time></div><div className="entry-text">{pending}</div></div></div>}
-          {activeTurn && (() => { const live = splitReasoning(stream); return <div className="entry entry-assistant entry-live" style={hue}>
+          {activeTurn && (() => { const live = splitReasoning(stream); const toolCopy = toolState ? liveToolStatusCopy(toolState.status) : null; return <div className="entry entry-assistant entry-live" style={hue}>
             <span className="entry-face"><FaceIcon agent={agent} /></span>
             <div className="entry-main">
-              <div className="entry-head"><strong>{agent.name}</strong><time>{toolState ? `using ${toolState.name}` : live.answer ? "answering" : live.reasoning ? "reasoning" : consulting ? "consulting" : "waiting"}</time>
+              <div className="entry-head"><strong>{agent.name}</strong><time>{toolCopy ? toolCopy.heading : live.answer ? "answering" : live.reasoning ? "reasoning" : consulting ? "consulting" : "waiting"}</time>
                 <span className="entry-tools"><button className="stop-btn" type="button" onClick={stopFromEntry} title="Stop this reply; what has already arrived is kept"><Square size={11} fill="currentColor" />Stop</button></span>
               </div>
               <ReasoningFold text={stream} model={answering?.model} streaming />
-              {toolState && <div className="consult"><div className="consult-head"><WandSparkles size={13} /><span><b>{toolState.name}</b> · {toolState.status}</span></div>{toolState.detail && <p className="consult-q">{toolState.detail}</p>}</div>}
-              <div className="entry-text">{consulting ? <span className="consulting">Consulting {consulting.to} — {consulting.question}</span> : null}{live.answer || (live.reasoning || consulting ? "" : toolState ? `Running ${toolState.name}…` : "Waiting for the model…")}{stream ? <span className="caret" /> : null}</div>
+              {toolState && toolCopy && <div className="consult"><div className="consult-head"><WandSparkles size={13} /><span><b>{toolState.name}</b> · {toolCopy.card}</span></div>{toolState.detail && <p className="consult-q">{toolState.detail}</p>}</div>}
+              <div className="entry-text">{consulting ? <span className="consulting">Consulting {consulting.to} — {consulting.question}</span> : null}{live.answer || (live.reasoning || consulting ? "" : toolCopy ? toolCopy.waiting : "Waiting for the model…")}{stream ? <span className="caret" /> : null}</div>
             </div>
           </div>; })()}
           <div ref={endRef} />
