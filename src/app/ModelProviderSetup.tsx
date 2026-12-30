@@ -15,9 +15,13 @@ export function ModelProviderSetup({ profiles, workspaceId }: { profiles: Public
   const name = selected?.name ?? (example ? "my-endpoint" : choice);
   const prefix = name.toUpperCase().replace(/[^A-Z0-9]/g, "_");
 
-  return <>
-    <h2>Model providers</h2>
-    <p>{profiles.some(p => p.configured)
+  const configuredCount = profiles.filter(p => p.configured).length;
+  return <section className={styles.setup} aria-labelledby={id + "-title"}>
+    <div className={styles.heading}>
+      <h2 id={id + "-title"}>Model providers</h2>
+      {profiles.length > 0 && <span className={styles.count}>{configuredCount} of {profiles.length} configured</span>}
+    </div>
+    <p>{configuredCount > 0
       ? "Configured means the server has the required settings. It does not confirm a working connection."
       : "No model provider is configured. You can explore the workspace without one; connect a provider for model replies."}</p>
     {profiles.length > 0 && <ul className={styles.profiles} aria-label="Server model configuration">
@@ -26,10 +30,9 @@ export function ModelProviderSetup({ profiles, workspaceId }: { profiles: Public
         <span className={styles.state}>{p.configured ? "Configured" : "Not configured"}</span>
       </li>)}
     </ul>}
-    <p><a href={`/api/usage/history?workspace=${encodeURIComponent(workspaceId)}`}>Download model usage (last 30 UTC days)</a>. The JSON report shows retained calls and token counts by provider, not billed cost.</p>
     <details className={styles.guide}>
       <summary>How to connect a model provider</summary>
-      <p>For the person who runs this server. Keep API keys on the host, never in chat.</p>
+      <p>Choose a provider and installation to see instructions for your server. These choices do not change its configuration. Keep API keys on the host, never in chat.</p>
       <div className={styles.choices}>
         <div className="field"><label htmlFor={`${id}-provider`}>Provider</label>
           <select id={`${id}-provider`} value={example ? "example" : choice} onChange={e => setChoice(e.target.value)}>
@@ -52,5 +55,9 @@ export function ModelProviderSetup({ profiles, workspaceId }: { profiles: Public
         <li>To check a real reply, choose the provider in an agent’s Settings under Chat model and send a short prompt. Your provider may charge for that call.</li>
       </ol>
     </details>
-  </>;
+    <div className={styles.report}>
+      <a href={`/api/usage/history?workspace=${encodeURIComponent(workspaceId)}`}>Download model usage (last 30 UTC days)</a>
+      <p>JSON report of retained calls and token counts by provider, not billed cost.</p>
+    </div>
+  </section>;
 }

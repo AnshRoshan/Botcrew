@@ -1349,6 +1349,18 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     });
   }
 
+  for (const [width, role] of [[320, "owner"], [1280, "owner"], [390, "viewer"]]) {
+    await t.test(`workspace file selection stays local until explicit confirmation at ${width}px (${role})`, async t => {
+      const board = boardFixture();
+      board.identity.signedIn.role = role;
+      const { page, url, requests } = await openFixture(t, browser, appPort, width, { board });
+      const { assertWorkspaceTransfer } = await import("./workspace-transfer.mjs");
+      await assertWorkspaceTransfer(page, url, board, role === "owner");
+      await noOverflow(page);
+      assert.deepEqual(requests, [], "reviewing a file must not send any board mutations");
+    });
+  }
+
   await t.test("settings distinguish explicit zero retention from inherited defaults", async t => {
     const board = boardFixture();
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board, onAction: (_, res, body) => {
