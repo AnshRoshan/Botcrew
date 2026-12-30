@@ -1436,7 +1436,7 @@ export default function Workbench() {
       </div>}
 
       {section === "agents" && <>
-        <Tabs value={agentTab} onChange={setAgentTab} items={[{ id: "all", label: "All", count: data.agents.length }, { id: "active", label: "Active", count: data.agents.filter(a => a.status === "ACTIVE").length }, { id: "paused", label: "Paused", count: data.agents.filter(a => a.status !== "ACTIVE").length }]} />
+        <SelectionGroup label="Filter agents by status" value={agentTab} onChange={setAgentTab} items={[{ id: "all", label: "All", count: data.agents.length }, { id: "active", label: "Active", count: data.agents.filter(a => a.status === "ACTIVE").length }, { id: "paused", label: "Paused", count: data.agents.filter(a => a.status !== "ACTIVE").length }]} />
         <div className="sp-search"><input ref={searchRef} placeholder="Find an agent" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Find an agent" /><kbd className="only-wide">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></div>
         <div className="sp-scroll">
           {teamGroups.map(g => {
@@ -1463,7 +1463,7 @@ export default function Workbench() {
       </>}
 
       {section === "org" && <>
-        <Tabs value={orgTab} onChange={setOrgTab} items={[{ id: "teams", label: "Teams", count: data.teams.length }, { id: "bench", label: "Bench", count: unfiled.length }]} />
+        <SelectionGroup label="Organisation view" value={orgTab} onChange={setOrgTab} items={[{ id: "teams", label: "Teams", count: data.teams.length }, { id: "bench", label: "Bench", count: unfiled.length }]} />
         <div className="sp-scroll">
           {orgTab === "teams" && <>
             {!data.teams.length && <div className="bench-empty-sheet"><h3>No teams yet</h3><p>Teams give agents shared context and reporting lines.</p><button disabled={writeBlocked} className="primary" onClick={() => setDialog("team")}><Plus size={14} />New team</button></div>}
@@ -3061,9 +3061,10 @@ function AgentDialog({ agent, team, tierActive, profiles, teammates, toolNotes, 
   </AccessibleDialog>;
 }
 
-/** Segmented tabs that divide one sidebar panel into sections; counts come from stored rows. */
-function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[] }) {
-  return <div className="sp-tabs" role="tablist">{items.map(i => <button key={i.id} role="tab" aria-selected={value === i.id} className={value === i.id ? "on" : ""} onClick={() => onChange(i.id)}>{i.label}{i.count !== undefined && <span>{i.count}</span>}</button>)}</div>;
+/** Filters and view choices update the existing workspace surfaces; they are
+ * native toggle buttons, not ARIA tabs controlling separate tabpanels. */
+function SelectionGroup<T extends string>({ label, value, onChange, items }: { label: string; value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[] }) {
+  return <div className="sp-tabs" role="group" aria-label={label}>{items.map(i => <button key={i.id} type="button" aria-pressed={value === i.id} className={value === i.id ? "on" : ""} onClick={() => onChange(i.id)} aria-label={i.count === undefined ? i.label : `${i.label}, ${i.count}`}>{i.label}{i.count !== undefined && <span>{i.count}</span>}</button>)}</div>;
 }
 
 /**

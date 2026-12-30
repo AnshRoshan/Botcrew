@@ -417,6 +417,73 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     });
   }
 
+  for (const width of [320, 1280]) {
+    await t.test(`sidebar selection groups use native keyboard controls for viewers at ${width}px`, async t => {
+      const board = boardFixture({ twoSeats: true });
+      board.identity.signedIn.role = "viewer";
+      board.teams = [{ id: "fixture-team", name: "Fixture Team", brief: "Synthetic", leadAgentId: "desk", creatorAgentId: null, createdAt: syntheticDate }];
+      board.agents[0].teamId = "fixture-team";
+      board.agents[1].status = "PAUSED";
+      board.overview.activeAgents = 1;
+      const { page, url, requests } = await openFixture(t, browser, appPort, width, { board, touch: width === 320 });
+      await page.goto(url);
+      const nav = page.getByRole("navigation", { name: "Sections" });
+      const agentsNav = nav.getByRole("button", { name: "Agents", exact: true });
+      await shown(agentsNav);
+      await agentsNav.press("Enter");
+      const agentsPanel = page.locator('#section-panel[aria-label="The bench panel"]:not([inert])');
+      const status = agentsPanel.getByRole("group", { name: "Filter agents by status", exact: true });
+      const all = status.getByRole("button", { name: "All, 2", exact: true });
+      const active = status.getByRole("button", { name: "Active, 1", exact: true });
+      const paused = status.getByRole("button", { name: "Paused, 1", exact: true });
+      const desk = agentsPanel.getByRole("button", { name: /Desk/ });
+      const studio = agentsPanel.getByRole("button", { name: /Studio/ });
+      await shown(desk);
+      await shown(studio);
+      assert.deepEqual(await Promise.all([all, active, paused].map(control => control.getAttribute("aria-pressed"))), ["true", "false", "false"]);
+      assert.equal(await status.getByRole("tab").count(), 0);
+      await all.focus();
+      await page.keyboard.press("Tab");
+      await focused(page, active);
+      await page.keyboard.press("Space");
+      await focused(page, active);
+      await shown(desk);
+      await studio.waitFor({ state: "detached" });
+      assert.deepEqual(await Promise.all([all, active, paused].map(control => control.getAttribute("aria-pressed"))), ["false", "true", "false"]);
+      await page.keyboard.press("Tab");
+      await focused(page, paused);
+      await page.keyboard.press("Enter");
+      await focused(page, paused);
+      await shown(studio);
+      await desk.waitFor({ state: "detached" });
+      assert.deepEqual(await Promise.all([all, active, paused].map(control => control.getAttribute("aria-pressed"))), ["false", "false", "true"]);
+      if (await page.locator("#section-panel.open").count()) await page.keyboard.press("Escape");
+
+      await nav.getByRole("button", { name: "Organisation", exact: true }).press("Enter");
+      const orgPanel = page.locator('#section-panel[aria-label="Reporting lines panel"]:not([inert])');
+      const view = orgPanel.getByRole("group", { name: "Organisation view", exact: true });
+      const teams = view.getByRole("button", { name: "Teams, 1", exact: true });
+      const bench = view.getByRole("button", { name: "Bench, 1", exact: true });
+      const team = orgPanel.getByRole("button", { name: /Fixture Team/ });
+      const benchSeat = orgPanel.getByRole("button", { name: /Studio/ });
+      await shown(team);
+      assert.deepEqual(await Promise.all([teams, bench].map(control => control.getAttribute("aria-pressed"))), ["true", "false"]);
+      assert.equal(await view.getByRole("tab").count(), 0);
+      await teams.focus();
+      await page.keyboard.press("Tab");
+      await focused(page, bench);
+      await page.keyboard.press("Space");
+      await focused(page, bench);
+      await shown(benchSeat);
+      await team.waitFor({ state: "detached" });
+      assert.deepEqual(await Promise.all([teams, bench].map(control => control.getAttribute("aria-pressed"))), ["false", "true"]);
+      if (await page.locator("#section-panel.open").count()) await page.keyboard.press("Escape");
+      await shown(page.locator("#workspace-main").getByRole("heading", { name: "Bench", exact: true }));
+      await noOverflow(page);
+      assert.deepEqual(requests, []);
+    });
+  }
+
   for (const width of [320, 390, 1440]) {
     await t.test(`automation tabs, complete routine text and safe controls at ${width}px`, async t => {
       const board = boardFixture();
