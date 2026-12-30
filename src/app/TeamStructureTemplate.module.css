@@ -1,0 +1,33 @@
+.panel {
+  min-width: 0;
+  margin-block: 22px;
+  padding: 16px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r);
+  background: var(--card);
+}
+.panel h2 { margin-bottom: .5rem; }
+.panel p {
+  color: var(--ink-2);
+  font-size: .85rem;
+  line-height: 1.5;
+  margin: .5rem 0 .8rem;
+}
+.panel .notice { color: var(--waiting); overflow-wrap: anywhere; }
+.review { margin-top: 1rem; min-width: 0; }
+.review label { display: block; font-weight: 600; margin-bottom: .4rem; }
+.json {
+  display: block;
+  width: 100%;
+  padding: .7rem;
+  max-height: 45dvh;
+  min-height: 8rem;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r-sm);
+  background: var(--sunken);
+  color: var(--ink);
+  font: .8rem/1.55 var(--font-mono), ui-monospace, monospace;
+  overflow: auto;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}

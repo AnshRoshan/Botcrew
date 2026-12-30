@@ -13,6 +13,7 @@ import {
 import { TOOL_REGISTRY, mcpSummary, normaliseCapabilities, resolveTools, tokenBudgetFor, MAX_TURNS_CEILING, MIN_MODEL_OUTPUT_TOKENS, MAX_MODEL_OUTPUT_TOKENS, type Capabilities as ToolCaps } from "@/lib/tools";
 import { skillExport } from "@/lib/saved-skills";
 import { WorkspaceOpening } from "./WorkspaceOpening";
+import { TeamStructureTemplate } from "./TeamStructureTemplate";
 import { SkillHistoryPanel } from "./SkillHistoryPanel";
 import { SkillInstructionsPreview } from "./SkillInstructionsPreview";
 import { SkillReferencePanel } from "./SkillReferencePanel";
@@ -2156,7 +2157,7 @@ export default function Workbench() {
           </div>
         </div>}
 
-        {pane === "org" && <OrgManager tab={orgTab} team={activeTeam} sel={orgSel} agents={data.agents} teams={data.teams} busy={busy} act={act}
+        {pane === "org" && <OrgManager tab={orgTab} team={activeTeam} sel={orgSel} agents={data.agents} teams={data.teams} busy={busy} act={act} templateScope={JSON.stringify([scope, draftSession.generation])}
           onOpen={openSeat} onNewTeam={() => setDialog("team")} onAskDelete={(id, name) => setAskDelete({ kind: "team", id, name })}
           onChannel={openChannel} posts={channelCountOf}
           onDraft={() => { const lead = agent ?? data.agents[0]; if (!lead) return; openSeat(lead.id); updateDraftAt(addressFor("agent", lead.id), current => ({ ...current, text: "Build me an organisation for ", branching: null })); setTimeout(() => document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus(), 80); }} />}
@@ -3070,7 +3071,8 @@ function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange
  * add or remove seats, and place benched agents. Every control is one server action; the server
  * rejects loops and cross-team managers, so the UI only offers what is valid to try.
  */
-function OrgManager({ tab, team, sel, agents, teams, busy, act, onOpen, onNewTeam, onAskDelete, onDraft, onChannel, posts }: {
+function OrgManager({ tab, team, sel, agents, teams, busy, act, onOpen, onNewTeam, onAskDelete, onDraft, onChannel, posts, templateScope }: {
+  templateScope: string;
   tab: "teams" | "bench"; team: Team | undefined; sel: string | null; agents: Agent[]; teams: Team[]; busy: boolean;
   act: (action: string, payload?: Record<string, unknown>, say?: string) => Promise<unknown>;
   onOpen: (id: string) => void; onNewTeam: () => void; onAskDelete: (id: string, name: string) => void; onDraft: () => void;
@@ -3162,5 +3164,6 @@ function OrgManager({ tab, team, sel, agents, teams, busy, act, onOpen, onNewTea
       </select>
       <button className="primary" disabled={writeBlocked || (busy || !addId)} onClick={async () => { if (await act("assignAgent", { agentId: addId, teamId: team.id, managerId: null }, "Seat added")) setAddId(""); }}><Plus size={14} />Add to team</button>
     </div>
+    <TeamStructureTemplate key={JSON.stringify([templateScope, team.id])} team={team} members={members} />
   </div>;
 }
