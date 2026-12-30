@@ -694,6 +694,8 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
 
   await t.test("viewer reads recorded run outcomes and exact source without starting work", async t => {
     const board = boardFixture(); board.identity.signedIn.role = "viewer";
+    // The keyboard path passes through AlwaysOn. Use its actual DriverState contract.
+    board.scheduler = { ...board.scheduler, worker: { enabled: false, state: "off", beat: null }, cron: { configured: false, state: "off", beat: null } };
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
     await assertRunHistoryReview(page, url, board);
     assert.deepEqual(requests, [], "run history review cannot issue board mutations");

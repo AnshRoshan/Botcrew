@@ -49,8 +49,14 @@ export async function assertRunHistoryReview(page, url, board) {
     const tabs = page.getByRole("tablist", { name: "Automation sections" });
     const goals = tabs.getByRole("tab", { name: /Goals/ });
     // Keyboard selection, not a pointer-only interaction.
-    await tabs.locator('[role="tab"][aria-selected="true"]').press("End");
-    await tabs.getByRole("tab", { name: "24/7 control room" }).press("ArrowLeft");
+    const initial = tabs.getByRole("tab", { name: /^Routines/ });
+    const controlRoom = tabs.getByRole("tab", { name: "24/7 control room" });
+    await initial.focus();
+    await initial.press("End");
+    await page.getByRole("tabpanel", { name: "24/7 control room" }).getByRole("heading", { name: "Built-in worker" }).waitFor();
+    assert.equal(await controlRoom.getAttribute("aria-selected"), "true");
+    assert.equal(await controlRoom.evaluate(el => document.activeElement === el), true);
+    await controlRoom.press("ArrowLeft");
     assert.equal(await goals.getAttribute("aria-selected"), "true");
     assert.equal(await goals.evaluate(el => document.activeElement === el), true);
     const panel = page.getByRole("region", { name: "Catch up on recorded runs" });
