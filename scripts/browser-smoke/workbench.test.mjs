@@ -12,6 +12,7 @@ import { approvalFocusCases, assertApprovalFocus } from "../fixtures/approval-fo
 import { assertLegacyDialogs } from "../fixtures/legacy-dialog-smoke.mjs";
 import { assertWorkbenchAccess } from "../fixtures/workbench-access-smoke.mjs";
 import { assertWorkspaceHistoryDiscovery } from "./workspace-history.mjs";
+import { assertRunHistoryReview } from "./run-history-review.mjs";
 import { boardFixture, seat } from "./fixture.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -689,6 +690,13 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
     await assertWorkspaceHistoryDiscovery(page, url, board);
     assert.deepEqual(requests, []);
+  });
+
+  await t.test("viewer reads recorded run outcomes and exact source without starting work", async t => {
+    const board = boardFixture(); board.identity.signedIn.role = "viewer";
+    const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+    await assertRunHistoryReview(page, url, board);
+    assert.deepEqual(requests, [], "run history review cannot issue board mutations");
   });
 
   await t.test("research edit and source state reset on a different project", async t => {
