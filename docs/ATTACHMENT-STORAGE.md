@@ -173,8 +173,9 @@ Treat the dump, copied attachments and checksum manifest as private data. The co
 not include your vault encryption key, deployment configuration, role definitions, or
 external providers; preserve those required recovery materials separately. Protect backups
 with appropriate storage encryption and off-host retention. A verified copy is not an
-isolated restore test. Follow the rehearsal below, including the attachment checker and
-verification of restored credential access with the separately retained key, before relying on it.
+isolated restore test. Follow the [isolated recovery procedure](#rehearse-recovery-not-just-container-recreation),
+including the attachment checker and verification of restored credential access with the
+separately retained key, before relying on it.
 The helper can be invoked by an operator's scheduler **only within a coordinated maintenance
 window**; it does not schedule downtime or restart work.
 
