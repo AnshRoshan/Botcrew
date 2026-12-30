@@ -44,7 +44,7 @@ const READINESS_CACHE_MS = 1000;
  * requests. A timeout aborts and closes the client; malformed DSNs, idle errors and query failures
  * are folded into false without exposing connection details.
  */
-export async function checkDatabaseSchema(signal: AbortSignal, databaseUrl = process.env.DATABASE_URL): Promise<boolean> {
+async function checkDatabaseBoolean(signal: AbortSignal, databaseUrl: string | undefined, query: string, values: unknown[]): Promise<boolean> {
   if (!databaseUrl || signal.aborted) return false;
   let client: Client | undefined;
   let closing: Promise<void> | undefined;
@@ -69,7 +69,7 @@ export async function checkDatabaseSchema(signal: AbortSignal, databaseUrl = pro
     if (signal.aborted) return false;
     await client.connect();
     if (signal.aborted || failed) return false;
-    const result = await client.query<{ ready: boolean }>(SCHEMA_READINESS_SQL, [REQUIRED_SCHEMA_JSON]);
+    const result = await client.query<{ ready: boolean }>(query, values);
     return result.rows[0]?.ready === true && !signal.aborted && !failed;
   } catch {
     return false;
@@ -77,6 +77,15 @@ export async function checkDatabaseSchema(signal: AbortSignal, databaseUrl = pro
     signal.removeEventListener("abort", abort);
     await close();
   }
+}
+
+export function checkDatabaseSchema(signal: AbortSignal, databaseUrl = process.env.DATABASE_URL): Promise<boolean> {
+  return checkDatabaseBoolean(signal, databaseUrl, SCHEMA_READINESS_SQL, [REQUIRED_SCHEMA_JSON]);
+}
+
+/** The legacy connectivity probe intentionally does not require the application schema. */
+export function checkDatabaseConnectivity(signal: AbortSignal, databaseUrl = process.env.DATABASE_URL): Promise<boolean> {
+  return checkDatabaseBoolean(signal, databaseUrl, "SELECT true AS ready", []);
 }
 
 type Probe = (signal: AbortSignal) => Promise<boolean>;
@@ -113,4 +122,9 @@ export function createReadinessProbe(check: Probe, timeoutMs = READINESS_TIMEOUT
 
 export function readinessResponse(ready: boolean): Response {
   return Response.json({ ok: ready }, { status: ready ? 200 : 503, headers: { "cache-control": "no-store" } });
+}
+
+/** Preserve the legacy connectivity status code; newer readiness failures return 503. */
+export function connectivityResponse(connected: boolean): Response {
+  return Response.json({ ok: connected }, { status: connected ? 200 : 500, headers: { "cache-control": "no-store" } });
 }

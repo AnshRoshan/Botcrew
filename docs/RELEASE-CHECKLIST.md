@@ -49,6 +49,12 @@ live staging check as **unverified** until it has its own recorded result.
   Observe `/api/ready` (declared table/column visibility), load a staged workspace, and confirm
   recent clock and worker presence separately. `/api/health` is only connectivity; neither a
   catalog probe nor a heartbeat proves a successful job, provider connection or full data integrity.
+- [ ] Review operator logs as restricted operational data and confirm an approved latency and
+  failure-monitoring plan on the intended host. Workspace records and queue/heartbeat counts
+  provide bounded operational evidence, not a unified structured logger. Botcrew does not
+  configure an OpenTelemetry exporter or API p95 monitor; the scored-eval duration median is
+  not request latency. Do not send prompts, raw tool payloads or credentials to observability
+  systems. A green connectivity probe is not a measured request latency or availability SLO.
 
 ## 3. Verify real staging behavior within the enabled scope
 
