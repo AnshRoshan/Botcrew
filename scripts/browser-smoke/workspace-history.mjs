@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   const id = "f6000000-0000-4000-8000-000000000001", subjectId = "f6000000-0000-4000-8000-000000000002";
-  const cursor = "f6000000-0000-4000-8000-000000000003", reads = [], memoryReads = [];
+  const cursor = "f6000000-0000-4000-8000-000000000003", reads = [], memoryReads = [], runReads = [];
   await page.route("**/api/history/search", async route => {
     const req = route.request(); assert.equal(req.method(),"POST");
     assert.equal(req.headers()["x-arova-workspace"],board.workspace.id);
@@ -21,6 +21,21 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
       assert.deepEqual(input,{scope:"team-memories",q:"memory",...(memoryReads.length===2?{beforeId:cursor}:{})});
       const hit = memoryReads.length!==1;
       return route.fulfill({json:{...base,matches:hit?[{...info,snippet:"Saved memory fixture"}]:[],scanned:hit?1:64,next:hit?null:cursor}});
+    }
+    if (input.scope === "runs") {
+      assert.ok(!req.url().includes("?"));
+      const info = { id, agentId:subjectId, title:"Stored run fixture", status:"QUEUED", startedAt:"2035-01-01T00:00:00Z", truncated:false };
+      const base = { workspaceId:board.workspace.id, scope:"runs" };
+      runReads.push(input);
+      if (input.q === "stale") return route.fulfill({json:{...base,workspaceId:"wrong",matches:[{...info,title:"Never show this run"}],scanned:1,next:null}});
+      if (input.recordId) {
+        assert.deepEqual(input,{scope:"runs",agentId:subjectId,recordId:id});
+        return route.fulfill({json:{...base,record:runReads.length===3
+          ? {...info,title:"Fresh run title",status:"COMPLETED",summary:"Never show a run summary"} : null}});
+      }
+      assert.deepEqual(input,{scope:"runs",q:"run fixture",...(runReads.length===2?{beforeId:cursor}:{})});
+      const hit = runReads.length!==1;
+      return route.fulfill({json:{...base,matches:hit?[{...info,summary:"Never show a run summary"}]:[],scanned:hit?1:64,next:hit?null:cursor}});
     }
     reads.push(input);
     if (input.recordId) {
@@ -66,4 +81,23 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   await page.getByText("Saved team memories could not be read. Refresh or try again.",{exact:true}).waitFor();
   assert.equal(await page.getByText("Never show this memory").count(),0);
   assert.equal(memoryReads.length,5);
+  await page.getByText("Search saved runs",{exact:true}).click();
+  const runField = page.getByRole("textbox",{name:"Search run titles or status"});
+  await runField.fill("run fixture"); await runField.press("Enter");
+  await page.getByText("0 matches in 64 runs on this page.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Search older runs"}).click();
+  const runHit = page.getByRole("button",{name:/Stored run fixture/});
+  await runHit.click();
+  const runPreview = page.getByRole("region",{name:"Saved run metadata"});
+  await runPreview.getByRole("heading",{name:"Fresh run title"}).waitFor();
+  await runPreview.getByText(/Recorded status: COMPLETED/).waitFor();
+  assert.equal(await page.getByText("Never show a run summary").count(),0);
+  await page.getByRole("button",{name:"Close run"}).click();
+  await runHit.click();
+  await page.getByText("This saved run is no longer available.",{exact:true}).waitFor();
+  assert.equal(await runPreview.count(),0);
+  await runField.fill("stale"); await runField.press("Enter");
+  await page.getByText("Saved runs could not be read. Refresh or try again.",{exact:true}).waitFor();
+  assert.equal(await page.getByText("Never show this run").count(),0);
+  assert.equal(runReads.length,5);
 }

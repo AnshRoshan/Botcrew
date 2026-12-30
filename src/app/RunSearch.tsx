@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { isRunSearchStatus, RUN_SEARCH_PAGE_SIZE, RUN_SEARCH_TITLE_SIZE, type RunSearchRecord } from "@/lib/run-search-record";
+import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
+
+type Page = { matches: RunSearchRecord[]; next: string | null; scanned: number };
+const failure = "Saved runs could not be read. Refresh or try again.";
+const obj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object";
+const uuid = (v: unknown): v is string => typeof v === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(v);
+
+function recordOf(v: unknown): RunSearchRecord {
+  if (!obj(v) || !uuid(v.id) || !uuid(v.agentId) || typeof v.title !== "string" ||
+      [...v.title].length > RUN_SEARCH_TITLE_SIZE || !isRunSearchStatus(v.status) ||
+      typeof v.startedAt !== "string" || !Number.isFinite(Date.parse(v.startedAt)) ||
+      typeof v.truncated !== "boolean") throw Error(failure);
+  return { id: v.id, agentId: v.agentId, title: v.title, status: v.status, startedAt: v.startedAt, truncated: v.truncated };
+}
+
+function pageOf(v: Record<string, unknown>): Page {
+  if (!Array.isArray(v.matches) || typeof v.scanned !== "number" || !Number.isSafeInteger(v.scanned) ||
+      v.scanned < 0 || v.scanned > RUN_SEARCH_PAGE_SIZE || v.matches.length > v.scanned ||
+      (v.next !== null && !uuid(v.next))) throw Error(failure);
+  return { matches: v.matches.map(recordOf), scanned: v.scanned, next: v.next };
+}
+
+export function RunSearch({ workspaceId }: { workspaceId: string }) {
+  const field = useId();
+  const active = useRef<AbortController | null>(null);
+  const [q, setQ] = useState(""), [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
+  const [page, setPage] = useState<Page | null>(null), [selected, setSelected] = useState<RunSearchRecord | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  function reset(value: string) {
+    active.current?.abort(); active.current = null;
+    setQ(value); setBusy(false); setNotice(""); setPage(null); setSelected(null);
+  }
+  async function read(fields: Record<string, string>, consume: (data: Record<string, unknown>) => void) {
+    active.current?.abort();
+    const current = new AbortController(); active.current = current;
+    setBusy(true); setNotice("");
+    try {
+      const r = await fetch("/api/history/search", { method: "POST", headers: expectedWorkspaceHeaders(workspaceId),
+        body: new URLSearchParams({ scope: "runs", ...fields }), signal: current.signal, cache: "no-store" });
+      if (!r.ok) throw Error(failure);
+      const data: unknown = await r.json();
+      if (current.signal.aborted || active.current !== current) return;
+      if (!obj(data) || data.workspaceId !== workspaceId || data.scope !== "runs") throw Error(failure);
+      consume(data);
+    } catch {
+      if (active.current === current && !current.signal.aborted) {
+        setPage(null); setSelected(null); setNotice(failure);
+      }
+    } finally {
+      if (active.current === current && !current.signal.aborted) { active.current = null; setBusy(false); }
+    }
+  }
+  function search(beforeId?: string) {
+    const term = q.trim();
+    if (term.length < 2 || term.length > 160) return;
+    setSelected(null); setPage(null);
+    void read({ q: term, ...(beforeId ? { beforeId } : {}) }, data => setPage(pageOf(data)));
+  }
+  function open(hit: RunSearchRecord) {
+    setSelected(null);
+    void read({ agentId: hit.agentId, recordId: hit.id }, data => {
+      if (data.record === null) {
+        setPage(null); setNotice("This saved run is no longer available."); return;
+      }
+      const record = recordOf(data.record);
+      if (record.id !== hit.id || record.agentId !== hit.agentId) throw Error(failure);
+      setSelected(record);
+    });
+  }
+  return <details className="conversation-search" onToggle={e => { if (!e.currentTarget.open) reset(""); }}>
+    <summary>Search saved runs</summary>
+    <p className="hint">Find literal words in the saved title or recorded status of runs from current seats in this workspace. Each page checks up to 64 runs and the first 512 characters of each title. Stored records may include samples; recorded status is not proof of success. This does not inspect results or run anything.</p>
+    <form className="history-search-form" onSubmit={e => { e.preventDefault(); search(); }}>
+      <div className="field"><label htmlFor={field}>Search run titles or status</label>
+        <input id={field} minLength={2} maxLength={160} value={q} onChange={e => reset(e.target.value)} /></div>
+      <button type="submit" className="ghost" disabled={busy || q.trim().length < 2}>Find runs</button>
+    </form>
+    <p role="status" className="hint">{busy ? "Reading saved runs…" : notice ||
+      (page && `${page.matches.length} matches in ${page.scanned} runs on this page.`)}</p>
+    {page && <><ul className="history-search-results">{page.matches.map(hit => <li key={hit.id}>
+      <button type="button" className="ghost history-result" disabled={busy} onClick={() => open(hit)}>
+        <strong>{hit.title || "Untitled run"}{hit.truncated ? "…" : ""}</strong>
+        <time dateTime={hit.startedAt}>{new Date(hit.startedAt).toLocaleString()}</time>
+        <span>Recorded status: {hit.status}</span>
+      </button></li>)}</ul>
+      {page.next && <button type="button" className="ghost" disabled={busy} onClick={() => search(page.next!)}>Search older runs</button>}
+      <button type="button" className="ghost" disabled={busy} onClick={() => search()}>Search latest runs</button>
+    </>}
+    {selected && <section className="history-record" aria-label="Saved run metadata">
+      <h3>{selected.title || "Untitled run"}</h3>
+      <p className="hint">Recorded status: {selected.status} · Started <time dateTime={selected.startedAt}>{new Date(selected.startedAt).toLocaleString()}</time></p>
+      {selected.truncated && <p className="hint">Only the first 512 title characters are shown.</p>}
+      <button type="button" className="ghost" onClick={() => setSelected(null)}>Close run</button>
+    </section>}
+  </details>;
+}

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { WorkspaceHistorySearch } from "./WorkspaceHistorySearch";
 import { TeamMemorySearch } from "./TeamMemorySearch";
+import { RunSearch } from "./RunSearch";
 import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
 
 type Hit = { id: string; author: string; createdAt: string; snippet: string };
@@ -157,5 +158,5 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
       {record.formats === "too-large" && <p className="hint">This answer exceeds the 64 KiB download limit. No shortened file is offered.</p>}
       <button className="ghost" type="button" onClick={closeRecord}>Close saved record</button>
     </section>}
-  </details><WorkspaceHistorySearch workspaceId={workspaceId} /><TeamMemorySearch key={workspaceId} workspaceId={workspaceId} /></>;
+  </details><WorkspaceHistorySearch workspaceId={workspaceId} /><TeamMemorySearch key={workspaceId} workspaceId={workspaceId} /><RunSearch key={`runs:${workspaceId}`} workspaceId={workspaceId} /></>;
 }

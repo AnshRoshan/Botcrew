@@ -10,3 +10,9 @@ Use `POST /api/history/search` for a previous saved message in one seat or team.
 ## Synthetic validation
 
 `node --test src/lib/conversation-history*.test.ts` runs the request and pagination checks. For a real PostgreSQL-engine check without a database service, run `node scripts/fixtures/conversation-history-database.mjs <path-to-local-PGlite-ES-module>` with a locally installed PGlite. It migrates a fresh in-memory fixture and uses only synthetic records; there are no credentials, external providers, or live workspaces.
+
+## Saved run discovery
+
+Send `scope=runs` and a trimmed `q` (2–160 characters), optionally `beforeId` from a previous page. Searches are literal, case-insensitive matches in the first 512 characters of stored run titles or the recorded status for current seats in the authenticated workspace. A page scans up to 64 records plus one lookahead, newest first. The response has `scope`, `workspaceId`, `matches`, `scanned` and `next`. A zero-match page can still have a cursor.
+
+To refresh the exact metadata of a result, send `scope=runs`, its `agentId` and `recordId` only. The response has `record` (null when no longer available in the current workspace and seat) with only ID, agent ID, bounded title, recognized status, start time and a truncation flag. Other recorded statuses are represented as `UNCLASSIFIED`. These are stored display records, which may include samples; a recorded completion is not proof of successful delivery or verification. No summaries, raw inputs or outputs, execution steps, arbitrary metadata or tool payloads are searched or returned. Neither search nor preview invokes a model or runs anything.
