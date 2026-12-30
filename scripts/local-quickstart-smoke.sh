@@ -135,6 +135,112 @@ echo "PASS exact font notices served by local runtime"
 [[ "$("${stack[@]}" exec -T -e PGCONNECT_TIMEOUT=5 db psql -X -v ON_ERROR_STOP=1 -U arova -d arova -Atqc 'SELECT count(*) FROM public.worker_heartbeats')" == 0 ]] || fail "worker heartbeat present"
 echo "PASS fresh local-only Compose overlay, host HTTP readiness/health/workbench and worker absent"
 
+# The guarded disposable stack above is the only target. Use the real board
+# HTTP contract (demo cookie, same-origin and workspace header), explicitly
+# select Local, and do not send a command, upload, or configure a provider.
+python3 -I - <<'PY_DEMO'
+import http.client
+import json
+from http.cookies import SimpleCookie
+from uuid import UUID
+
+origin = "http://127.0.0.1:3000"
+agent_name = "Quickstart fixture"
+prompt = "Hello, local quickstart fixture."
+notice = ("I can help organize this workspace, but live AI chat needs a configured model provider on the server. "
+          "You can create agents and routines here now. I have not accessed any external tools or websites.")
+
+
+def request(method, headers, body=None):
+    # Literal loopback target, no proxies or redirects; independent connection
+    # for every request. Never pass a cookie or content through shell arguments.
+    conn = http.client.HTTPConnection("127.0.0.1", 3000, timeout=15)
+    try:
+        conn.request(method, "/api/board", body=body, headers=headers)
+        response = conn.getresponse()
+        content = response.read(2 * 1024 * 1024 + 1)
+        assert response.status == 200, "local demo board request failed"
+        assert len(content) <= 2 * 1024 * 1024, "unexpectedly large fixture response"
+        return response.headers, content
+    finally:
+        conn.close()
+
+
+def json_board(headers):
+    response, content = request("GET", headers)
+    assert response.get_content_type() == "application/json"
+    assert "no-store" in response.get("Cache-Control", ""), "board must not be cached"
+    return response, json.loads(content)
+
+
+def check_local(board, workspace):
+    assert board["workspace"]["id"] == workspace, "fixture workspace changed"
+    assert board["auth"]["requireSignin"] is False and board["identity"]["signedIn"] is None
+    assert board["modelConfigured"] is False and not any(board["providers"].values()), "refusing configured models"
+    assert board["scheduler"]["worker"]["enabled"] is False and board["scheduler"]["cron"]["configured"] is False, "refusing enabled scheduler"
+    assert not board["limits"]["usage"], "unexpected recorded model usage"
+    assert not board["routines"] and not board["teams"] and not board["runs"], "unexpected demo work"
+
+
+response, first = json_board({})
+workspace = first["workspace"]["id"]
+assert str(UUID(workspace)) == workspace, "workspace ID is not canonical"
+check_local(first, workspace)
+assert not first["agents"] and not first["messages"], "first visit must be empty"
+cookie = SimpleCookie()
+for value in response.get_all("Set-Cookie", []):
+    cookie.load(value)
+session = cookie["arova_workspace"]
+assert session.value == workspace and session["httponly"] and session["path"] == "/", "demo cookie contract changed"
+# Test the HTTP session contract, not browser cookie/installation behavior.
+headers = {"Cookie": "arova_workspace=" + session.value, "X-Arova-Workspace": workspace}
+post_headers = {**headers, "Origin": origin, "Content-Type": "application/json"}
+
+
+def post(body):
+    return request("POST", post_headers, json.dumps(body))
+
+
+response, content = post({"action": "createAgent", "name": agent_name, "role": "Fixture analyst", "instructions": "", "provider": "local"})
+assert response.get_content_type() == "application/json"
+created = json.loads(content)
+assert created["ok"] is True
+agent_id = created["agentId"]
+assert str(UUID(agent_id)) == agent_id
+board = created["board"]
+check_local(board, workspace)
+assert len(board["agents"]) == 1
+agent = board["agents"][0]
+assert agent["id"] == agent_id and agent["workspaceId"] == workspace and agent["name"] == agent_name
+assert agent["provider"] == "local" and agent["status"] == "ACTIVE" and agent["teamId"] is None
+assert not agent["capabilities"]["toolLoop"] and not agent["capabilities"]["captureMemory"]
+assert len(board["messages"]) == 1 and board["messages"][0]["role"] == "assistant"
+greeting = board["messages"][0]
+
+response, content = post({"action": "sendMessage", "agentId": agent_id, "content": prompt, "stream": True})
+assert response.get_content_type() == "text/event-stream", "expected ordinary streaming reply"
+# Local mode emits a single completed reply, never a provider start/delta.
+blocks = content.decode("utf-8").strip().split("\n\n")
+assert len(blocks) == 1 and blocks[0].startswith("data: "), "unexpected local reply stream"
+frame = json.loads(blocks[0][len("data: "):])
+assert frame["type"] == "reply" and frame["reply"]["kind"] == "message"
+assert frame["reply"]["metadata"]["provider"] == "local"
+assert frame["reply"]["content"] == notice, "local-mode notice no longer truthful"
+
+_, fresh = json_board(headers)
+check_local(fresh, workspace)
+assert len(fresh["agents"]) == 1 and fresh["agents"][0]["id"] == agent_id
+messages = fresh["messages"]
+assert len(messages) == 3 and all(m["agentId"] == agent_id and m["workspaceId"] == workspace for m in messages)
+assert len({m["id"] for m in messages}) == 3
+assert messages[0]["id"] == greeting["id"] and messages[0]["content"] == greeting["content"]
+assert messages[1]["role"] == "user" and messages[1]["content"] == prompt
+assert messages[2]["role"] == "assistant" and messages[2]["kind"] == "message"
+assert messages[2]["content"] == notice and messages[2]["metadata"]["provider"] == "local"
+print("PASS empty scoped local demo, first agent, no-key streaming notice and persisted thread on fresh HTTP read")
+PY_DEMO
+[[ "$("${stack[@]}" exec -T -e PGCONNECT_TIMEOUT=5 db psql -X -v ON_ERROR_STOP=1 -U arova -d arova -Atqc 'SELECT count(*) FROM public.worker_heartbeats')" == 0 ]] || fail "worker heartbeat appeared during local demo"
+
 # Exercise the documented down (no --volumes), then prove storage still exists.
 printf 'local-demo synthetic mount marker\n' > "$attachments/fixture-only-marker"
 "${stack[@]}" down --timeout 10
