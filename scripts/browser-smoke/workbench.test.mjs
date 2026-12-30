@@ -62,7 +62,7 @@ async function startBuiltWorkbench(t) {
   assert.fail(`Built Workbench did not start: ${log}`);
 }
 
-async function openFixture(t, browser, appPort, width, { board = boardFixture(), signIn = false, onAction, attachment, touch = false } = {}) {
+async function openFixture(t, browser, appPort, width, { board = boardFixture(), signIn = false, onAction, attachment, touch = false, height = 850 } = {}) {
   const requests = [];
   const unexpected = [];
   const runtimeErrors = [];
@@ -116,7 +116,7 @@ async function openFixture(t, browser, appPort, width, { board = boardFixture(),
   const port = await listen(provider);
   t.after(() => close(provider));
   const url = `http://${originHost}:${port}/`;
-  const context = await browser.newContext({ viewport: { width, height: 850 }, timezoneId: "UTC", serviceWorkers: "block", hasTouch: touch });
+  const context = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC", serviceWorkers: "block", hasTouch: touch });
   t.after(async () => {
     try { await context.close(); }
     finally {
@@ -145,21 +145,24 @@ const noOverflow = async page => {
   assert.ok(dimensions[0] <= dimensions[1], `horizontal page overflow: ${dimensions.join(" > ")}`);
 };
 async function activateSeat(page, name) {
-  const composer = page.getByRole("textbox", { name: `Message ${name}`, exact: true });
-  if (await composer.isVisible()) return composer;
-  const menu = page.getByRole("button", { name: "Open the section menu" });
+  const composer = page.locator("#workspace-main:not([inert])").getByRole("textbox", { name: `Message ${name}`, exact: true });
   const agentRail = page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Agents", exact: true });
-  const card = page.locator(".agent-card").filter({ hasText: name });
-  if (await menu.isVisible()) {
-    if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
-    if (await agentRail.getAttribute("aria-current") !== "page") await agentRail.click();
-    await page.locator("#section-panel").getByRole("button", { name: new RegExp(name) }).first().click();
-  } else if (await card.isVisible()) {
-    await card.click();
-  } else {
-    if (await agentRail.getAttribute("aria-current") !== "page") await agentRail.click();
-    await page.locator("#section-panel").getByRole("button", { name: new RegExp(name) }).first().click();
-  }
+  // A first board read may still be in flight after goto. Wait for the real
+  // workspace before inspecting state: a remembered/history seat can open
+  // directly, with Agents active but its compact drawer closed.
+  await shown(agentRail);
+  if (await composer.isVisible()) return composer;
+
+  const bench = page.locator('#section-panel[aria-label="The bench panel"]:not([inert])');
+  // The rail opens an inactive destination or a collapsed active panel.
+  // Inspect the actual interactive panel instead of inferring it from viewport
+  // or assuming an active section always has its drawer open.
+  if (!(await bench.isVisible())) await agentRail.click();
+  await shown(bench);
+  assert.equal(await agentRail.getAttribute("aria-current"), "page");
+  const seat = bench.getByRole("button", { name: new RegExp(name) }).first();
+  await shown(seat);
+  await seat.click();
   await shown(composer);
   return composer;
 }
@@ -195,6 +198,36 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
       assert.equal(bytes.readUInt32BE(16), size);
       assert.equal(bytes.readUInt32BE(20), size);
+    }
+  });
+
+  await t.test("seat activation waits for a mounted board before deciding which panel to open", async t => {
+    const board = boardFixture({ twoSeats: true });
+    board.messages.push(message("boot-seat-history", "Desk history on first visit.", { agentId: "desk", teamId: null }));
+    const { page, url, requests } = await openFixture(t, browser, appPort, 320, { board });
+    let releaseBoard;
+    const boardGate = new Promise(resolve => { releaseBoard = resolve; });
+    await page.route("**/api/board", async route => {
+      if (route.request().method() !== "GET") return route.continue();
+      await boardGate;
+      await route.fulfill({ json: board });
+    });
+    try {
+      await Promise.all([
+        page.waitForRequest(req => new URL(req.url()).pathname === "/api/board" && req.method() === "GET"),
+        page.goto(url),
+      ]);
+      await shown(page.getByRole("status").filter({ hasText: "Opening your workspace" }));
+      // Start the helper while the first board response is still withheld.
+      const activating = activateSeat(page, "Desk");
+      releaseBoard();
+      await shown(await activating);
+      assert.equal(await page.getByRole("navigation", { name: "Sections" })
+        .getByRole("button", { name: "Agents", exact: true }).getAttribute("aria-current"), "page");
+      await shown(await activateSeat(page, "Studio"));
+      assert.deepEqual(requests, [], "opening and switching seats sends no turn or board mutation");
+    } finally {
+      releaseBoard();
     }
   });
 
@@ -650,6 +683,68 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.deepEqual([urls.length,requests.length],[5,0]);
   });
 
+  await t.test("owners and viewers can inspect current skill instructions without creating a revision", async t => {
+    for (const role of ["owner", "viewer"]) {
+      const board = boardFixture();
+      board.identity.signedIn.role = role;
+      board.overview.approvalCheckedAtMs = Date.parse(syntheticDate);
+      // An already recorded in-flight run enables the real read-only board polling cadence.
+      if (role === "owner") board.runs = [{ id:"fixture-poll", agentId:"desk", initiator:"person", title:"Fixture board refresh", status:"RUNNING", startedAt:syntheticDate, completedAt:null, summary:"Synthetic in-flight record" }];
+      const literal = "Long synthetic instructions " + "x".repeat(500) + "\n<button>not an action</button>";
+      const skill = { id:"11111111-1111-4111-8111-111111111118", name:"Fixture current instructions", scope:"team", instructions:literal, description:"Stored description", status:"active", currentVersion:1, versions:1, uses:0, toolGrants:["calc"], referenceCount:0 };
+      const sibling = { ...skill, id:"11111111-1111-4111-8111-111111111119", name:"Another fixture skill", instructions:"Distinct skill marker" };
+      board.skills = [skill, sibling];
+      const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
+      await page.clock.install({ time: new Date(syntheticDate) });
+      await page.goto(url);
+      await page.getByRole("navigation", {name:"Sections"}).getByRole("button", {name:"Integrations", exact:true}).click();
+      await page.locator("#section-panel").getByRole("button", {name:/Skills/}).click();
+      await shown(page.getByText(/In-place instruction editing is not available here/));
+      const row = page.locator(".tool-surface:visible .row").filter({has:page.getByText(skill.name,{exact:true})});
+      assert.equal(await row.getByRole("button",{name:"Edit",exact:true}).count(),0,"an edit control must not resubmit stored instructions");
+      const open = row.getByRole("button",{name:"View instructions",exact:true});
+      const dialog = page.getByRole("dialog",{name:skill.name,exact:true});
+      await open.click();
+      const close = dialog.getByRole("button",{name:"Close instructions",exact:true});
+      await focused(page,close);
+      const text = dialog.locator('pre[aria-label="Instructions for v1"]');
+      await shown(text); assert.equal(await text.textContent(), literal);
+      await shown(dialog.getByText("Version 1",{exact:true}));
+      await shown(dialog.getByText("Team",{exact:true}));
+      await shown(dialog.getByText("calc",{exact:true}));
+      await shown(dialog.getByText(/Stored labels do not establish effective access/));
+      assert.equal(await dialog.getByRole("button",{name:"not an action"}).count(),0);
+      assert.equal(await dialog.getByText("Distinct skill marker",{exact:true}).count(),0);
+      assert.equal(await dialog.getByRole("button").count(),1,"read-only dialog has no save or activation action");
+      await page.setViewportSize({width:320,height:850});
+      assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().right <= window.innerWidth + 1));
+      await page.setViewportSize({width:1280,height:850});
+      await page.keyboard.press("Escape");
+      await focused(page,open);
+      if (role === "owner") {
+        // A refreshed revision must not leave the old opened instructions on screen.
+        await open.click(); await shown(text);
+        skill.currentVersion = 2; skill.versions = 2; skill.instructions = "Updated synthetic instructions";
+        await page.clock.fastForward(5001);
+        await dialog.waitFor({state:"detached"});
+        await open.click();
+        await shown(dialog.getByText("Version 2",{exact:true}));
+        assert.equal(await dialog.locator("pre").textContent(),"Updated synthetic instructions");
+        assert.equal(await dialog.getByText(literal,{exact:true}).count(),0);
+        // Current-session loss clears the previously authorized loaded snapshot.
+        await page.route("**/api/board", async route => {
+          assert.equal(route.request().method(),"GET");
+          await route.fulfill({status:401,json:{code:"SIGN_IN_REQUIRED", providers:[], error:"Sign in."}});
+        });
+        await page.clock.fastForward(5001);
+        await shown(page.getByRole("heading",{name:"Sign in to Botcrew",exact:true}));
+        assert.equal(await dialog.count(),0);
+        assert.equal(await page.getByText("Updated synthetic instructions",{exact:true}).count(),0);
+      }
+      assert.deepEqual(requests, [], "viewing instructions cannot create a revision or activate a skill");
+    }
+  });
+
   await t.test("selected local reference documents are reviewed on demand and never fetched from their embedded links", async t => {
     const board = boardFixture();
     const skill = { id:"11111111-1111-4111-8111-111111111112", name:"Private handbook", scope:"org", description:"", instructions:"Use this reviewed shape.", status:"draft", currentVersion:1, versions:1, uses:0, toolGrants:[], referenceCount:0 };
@@ -760,6 +855,9 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       let seen;
       const pending = new Promise(resolve => { seen = resolve; });
       const pause = new Promise(resolve => { delayed = resolve; });
+      let delayPreview = false, sawPreview, releasePreview, missingPreview = false;
+      const previewPending = new Promise(resolve => { sawPreview = resolve; });
+      const previewPause = new Promise(resolve => { releasePreview = resolve; });
       const read = [];
       await page.route("**/api/history/search", async route => {
         const request = route.request();
@@ -783,6 +881,8 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
         if (input.q === "scope mismatch") return route.fulfill({ json: { workspaceId: "foreign", matches: [{ id: recordId, author: "Assistant", createdAt: syntheticDate, snippet: "Foreign result" }], scanned: 1, next: null } });
         if (input.recordId) {
           assert.equal(input.recordId, recordId);
+          if (delayPreview) { sawPreview(); await previewPause; }
+          if (missingPreview) return route.fulfill({ json: { workspaceId: board.workspace.id, record: null } });
           return route.fulfill({ json: { workspaceId: board.workspace.id, record: { id: recordId, createdAt: syntheticDate, author: "Assistant", formats: "markdown+json", text: input.offset === "8192" ? "Later saved chunk" : "Older stored answer — outside the loaded window", nextOffset: input.offset === "8192" ? null : 8192 } } });
         }
         assert.equal(input.q, "needle & literal");
@@ -803,10 +903,15 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       await shown(page.getByText("No matches in this page of saved records.", { exact: true }));
       await page.getByRole("button", { name: "Search earlier records" }).click();
       await shown(page.getByText("A match in older saved history", { exact: true }));
-      await page.getByRole("button", { name: /Open saved record/ }).click();
+      const hit = page.getByRole("button", { name: /Open saved record/ });
+      await hit.focus(); await hit.press("Enter");
       await shown(page.getByText("Older stored answer — outside the loaded window", { exact: true }));
-      await page.getByRole("button", { name: "Read next portion" }).click();
+      const preview = page.getByRole("region", { name: "Selected saved record" });
+      await preview.locator("h3:focus").waitFor();
+      const next = preview.getByRole("button", { name: "Read next portion" });
+      await next.focus(); await next.press("Enter");
       await shown(page.getByText("Later saved chunk", { exact: true }));
+      await preview.locator("h3:focus").waitFor();
       assert.equal(read.length, 4);
       for (const [action, format, filename, expected] of [
         ["Download answer (.md)", "markdown", "answer.md", "Complete synthetic answer"],
@@ -829,6 +934,30 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.equal(await download.failure(), null);
       assert.deepEqual(read.at(-1), { kind: "seat", subjectId: id, view: "handoff" });
       assert.equal(requests.length, 0, "history search cannot issue board mutations");
+      const close = preview.getByRole("button", { name: "Close saved record" });
+      await close.focus(); await close.press("Escape");
+      assert.equal(await preview.count(), 0);
+      assert.ok(await hit.evaluate(el => el === document.activeElement));
+
+      // A slow fresh read must not move someone who has already navigated away
+      // from the opening result; unavailable records return focus to the query.
+      delayPreview = true;
+      await hit.press("Enter");
+      await previewPending;
+      assert.ok(await hit.evaluate(el => el === document.activeElement));
+      assert.equal(await hit.getAttribute("aria-disabled"), "true");
+      await query.focus(); releasePreview();
+      await shown(page.getByText("Older stored answer — outside the loaded window", { exact: true }));
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await query.evaluate(el => el === document.activeElement));
+      await close.click();
+      assert.ok(await hit.evaluate(el => el === document.activeElement));
+      delayPreview = false; missingPreview = true;
+      await hit.press("Enter");
+      await shown(page.getByText("This saved record is no longer available.", { exact: true }));
+      assert.equal(await preview.count(), 0);
+      assert.ok(await query.evaluate(el => el === document.activeElement));
+
       if (role === "owner") assert.equal(await composer.inputValue(), "Unsent draft must survive");
       await query.fill("scope mismatch"); await query.press("Enter");
       await shown(page.getByText("Saved history could not be read. Refresh or try again.", { exact: true }));
@@ -1135,6 +1264,74 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await noOverflow(page);
     assert.equal(await restored.inputValue(), wrapping);
     assert.deepEqual(requests, [], "editing, sizing, and switching drafts never sends a turn");
+  });
+
+  await t.test("short 320×480 Workbench keeps the dock and a multiline composer operable", async t => {
+    const board = boardFixture({ twoSeats: true });
+    const attachment = { id: "short-screen-file", name: "fixture.txt", mime: "text/plain", size: 7 };
+    const { page, url, requests } = await openFixture(t, browser, appPort, 320, { board, attachment, touch: true, height: 480 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(url);
+    const field = await activateSeat(page, "Desk");
+    const form = page.getByRole("form", { name: "Message composer" });
+    const attach = form.getByRole("button", { name: "Attach files", exact: true });
+    const send = form.getByRole("button", { name: "Send message", exact: true });
+    const nav = page.getByRole("navigation", { name: "Sections" });
+    const toggle = nav.getByRole("button", { name: "Toggle section panel", exact: true });
+    const dockControls = nav.locator(".rail-items button, .rail-foot button");
+    const draft = "Fixture draft for Desk only.\nSecond line.\nThird line.\nKeep this unsent.";
+    const hit = async (locator, label) => {
+      const result = await locator.evaluate(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return {
+          fits: width > 0 && height > 0 && x >= -1 && y >= -1 &&
+            x + width <= innerWidth + 1 && y + height <= innerHeight + 1,
+          hits: el.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+        };
+      });
+      assert.ok(result.fits && result.hits, `${label} fits the short viewport and receives pointer input`);
+    };
+
+    await page.locator("#composer-files-input").setInputFiles({ name: attachment.name, mimeType: attachment.mime, buffer: Buffer.from("fixture") });
+    const queue = form.getByRole("group", { name: "Queued attachments" });
+    await shown(queue.getByText(attachment.name, { exact: false }));
+    await field.fill(draft);
+    await hit(field, "Multiline writing field");
+    await hit(attach, "Attach");
+    await hit(send, "Send");
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await focused(page, attach);
+    await send.focus();
+    await focused(page, send);
+    assert.ok(await send.isEnabled());
+
+    await hit(toggle, "Panel toggle");
+    assert.equal(await dockControls.count(), 10);
+    for (const button of await dockControls.all()) await hit(button, `Closed drawer: ${await button.getAttribute("aria-label")}`);
+    await toggle.press("Enter");
+    await shown(page.locator("#section-panel.open"));
+    assert.equal(await dockControls.count(), 10);
+    for (const button of await dockControls.all()) await hit(button, await button.getAttribute("aria-label"));
+    await page.keyboard.press("Escape");
+    await focused(page, toggle);
+    assert.equal(await field.inputValue(), draft, "opening and closing the drawer preserves the draft");
+    await hit(send, "Send after closing the drawer");
+    for (const button of await dockControls.all()) await hit(button, `After Escape: ${await button.getAttribute("aria-label")}`);
+    await noOverflow(page);
+
+    assert.equal(await (await activateSeat(page, "Studio")).inputValue(), "", "the other conversation does not inherit the draft");
+    assert.equal(await form.getByRole("group", { name: "Queued attachments" }).count(), 0);
+    assert.equal(await (await activateSeat(page, "Desk")).inputValue(), draft);
+    await shown(queue.getByText(attachment.name, { exact: false }));
+    const thread = page.locator("#workspace-main .sheet-body");
+    assert.ok((await thread.boundingBox()).height > 0, "the thread keeps its own scrollport");
+    const note = form.locator(".composer-note");
+    await note.scrollIntoViewIfNeeded();
+    await hit(note, "Composer details remain reachable by scrolling");
+    for (const button of await dockControls.all()) await hit(button, `Scrolled composer: ${await button.getAttribute("aria-label")}`);
+    await noOverflow(page);
+    assert.deepEqual(requests, [], "navigation and composing did not send a turn or mutate the board");
   });
 
   await t.test("direct Send/Stop retains a partial, isolates drafts and never sends a removed attachment", async t => {
