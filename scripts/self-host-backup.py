@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Create a new, private backup of a stopped-writer local Compose installation."""
 import argparse
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -162,6 +163,50 @@ def reference_rows(lines, files):
     return refs
 
 
+def canonical_checkpoint(grouped):
+    """Compare mount and alias identities, not Docker's list enumeration order.
+
+    Preserve every inspected field, every mount (including its access mode), and
+    every alias, including duplicates. Do not normalize away changes to a network
+    endpoint/address, container lifecycle, DNS/host settings or port bindings.
+    """
+    snapshot = deepcopy(grouped)
+    for row in snapshot.values():
+        row["mounts"].sort(key=lambda mount: json.dumps(mount, sort_keys=True, separators=(",", ":")))
+        for network in (row["networks"] or {}).values():
+            for key in ("Aliases", "DNSNames"):
+                names = network.get(key)
+                if isinstance(names, list):
+                    require(all(isinstance(name, str) for name in names),
+                            "Unexpected Docker network alias metadata.")
+                    names.sort()
+    return snapshot
+
+
+def require_checkpoint(expected, observed, phase):
+    """Classify differences without logging any container, network, mount or file values."""
+    require(set(expected) == set(observed), phase + ": Compose project membership changed; backup is incomplete.")
+    identity = ("id", "project", "service", "image", "imageId", "state", "start", "finish", "restarts")
+    network = ("networks", "ports", "networkMode", "extraHosts", "dns", "dnsOptions", "dnsSearch")
+    for key in expected:
+        before, after = expected[key], observed[key]
+        require(all(before.get(field) == after.get(field) for field in identity),
+                phase + ": Container identity or lifecycle changed; backup is incomplete.")
+        require(before.get("mounts") == after.get("mounts"),
+                phase + ": Container mount configuration changed; backup is incomplete.")
+        require(all(before.get(field) == after.get(field) for field in network),
+                phase + ": Container network binding or configuration changed; backup is incomplete.")
+        require(before == after, phase + ": Other container metadata changed; backup is incomplete.")
+
+
+def check_phase(phase, operation):
+    try:
+        return operation()
+    except BackupError as error:
+        # All BackupError messages are fixed, redacted text.
+        raise BackupError(phase + ": " + str(error)) from None
+
+
 class LocalDocker:
     def __init__(self, project, source, output):
         self.project, self.source, self.output = project, source, output
@@ -263,7 +308,7 @@ class LocalDocker:
         clients = self.psql("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
                             "AND pid<>pg_backend_pid() AND backend_type='client backend'")
         require(clients == "0", "Other database clients are connected; establish an exclusive maintenance window.")
-        return grouped
+        return canonical_checkpoint(grouped)
 
     def sql_command(self, statement):
         return ["exec", self.db_id, "psql", "-q", "-X", "-w", "-U", "arova", "-d", "arova",
@@ -326,15 +371,19 @@ def backup(docker, source, output, writers_quiesced):
     destination = output / "attachments"
     destination.mkdir(mode=0o700)
     archive = output / "database.dump"
-    require(docker.quiescence() == checkpoint, "Maintenance state changed before the database dump.")
+    phase = "Before database dump"
+    require_checkpoint(checkpoint, check_phase(phase, docker.quiescence), phase)
     docker.dump(archive)
     docker.validate_dump(archive)
     copied = attachment_manifest(source, destination)
     verified = attachment_manifest(destination)
     require(copied == original == verified == attachment_manifest(source), "Attachment snapshot changed or failed checksum verification.")
-    require(docker.quiescence() == checkpoint and docker.references(original[1]) == refs
-            and docker.quiescence() == checkpoint,
-            "Writer/container or attachment reference state changed; backup is incomplete.")
+    phase = "After attachment copy"
+    require_checkpoint(checkpoint, check_phase(phase, docker.quiescence), phase)
+    require(check_phase(phase, lambda: docker.references(original[1])) == refs,
+            phase + ": Stored attachment references changed; backup is incomplete.")
+    phase = "After reference recheck"
+    require_checkpoint(checkpoint, check_phase(phase, docker.quiescence), phase)
     size, digest = sha256_file(archive)
     require(size > 5, "Database archive is empty.")
     manifest = f"{digest}  database.dump\n"

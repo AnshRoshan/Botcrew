@@ -1,4 +1,5 @@
 """Synthetic tests only. Never connect to Docker, PostgreSQL, or live data."""
+from copy import deepcopy
 import importlib.util
 import json
 import os
@@ -28,10 +29,12 @@ class FakeDocker:
             raise backup_module.BackupError("Synthetic running writer")
         if self.fail == "changed" and self.calls.count("quiet") > 1:
             return {"changed": True}
-        return {"db": "original", "app": "stopped"}
+        return {"db":{"id":"original","state":"running"}, "app":{"id":"original-app","state":"exited"}}
 
     def references(self, files):
         self.calls.append("refs")
+        if self.fail == "refs-changed" and self.calls.count("refs") > 1:
+            return set()
         size = 5 if self.fail != "missing" else 6
         return backup_module.reference_rows([json.dumps({"workspace":WS,"refs":[[FILE,size]]})], files)
 
@@ -109,6 +112,13 @@ class CopyTests(unittest.TestCase):
         another=self.parent/"another"
         with self.assertRaises(backup_module.BackupError): self.create(output=another)
         self.assertFalse((another/"COPY_VERIFIED").exists())
+
+    def test_reference_change_has_its_own_refusal_and_no_marker(self):
+        self.docker.fail="refs-changed"
+        with self.assertRaisesRegex(backup_module.BackupError,"After attachment copy: Stored attachment references changed"):
+            self.create()
+        self.assertTrue((self.output/"database.dump").exists())
+        self.assertFalse((self.output/"COPY_VERIFIED").exists())
 
     def test_source_mutation_or_bad_layout_refused(self):
         self.docker.mutate=lambda:self.file.write_bytes(b"HELLO")
@@ -190,6 +200,53 @@ class DockerCommandTests(unittest.TestCase):
         self.rows[self.db]["ports"]={}
         self.rows[self.other]["mounts"]=[{"Type":"bind","Source":"/private"}]
         with self.assertRaises(backup_module.BackupError): self.client.quiescence()
+
+    def test_inspection_enumeration_order_is_not_a_maintenance_change(self):
+        db=self.rows[self.db]
+        db["mounts"].append({"Type":"bind","Source":"/isolated/bootstrap.sh","Destination":"/bootstrap.sh","RW":False})
+        db["mounts"].append({"Type":"bind","Source":"/isolated/schema","Destination":"/schema","RW":False})
+        db["networks"]["fixture_default"]["Aliases"]=["fixture-db","db","db"]
+        db["networks"]["fixture_default"]["DNSNames"]=["fixture-db","db"]
+        old=deepcopy(db)
+        checkpoint=self.client.quiescence()
+        # Repeated Docker reports may enumerate the same mounts/aliases differently.
+        # The previous raw dict/list equality would reject this exact fixture.
+        db["mounts"].reverse()
+        db["networks"]["fixture_default"]["Aliases"].reverse()
+        db["networks"]["fixture_default"]["DNSNames"].reverse()
+        self.assertNotEqual(old,db)
+        self.assertEqual(checkpoint,self.client.quiescence())
+        backup_module.require_checkpoint(checkpoint,self.client.quiescence(),"After attachment copy")
+        # Actual mount attributes, alias membership, and lifecycle changes still fail.
+        db["mounts"][0]["RW"]=True
+        with self.assertRaisesRegex(backup_module.BackupError,"After attachment copy: Container mount configuration changed"):
+            backup_module.require_checkpoint(checkpoint,self.client.quiescence(),"After attachment copy")
+        db["mounts"][0]["RW"]=False
+        db["networks"]["fixture_default"]["Aliases"].append("different-alias")
+        with self.assertRaisesRegex(backup_module.BackupError,"After attachment copy: Container network binding"):
+            backup_module.require_checkpoint(checkpoint,self.client.quiescence(),"After attachment copy")
+        db["networks"]["fixture_default"]["Aliases"].pop()
+        db["networks"]["fixture_default"]["NetworkID"]="e"*64
+        self.rows[self.app]["networks"]["fixture_default"]["NetworkID"]="e"*64
+        with self.assertRaisesRegex(backup_module.BackupError,"Container network binding"):
+            backup_module.require_checkpoint(checkpoint,self.client.quiescence(),"After attachment copy")
+        db["networks"]["fixture_default"]["NetworkID"]=self.network_id
+        self.rows[self.app]["networks"]["fixture_default"]["NetworkID"]=self.network_id
+        # Existing ordered settings are not canonicalized, even if they contain the same values.
+        db["dnsSearch"]=["first.fixture","second.fixture"]
+        ordered=self.client.quiescence()
+        db["dnsSearch"].reverse()
+        with self.assertRaisesRegex(backup_module.BackupError,"Container network binding"):
+            backup_module.require_checkpoint(ordered,self.client.quiescence(),"After attachment copy")
+        del db["dnsSearch"]
+        replacement=deepcopy(checkpoint)
+        replacement["app"]["id"]="f"*64
+        with self.assertRaisesRegex(backup_module.BackupError,"Container identity or lifecycle changed"):
+            backup_module.require_checkpoint(checkpoint,replacement,"After attachment copy")
+        db["start"]="synthetic-restart"
+        with self.assertRaisesRegex(backup_module.BackupError,"After reference recheck: Container identity or lifecycle changed"):
+            backup_module.require_checkpoint(checkpoint,self.client.quiescence(),"After reference recheck")
+        self.assertNotIn("synthetic-restart",str(checkpoint))
 
     def test_incompatible_context_is_refused_without_daemon_commands(self):
         # Restore the actual method; shell/daemon calls and socket inspection remain mocked.
