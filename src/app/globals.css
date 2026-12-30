@@ -997,3 +997,7 @@ button.sp-item:hover, button.node:hover { background: color-mix(in srgb, var(--s
 .history-result span { font-weight: 400; }
 .history-record { border: 1px solid var(--rule-2); border-radius: var(--r); background: var(--card); margin-top: 10px; padding: 12px; min-width: 0; overflow-wrap: anywhere; }
 .conversation-search .ghost { white-space: normal; margin-right: 5px; }
+
+.skill-history { min-width: 0; max-width: 100%; }
+.skill-history-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.skill-history-pair pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }

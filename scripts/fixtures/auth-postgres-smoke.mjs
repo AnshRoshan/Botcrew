@@ -1,5 +1,6 @@
 // Independent-session PostgreSQL and actual authenticated HTTP QA. Synthetic identities only.
 import assert from "node:assert/strict";
+import { assertSkillHistory } from "./skill-history-smoke.mjs";
 import { assertUsageHistory } from "./usage-history-smoke.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -248,6 +249,7 @@ test("post-hardening identity, restore and tenant isolation against independent 
     assert.ok(history.every(row => row.detail.includes(skillId) && !row.detail.includes("synthetic release note")));
   });
 
+  await assertSkillHistory(t, { observer, http, workspace: owner.actor.workspaceId, owner: owner.token, viewer: viewer.token });
   await assertUsageHistory(t, { observer, http, base, workspace: owner.actor.workspaceId, token: viewer.token });
 
   await t.test("a Discord webhook is encrypted, outbound-only and delivered through the existing scoped board action", async () => {
