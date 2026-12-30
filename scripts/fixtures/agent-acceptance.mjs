@@ -259,7 +259,7 @@ test("agent HTTP acceptance matrix (Next production build, isolated PostgreSQL, 
     return messages[0];
   };
   const count = async (ids, calls, { exact = true } = {}) => {
-    const value = await rows("select calls,input_tokens,output_tokens from model_usage where workspace_id=$1", [ids.workspace]);
+    const value = await rows("select calls,input_tokens,output_tokens from model_usage where workspace_id=$1 and calls>0", [ids.workspace]);
     assert.equal(value.length, calls ? 1 : 0);
     if (!calls) return;
     assert.equal(value[0].calls, calls);

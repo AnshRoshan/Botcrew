@@ -30,7 +30,7 @@ export async function GET(request: Request) {
         // Do not echo a malformed legacy provider field (e.g. a pasted endpoint or credential URL).
         provider: sql<string | null>`case when ${modelUsage.provider} ~ '^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$' then ${modelUsage.provider} else null end`,
         inputTokens: modelUsage.inputTokens, outputTokens: modelUsage.outputTokens, estimated: modelUsage.estimated,
-      }).from(modelUsage).where(and(eq(modelUsage.workspaceId, access.workspaceId), gte(modelUsage.day, period.from), lte(modelUsage.day, period.through), sql`length(${modelUsage.day}) = 10`))
+      }).from(modelUsage).where(and(eq(modelUsage.workspaceId, access.workspaceId), sql`${modelUsage.calls} > 0`, gte(modelUsage.day, period.from), lte(modelUsage.day, period.through), sql`length(${modelUsage.day}) = 10`))
         .orderBy(asc(modelUsage.day), asc(modelUsage.provider)).limit(USAGE_ROW_LIMIT + 1);
     }, { accessMode: "read only" });
     if (rows.length > USAGE_ROW_LIMIT) return error(422, "Too many provider/day rows for one download. No partial report was returned; choose a shorter period.");

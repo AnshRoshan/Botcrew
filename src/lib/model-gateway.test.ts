@@ -161,7 +161,7 @@ test("requestCompletion: a server that rejects stream_options is retried once wi
       if (body.stream_options) return new Response("stream_options is not supported", { status: 400 });
       return new Response("{}", { status: 200 });
     };
-    const res = await requestCompletion({ profile, messages: [{ role: "user", content: "hi" }], stream: true, fetchImpl: fakeFetch as never });
+    const res = await requestCompletion({ admitAttempt: async () => true, profile, messages: [{ role: "user", content: "hi" }], stream: true, fetchImpl: fakeFetch as never });
     assert.equal(res.ok, true, "the message must survive a server that rejects the usage frame");
     assert.deepEqual(seen, [true, false]);
   } finally {
@@ -176,7 +176,7 @@ test("requestCompletion: a caller who stopped is not retried — one attempt, th
   const controller = new AbortController();
   let attempts = 0;
   try {
-    await assert.rejects(requestCompletion({
+    await assert.rejects(requestCompletion({ admitAttempt: async () => true,
       profile,
       messages: [{ role: "user", content: "hi" }],
       stream: false,
@@ -291,7 +291,7 @@ test("requestCompletion: an injected fetch is used as-is, with no catalogue prob
   const urls: string[] = [];
   try {
     const profile = loadProfiles({ OPENAI_API_KEY: "test-key" }).find(p => p.name === "openai")!;
-    const res = await requestCompletion({
+    const res = await requestCompletion({ admitAttempt: async () => true,
       profile,
       messages: [{ role: "user", content: "hi" }],
       stream: false,

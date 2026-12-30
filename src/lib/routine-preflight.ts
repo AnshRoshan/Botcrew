@@ -6,7 +6,7 @@
 export type RoutineSetup = {
   seat: { name: string; status: string; provider: string } | undefined;
   profiles: readonly { name: string; label: string; configured: boolean }[];
-  usage: readonly { provider: string; calls: number }[];
+  usage: readonly { provider: string; calls: number; admittedAttempts?: number }[];
   dailyModelCalls: number;
   scheduler: "always-on" | "on-open" | "degraded";
 };
@@ -25,7 +25,8 @@ export function routinePreflight({ seat, profiles, usage, dailyModelCalls, sched
     else if (!profile.configured) checks.push({ level: "blocked", text: `${profile.label} is not configured for this agent.` });
     else {
       checks.push({ level: "info", text: `${profile.label} is configured; connectivity not tested by this check.` });
-      const calls = usage.find(u => u.provider === profile.name)?.calls ?? 0;
+      const row = usage.find(u => u.provider === profile.name);
+      const calls = row?.admittedAttempts ?? row?.calls ?? 0;
       if (dailyModelCalls && calls >= dailyModelCalls) checks.push({ level: "blocked", text: "This provider's daily model budget is exhausted for today (UTC)." });
     }
   }

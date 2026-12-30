@@ -22,7 +22,7 @@ const fakeModules = {
     }}}}}};
   `),
   "@/lib/budget": moduleUrl(shared + `
-    export const num=(value,fallback)=>value===undefined?fallback:Number(value);
+    export const admissionFor=()=>async()=>true; export const num=(value,fallback)=>value===undefined?fallback:Number(value);
     export async function overQuota(){state.trace.push('budget');if(mode()==='quota-error')throw new Error('PRIVATE_QUOTA_ERROR');return mode()==='quota';}
     export async function recordUsage(workspace,profile,input,output,exact){
       state.trace.push('usage');state.usage.push({input,output,exact});
@@ -42,9 +42,14 @@ const fakeModules = {
     }
   `),
   "@/lib/model-gateway": moduleUrl(shared + `
-    export {receiveUnaryCompletion,estimateTokens} from ${JSON.stringify(gateway)};
+    import {ModelAdmissionError as AdmissionFailure} from ${JSON.stringify(gateway)};
+    export {receiveUnaryCompletion,estimateTokens,ModelAdmissionError} from ${JSON.stringify(gateway)};
     export async function requestCompletion(){
-      state.trace.push('request');state.requests++;
+      state.trace.push('request');
+      if(mode()==='deny-first')throw new AdmissionFailure(true,0);
+      if(mode()==='admission-db-error')throw new AdmissionFailure(false,0);
+      state.requests++;
+      if(mode()==='deny-retry')throw new AdmissionFailure(true,1);
       if(mode()==='reject')throw new Error('PRIVATE_PROVIDER_ERROR');
       if(mode()==='unreadable')return new Response('unreadable fixture body');
       const content=mode()==='empty'?'':mode()==='fail'?'Different text':'expected fragment';
@@ -56,7 +61,7 @@ const fakeModules = {
 };
 const loader = moduleUrl(`const mapping=${JSON.stringify(fakeModules)}; export function resolve(specifier,context,next){return Object.hasOwn(mapping,specifier)?{url:mapping[specifier],shortCircuit:true}:next(specifier,context);}`);
 const preload = moduleUrl(`import {register} from 'node:module'; register(${JSON.stringify(loader)});`);
-const modes = ["pass","fail","reject","empty","unreadable","usage-error","persist-error","cancelled","cancelled-skip","quota","quota-error","prep-error","start-error"] as const;
+const modes = ["pass","fail","reject","empty","unreadable","usage-error","persist-error","cancelled","cancelled-skip","quota","quota-error","prep-error","start-error","deny-first","admission-db-error","deny-retry"] as const;
 type Mode = typeof modes[number];
 type FixtureResult = {
   result?: { id: string; status: string; detail: string; outcome: { status: string; called: boolean; halt?: boolean } };
@@ -124,6 +129,13 @@ test("actual offline eval runner records response usage before terminal evidence
 
 test("actual offline eval runner distinguishes no confirmed response, accounted empty replies and usage errors", () => {
   const f = runFixture();
+  for (const mode of ["deny-first","admission-db-error","deny-retry"] as const) {
+    const row = f[mode];
+    assert.deepEqual(row.result?.outcome,{status:mode==="deny-first"?"SKIPPED":"ERROR",called:false,halt:true});
+    assert.equal(row.state.requests,mode==="deny-retry"?1:0);
+    assert.equal(row.state.usage.length,0);
+    assert.match(row.result?.detail ?? "",mode==="deny-retry"?/earlier attempt may have reached/:/No completion request was sent/);
+  }
   const rejected = f.reject;
   assert.equal(rejected.result?.status, "ERROR");
   assert.deepEqual(rejected.result?.outcome, { status: "ERROR", called: false, halt: true });

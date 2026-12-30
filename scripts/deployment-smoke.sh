@@ -207,6 +207,12 @@ dbsql -qc 'CREATE DATABASE arova_auth_acceptance'
   app node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/fixtures/auth-postgres-smoke.mjs
 echo "PASS concurrent synthetic admission and membership, dormant restore and workspace isolation"
 
+# One remaining completion-attempt slot shared by two separate Node/database processes.
+dbsql -qc 'CREATE DATABASE arova_model_admission'
+"${stack[@]}" run --rm --no-deps -T \
+  -e BOTCREW_ADMISSION_TEST_DB=postgresql://arova:arova_smoke_fixture@db:5432/arova_model_admission \
+  app node --import ./scripts/worker-hooks.mjs scripts/fixtures/model-admission-postgres.mjs
+
 # Separately exercise the configured real OIDC routes against a strict loopback HTTPS issuer.
 # A fresh ephemeral certificate is trusted only by the synthetic Next child, never globally.
 mkdir -m 700 "$fixture/oidc"
@@ -538,6 +544,8 @@ evalschema "$upgrade_eval_db" false || fail "pre-reference-history schema unexpe
 evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/skill-reference-legacy.sql
 evalsql "$upgrade_eval_db" --single-transaction -f - < drizzle/0014_skill_version_references.sql
 evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/skill-reference-upgraded.sql
+evalschema "$upgrade_eval_db" false || fail "pre-model-admission schema unexpectedly ready"
+evalsql "$upgrade_eval_db" --single-transaction -f - < drizzle/0015_model_attempt_admissions.sql
 evalschema "$upgrade_eval_db" true || fail "migrated schema not ready"
 evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/eval-history-upgraded.sql
 evalsql "$upgrade_eval_db" --single-transaction -f - < scripts/fixtures/eval-benchmark-upgraded.sql

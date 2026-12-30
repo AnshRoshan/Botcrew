@@ -6,8 +6,8 @@ import { enqueueJob, queueWorkerIsLive } from "@/lib/work-queue";
 import { occurrenceKey } from "@/lib/jobs";
 import { admitRoutineDispatch, settleRoutineRun, startRoutineRun, RoutineQueueOwnershipUnconfirmed } from "./routine-run-ownership.ts";
 import { missedIntervalMs, nextRunAt, parseSchedule } from "@/lib/scheduler";
-import { completionText, estimateTokens, loadProfiles, requestCompletion, resolveForAgent, usageFromJson } from "@/lib/model-gateway";
-import { overQuota, recordUsage } from "@/lib/budget";
+import { completionText, ModelAdmissionError, estimateTokens, loadProfiles, requestCompletion, resolveForAgent, usageFromJson } from "@/lib/model-gateway";
+import { admissionFor, overQuota, recordUsage } from "@/lib/budget";
 import { normaliseCapabilities, tokenBudgetFor } from "@/lib/tools";
 import { splitReasoning } from "@/lib/markdown";
 import { notifyChannels, ownedAgent, peersOf, recentTurns, systemPromptFor } from "@/lib/board-core";
@@ -261,7 +261,7 @@ export async function executeRoutine(workspaceId: string, routine: typeof routin
 (This is a scheduled run of "${routine.name}", not a message from the user. Answer it directly; state anything you could not verify.)`;
     const peers = await peersOf(workspaceId, agent);
     const system = await systemPromptFor(workspaceId, agent, peers);
-    const response = await requestCompletion({ profile, admitTransport:async kind=>{
+    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, admitTransport:async kind=>{
       if(queueOwnershipLost)throw new RoutineQueueOwnershipUnconfirmed();
       let admitted:boolean;
       try { admitted=await admitRoutineDispatch(db,identity,profile.label,kind); }
@@ -283,6 +283,7 @@ export async function executeRoutine(workspaceId: string, routine: typeof routin
     });
   } catch (error) {
     if(queueOwnershipLost)return {runId:run.id,status:"UNKNOWN",summary:"The linked queue attempt is unconfirmed. Inspect the recorded run before taking action.",retryAllowed:false,ownershipUnconfirmed:true};
+    if (error instanceof ModelAdmissionError && error.exhausted) return finish("WAITING_FOR_TOOL", error.message);
     await step("Failed", error instanceof Error ? error.message.slice(0, 200) : "unknown error");
     await finish("FAILED", error instanceof Error ? error.message.slice(0, 280) : "The scheduled run failed.");
   }

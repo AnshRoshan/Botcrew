@@ -11,7 +11,7 @@ import { requestedOrgName, summonCeiling, inheritedSummonCeiling, denialBreaker,
 import { splitReasoning } from "@/lib/markdown";
 import { sendPush } from "@/lib/push";
 import { audit } from "@/lib/audit";
-import { overQuota, recordUsage } from "@/lib/budget";
+import { admissionFor, overQuota, recordUsage } from "@/lib/budget";
 import { toolCalls } from "@/db/schema";
 import { bindMcpTools, mcpCallTool, mcpDiscoverTools, mcpEndpointFromConfig, redactArguments, type McpTool, type McpToolBinding } from "@/lib/mcp";
 import { advertisedSessionReads, modelSessionGrant, type ModelSessionGrant } from "@/lib/model-mcp-grant";
@@ -67,7 +67,7 @@ async function proposeOrg(prompt: string, profile: ProviderProfile, workspaceId:
   const requested = requestedOrgName(prompt);
   if (profile.configured) {
     try {
-      const response = await requestCompletion({ profile, messages: [{ role: "system", content: ORG_SYSTEM }, { role: "user", content: prompt.slice(0, 1500) }], maxTokens: 1400, stream: false, timeoutMs: requestTimeoutMs() });
+      const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, messages: [{ role: "system", content: ORG_SYSTEM }, { role: "user", content: prompt.slice(0, 1500) }], maxTokens: 1400, stream: false, timeoutMs: requestTimeoutMs() });
       const body = await response.json();
       const text = completionText(body);
       const counted = usageFromJson(body);
@@ -87,7 +87,7 @@ async function proposeRoster(prompt: string, profile: ProviderProfile, workspace
   const takenNames = taken;
   if (profile.configured) {
     try {
-      const response = await requestCompletion({ profile, messages: [{ role: "system", content: ROSTER_SYSTEM }, { role: "user", content: `Design a team for: ${prompt.slice(0, 1500)}
+      const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, messages: [{ role: "system", content: ROSTER_SYSTEM }, { role: "user", content: `Design a team for: ${prompt.slice(0, 1500)}
 Names already in use, avoid them: ${takenNames.join(", ") || "none"}` }], maxTokens: 700, stream: false, timeoutMs: requestTimeoutMs() });
       const body = await response.json();
       const text = completionText(body);
@@ -195,7 +195,7 @@ export async function routeDecision(question: string, peers: Peer[], profile: Pr
   // A caller's durable stop check is not a provider error or a reason to fall through to a reply.
   await beforeRequest?.();
   try {
-    const response = await requestCompletion({
+    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId),
       profile,
       messages: [{ role: "system", content: "You are a router. Reply with only the JSON object requested. No prose, no explanation." }, { role: "user", content: routingPrompt(question, peers, allowed, handoffPeers) }],
       maxTokens: 1600,
@@ -259,7 +259,7 @@ export async function consultPeer(
   await chain.beforeRequest?.();
   const prompt = buildPeerPrompt({ name: peer.name, role: peer.role, instructions: peer.instructions }, question, asker.name) + gathered;
   const result = await receiveUnaryCompletion({
-    request: () => requestCompletion({ profile, messages: [{ role: "system", content: prompt }], maxTokens: 700, stream: false, timeoutMs: requestTimeoutMs(), signal: chain.signal }),
+    request: () => requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, messages: [{ role: "system", content: prompt }], maxTokens: 700, stream: false, timeoutMs: requestTimeoutMs(), signal: chain.signal }),
     inputTokens: estimateTokens(prompt),
     recordUsage: (input, output, exact) => recordUsage(workspaceId, profile.name, input, output, exact),
   });
@@ -410,7 +410,7 @@ async function runAgentToolLoop(workspaceId: string, agent: ChatAgent, plan: Mod
     audit: detail => { void audit(workspaceId, agent.id, "tool.called", detail); },
     complete: async (turnMessages, tools) => {
       await requireBudget(workspaceId, plan.profile);
-      const response = await requestCompletion({ profile: plan.profile, messages: turnMessages, maxTokens: tokenBudgetFor(plan.caps), stream: false, timeoutMs: requestTimeoutMs(), tools, signal: control.signal });
+      const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile: plan.profile, messages: turnMessages, maxTokens: tokenBudgetFor(plan.caps), stream: false, timeoutMs: requestTimeoutMs(), tools, signal: control.signal });
       const body = await response.json();
       const message = completionMessage(body);
       const counted = usageFromJson(body);
@@ -441,7 +441,7 @@ async function maybeProposeMemories(workspaceId: string, agent: ChatAgent, asked
     const profile = resolveForAgent(agent.provider, loadProfiles());
     if (!profile.configured || profile.name === "local") return;
     await requireBudget(workspaceId, profile);
-    const response = await requestCompletion({ profile, messages: [
+    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, messages: [
       { role: "system", content: MEMORY_SYSTEM },
       { role: "user", content: `The person asked: ${asked.slice(0, 2000)}\n\nThe seat answered: ${replyContent.slice(0, 2000)}` },
     ], maxTokens: 300, stream: false, timeoutMs: requestTimeoutMs() });
@@ -502,7 +502,7 @@ export async function buildReply(workspaceId: string, agent: ChatAgent, history:
           ...chatMessages(target, history, targetProfile, [], undefined, undefined, false, await savedSkillsBlock(workspaceId, target)),
         ];
         return await receiveUnaryHandoff({
-          request: () => requestCompletion({ profile: targetProfile, messages: handoffChat, maxTokens: tokenBudgetFor(normaliseCapabilities(target.capabilities)), stream: false, timeoutMs: requestTimeoutMs() }),
+          request: () => requestCompletion({ admitAttempt: admissionFor(workspaceId), profile: targetProfile, messages: handoffChat, maxTokens: tokenBudgetFor(normaliseCapabilities(target.capabilities)), stream: false, timeoutMs: requestTimeoutMs() }),
           inputTokens: estimateTokens(handoffChat.map(m => m.content).join("")),
           metadata,
           recordUsage: (input, output, exact) => recordUsage(workspaceId, targetProfile.name, input, output, exact),
@@ -531,7 +531,7 @@ export async function buildReply(workspaceId: string, agent: ChatAgent, history:
       return withConsultationFailure({ content: result.content, kind: "message", metadata: toolLoopMetadata(result, plan.profile, hop, plan.memory) }, consultFailure);
     }
     await requireBudget(workspaceId, plan.profile);
-    const response = await requestCompletion({ profile: plan.profile, messages: chat, maxTokens: tokenBudgetFor(plan.caps), stream: false, timeoutMs: requestTimeoutMs() });
+    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile: plan.profile, messages: chat, maxTokens: tokenBudgetFor(plan.caps), stream: false, timeoutMs: requestTimeoutMs() });
     const replyBody = await response.json();
     const rawContent = completionText(replyBody);
     const counted = usageFromJson(replyBody);
@@ -644,7 +644,7 @@ export function streamReply(workspaceId: string, agent: ChatAgent, agentId: stri
                   return;
                 }
                 const received = await receiveChatCompletion({
-                  request: () => requestCompletion({ profile: targetProfile, messages: handoffChat, maxTokens: tokenBudgetFor(normaliseCapabilities(target.capabilities)), stream: true, timeoutMs: streamTimeoutMs(), signal: stop.signal }),
+                  request: () => requestCompletion({ admitAttempt: admissionFor(workspaceId), profile: targetProfile, messages: handoffChat, maxTokens: tokenBudgetFor(normaliseCapabilities(target.capabilities)), stream: true, timeoutMs: streamTimeoutMs(), signal: stop.signal }),
                   onText: text => send({ type: "delta", text }),
                   stopped: () => closed,
                   inputTokens: estimateTokens(handoffChat.map(m => m.content).join("")),
@@ -720,7 +720,7 @@ export function streamReply(workspaceId: string, agent: ChatAgent, agentId: stri
           let noticeStreamed = false;
           const replyMetadata = { provider: profile.name, model: profile.model, ...(hop ? { consulted: [{ name: hop.peer.name, question: hop.question }] } : {}), ...(plan.memory.count ? { memory: plan.memory } : {}) };
           const received = await receiveChatCompletion({
-            request: () => requestCompletion({
+            request: () => requestCompletion({ admitAttempt: admissionFor(workspaceId),
               profile: plan.profile,
               messages: finalMessages,
               maxTokens: tokenBudgetFor(plan.caps),

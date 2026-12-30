@@ -1,10 +1,10 @@
 import { withRunAttempt, type RunQueueClaim } from "./queue-run-ownership.ts";
 import { db } from "@/db";
 import { agents, evalTasks, runs } from "@/db/schema";
-import { num, overQuota, recordUsage } from "@/lib/budget";
+import { num, admissionFor, overQuota, recordUsage } from "@/lib/budget";
 import { EvalEvidencePersistenceError, persistEvalEvidence, type EvalEvidenceStatus } from "@/lib/eval-evidence";
 import { ensureAgentVersion } from "@/lib/versions-drizzle";
-import { estimateTokens, receiveUnaryCompletion, requestCompletion, type ProviderProfile } from "@/lib/model-gateway";
+import { estimateTokens, ModelAdmissionError, receiveUnaryCompletion, requestCompletion, type ProviderProfile } from "@/lib/model-gateway";
 import { scoreEval } from "@/lib/evals";
 import { normaliseCapabilities, tokenBudgetFor } from "@/lib/tools";
 import type { TaskOutcome } from "@/lib/suite";
@@ -83,7 +83,7 @@ export async function executeEvalTask(input: { workspaceId: string; task: TaskRo
     received = await receiveUnaryCompletion({
       request: async () => {
         attemptedRequest = true;
-        const response = await requestCompletion({
+        const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId),
           profile,
           messages: [{ role: "system", content: system }, { role: "user", content: task.prompt }],
           maxTokens, stream: false, timeoutMs: requestTimeoutMs(),
@@ -99,7 +99,10 @@ export async function executeEvalTask(input: { workspaceId: string; task: TaskRo
         usageRecorded = true;
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof ModelAdmissionError) {
+      return settle({ status: error.exhausted && !error.earlierAttempts ? "SKIPPED" : "ERROR", summary: error.message, detail: error.message, called: false, halt: true });
+    }
     const detail = !attemptedRequest
       ? "The model request could not be prepared. No model call was attempted."
       : !called
