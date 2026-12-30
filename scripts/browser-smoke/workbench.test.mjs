@@ -556,37 +556,64 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.equal(requests.length, 2);
   });
 
-  await t.test("a viewer selects two skill revisions without modifying or executing them", async t => {
+  await t.test("a viewer compares skill snapshots across pages, without modifying or executing them", async t => {
     const board = boardFixture();
-    const skill = { id:"11111111-1111-4111-8111-111111111113", name:"Revision fixture", scope:"org", instructions:"Current", description:"", status:"active", currentVersion:2, versions:2, uses:0, toolGrants:[], referenceCount:0 };
+    const skill = { id:"11111111-1111-4111-8111-111111111113", name:"Revision fixture", scope:"org", instructions:"Current", description:"", status:"active", currentVersion:3, versions:3, uses:0, toolGrants:[], referenceCount:0 };
     board.skills = [skill];
     if (board.identity.signedIn) board.identity.signedIn.role = "viewer";
     const { page, url, requests } = await openFixture(t, browser, appPort, 1280, { board });
     const urls = [];
     const literal = "<button>not an action</button>";
+    let refuse = false;
     await page.route("**/api/skills/history?**", async route => {
       const p = new URL(route.request().url()).searchParams;
       assert.equal(route.request().method(),"GET"); assert.equal(p.get("workspace"),board.workspace.id); assert.equal(p.get("skill"),skill.id);
       urls.push(p.toString());
-      const result = p.has("left")
-        ? {comparison:[{version:1,instructions:literal,declaredGrants:{labels:["calc"],omitted:1},referenceDocuments:[{name:"guide.md",bytes:13}]},{version:2,instructions:"Plain revision two.",declaredGrants:{labels:["web_fetch"],omitted:0},referenceDocuments:[]}]}
-        : {revisions:[{version:2,createdAt:syntheticDate},{version:1,createdAt:syntheticDate}],nextBefore:null};
-      if (p.has("left")) { assert.equal(p.get("left"),"1"); assert.equal(p.get("right"),"2"); }
+      if (refuse) return route.fulfill({ status:403, json:{error:"Unavailable"} });
+      let result;
+      if (p.has("left")) {
+        assert.equal(p.get("left"),"1"); assert.equal(p.get("right"),"3");
+        result = {comparison:[{version:1,instructions:"Shared line\n"+literal+"x".repeat(400),declaredGrants:{labels:["calc"],omitted:1},referenceDocuments:[{name:"guide.md",bytes:13}]},{version:3,instructions:"Shared line\nPlain revision three.",declaredGrants:{labels:["web_fetch"],omitted:0},referenceDocuments:[]}]};
+      } else if (p.has("before")) {
+        assert.equal(p.get("before"),"2");
+        result = {revisions:[{version:1,createdAt:syntheticDate}],nextBefore:null};
+      } else result = {revisions:[{version:3,createdAt:syntheticDate},{version:2,createdAt:syntheticDate}],nextBefore:2};
       await route.fulfill({ json:{skillId:skill.id,...result} });
     });
     await page.goto(url);
     await page.getByRole("navigation",{name:"Sections"}).getByRole("button",{name:"Integrations", exact:true}).click();
     await page.locator("#section-panel").getByRole("button",{name:/Skills/}).click();
-    assert.equal(urls.length,0); await page.getByRole("button",{name:"View revision history"}).click();
-    await page.getByRole("button",{name:"Use v1 on left"}).click(); await page.getByRole("button",{name:"Use v2 on right"}).click();
-    assert.equal(urls.length,1); await page.getByRole("button",{name:"Compare revisions"}).click();
-    await shown(page.locator("pre").filter({hasText:literal})); assert.equal(await page.getByRole("button",{name:"not an action"}).count(),0);
-    const history = page.getByRole("region",{name:"Skill revision history"});
+    const trigger = page.getByRole("button",{name:"View revision history"});
+    assert.equal(urls.length,0); await trigger.click();
+    const dialog = page.getByRole("dialog",{name:skill.name});
+    const history = dialog.getByRole("region",{name:"Skill revision history"});
+    await focused(page,dialog.getByRole("button",{name:"Close history"}));
+    const baseline = history.getByRole("combobox",{name:"Baseline version"});
+    const target = history.getByRole("combobox",{name:"Compare with version"});
+    const compare = history.getByRole("button",{name:"Compare revisions"});
+    await shown(baseline); assert.equal(await baseline.inputValue(),"2"); assert.equal(await target.inputValue(),"3");
+    assert.equal(urls.length,1,"suggested pair must not read snapshots");
+    await history.getByRole("button",{name:"Older revisions"}).click();
+    await shown(history.getByText("Showing v1",{exact:true})); assert.equal(await target.inputValue(),"3");
+    await baseline.selectOption("3"); assert.ok(await compare.isDisabled());
+    await baseline.selectOption("1"); assert.equal(urls.length,2);
+    await compare.click();
+    await shown(history.getByText("First difference at line 2",{exact:true}));
+    await shown(history.getByText("Shown labels differ")); await shown(history.getByText("Names or sizes differ"));
+    await shown(history.locator("pre").filter({hasText:literal})); assert.equal(await page.getByRole("button",{name:"not an action"}).count(),0);
     await shown(history.getByText("1 unrecognized entry omitted."));
     await shown(history.getByText("guide.md · 13 bytes")); await shown(history.getByText("No reference documents."));
     assert.equal(await history.getByRole("link").count(),0);
-    await page.getByRole("button",{name:"Close history"}).click(); assert.equal(await page.locator("pre").filter({hasText:literal}).count(),0);
-    assert.deepEqual([urls.length,requests.length],[2,0]);
+    // The comparison is a work surface, not a flex item squeezed into a row's action strip.
+    for (const width of [320,1280]) {
+      await page.setViewportSize({width,height:850});
+      assert.ok(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().right <= window.innerWidth + 1));
+    }
+    refuse = true; await compare.click(); await shown(history.getByRole("alert"));
+    assert.equal(await history.locator("pre").count(),0); assert.equal(await baseline.count(),0);
+    refuse = false; await history.getByRole("button",{name:"Refresh history"}).click(); await shown(baseline);
+    await page.keyboard.press("Escape"); await focused(page,trigger); assert.equal(await dialog.count(),0);
+    assert.deepEqual([urls.length,requests.length],[5,0]);
   });
 
   await t.test("selected local reference documents are reviewed on demand and never fetched from their embedded links", async t => {
