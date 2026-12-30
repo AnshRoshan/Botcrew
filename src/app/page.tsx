@@ -10,7 +10,7 @@ import {
   Globe2, LayoutDashboard, Menu, Network, Pause, Play, Plus, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Square, Sun,
   Trash2, User, Users, WandSparkles, X, Zap, ListChecks, Building2, Cpu, Gauge, Link2, PanelLeftClose, PanelLeftOpen, MessageSquare, ArrowDownLeft, Brain, Pin, PinOff, Webhook, Pencil, BookOpen, ExternalLink, Mic, type LucideIcon,
 } from "lucide-react";
-import { TOOL_REGISTRY, mcpSummary, resolveTools, tokenBudgetFor, type Capabilities as ToolCaps } from "@/lib/tools";
+import { TOOL_REGISTRY, mcpSummary, normaliseCapabilities, resolveTools, tokenBudgetFor, MAX_TURNS_CEILING, MIN_MODEL_OUTPUT_TOKENS, MAX_MODEL_OUTPUT_TOKENS, type Capabilities as ToolCaps } from "@/lib/tools";
 import { skillExport } from "@/lib/saved-skills";
 import { WorkspaceOpening } from "./WorkspaceOpening";
 import { SkillHistoryPanel } from "./SkillHistoryPanel";
@@ -2723,7 +2723,7 @@ export default function Workbench() {
         </>}
     </AccessibleDialog>}
 
-    {settingsFor && byId(settingsFor) && <AgentDialog key={settingsFor} agent={byId(settingsFor)!} team={(() => { const id = byId(settingsFor)?.teamId; return id ? data.teams.find(t => t.id === id) ?? null : null; })()} tierActive={!!data.workspace.creatorAgentId} profiles={data.profiles} teammates={(() => { const target = byId(settingsFor); if (!target?.teamId) return []; return data.agents.filter(a => a.teamId === target.teamId && a.id !== target.id).map(a => ({ id: a.id, name: a.name, role: a.role })); })()} busy={busy} act={act} toolNotes={data.toolNotes} inbox={data.inboxes.find(i => i.agentId === settingsFor) ?? null} origin={origin} notify={setToast} onClose={() => setSettingsFor(null)} onAskDelete={setAskDelete} />}
+    {settingsFor && byId(settingsFor) && <AgentDialog key={settingsFor} agent={byId(settingsFor)!} team={(() => { const id = byId(settingsFor)?.teamId; return id ? data.teams.find(t => t.id === id) ?? null : null; })()} tierActive={!!data.workspace.creatorAgentId} profiles={data.profiles} teammates={(() => { const target = byId(settingsFor); if (!target?.teamId) return []; return data.agents.filter(a => a.teamId === target.teamId && a.id !== target.id).map(a => ({ id: a.id, name: a.name, role: a.role, status: a.status })); })()} busy={busy} act={act} toolNotes={data.toolNotes} inbox={data.inboxes.find(i => i.agentId === settingsFor) ?? null} origin={origin} notify={setToast} onClose={() => setSettingsFor(null)} onAskDelete={setAskDelete} />}
 
     {askDelete && deletePlan && <AccessibleDialog role="alertdialog" labelledBy="delete-dialog-title" describedBy="delete-dialog-description"
       onDismiss={() => setAskDelete(null)} style={{ width: 'min(380px, 100%)' }}>
@@ -2894,9 +2894,16 @@ function ResearchPane({ projects, sources, findings, agents, teams, projectId, o
   </div>;
 }
 
-function CapabilitiesEditor({ caps, setCaps, teammates, toolNotes }: { caps: Capabilities; setCaps: (c: Capabilities) => void; teammates: { id: string; name: string; role: string }[]; toolNotes: Record<string, string> }) {
+type SeatTeammate = Pick<Agent, "id" | "name" | "role" | "status">;
+
+function CapabilitiesEditor({ caps, setCaps, teammates, toolNotes }: { caps: Capabilities; setCaps: (c: Capabilities) => void; teammates: SeatTeammate[]; toolNotes: Record<string, string> }) {
   const writeBlocked = useContext(ReadOnlyWorkspace);
-  const effective = new Set(resolveTools(caps as unknown as ToolCaps, { hasTeam: teammates.length > 0 }));
+  // Presentation only: do not replace the draft or change the capability payload sent on Save.
+  const normalisedDraft = normaliseCapabilities(caps);
+  // Board agents already exclude deleted rows; chat's peer planner considers ACTIVE same-team rows only.
+  const hasActiveTeammate = teammates.some(teammate => teammate.status === "ACTIVE");
+  const resolvedDraft = resolveTools(normalisedDraft, { hasTeam: hasActiveTeammate });
+  const effective = new Set(resolvedDraft);
   const toggleTool = (id: string) => setCaps({ ...caps, tools: caps.tools.includes(id) ? caps.tools.filter(t => t !== id) : [...caps.tools, id] });
   const toggleSkill = (id: string) => setCaps({ ...caps, skills: caps.skills.includes(id) ? caps.skills.filter(x => x !== id) : [...caps.skills, id] });
   const setList = (key: "canConsult" | "canHandoffTo", next: boolean, id: string) => {
@@ -2908,14 +2915,18 @@ function CapabilitiesEditor({ caps, setCaps, teammates, toolNotes }: { caps: Cap
   return <div className="caps">
     <div className="caps-group">
       <label className="caps-label">Tools</label>
-      <p className="caps-help">Only what this deployment can actually perform is selectable. Everything else is listed so you can see the boundary, not pretend it away.</p>
+      <p className="caps-help">These are declared built-in grants. Exclusions, teammate state and runtime policy may narrow what can actually run.</p>
       {TOOL_REGISTRY.map(t => {
         const granted = caps.tools.includes(t.id);
         const dormant = t.available && granted && !effective.has(t.id);
+        const excluded = normalisedDraft.deniedTools.includes(t.id);
+        const noActivePeer = !hasActiveTeammate && t.kind === "delegation";
+        const dormantLabel = excluded ? "excluded" : noActivePeer ? "no active peer" : "not resolved";
+        const dormantReason = excluded ? "Excluded by the deny list." : noActivePeer ? "No active teammate on the loaded board." : "Not in resolved draft grants.";
         return <label key={t.id} className={`tool-row ${t.available ? "" : "off"} ${dormant ? "dormant" : ""}`} title={t.available ? t.description : (toolNotes[t.id] ?? t.whyUnavailable)}>
           <input type="checkbox" disabled={writeBlocked || (!t.available)} checked={granted} onChange={() => toggleTool(t.id)} />
-          <span className="tool-row-main"><b>{t.label}</b><em>{t.available ? (dormant ? `${t.description} — inactive until this agent joins a team.` : t.description) : (toolNotes[t.id] ?? t.whyUnavailable)}</em></span>
-          <span className={`chip ${dormant ? "waiting" : t.available ? "ran" : "idle"}`}><i />{dormant ? "no team" : t.available ? t.kind : "unavailable"}</span>
+          <span className="tool-row-main"><b>{t.label}</b><em>{t.available ? (dormant ? `${t.description} — ${dormantReason}` : t.description) : (toolNotes[t.id] ?? t.whyUnavailable)}</em></span>
+          <span className={`chip ${dormant ? "waiting" : t.available ? "ran" : "idle"}`}><i />{dormant ? dormantLabel : t.available ? t.kind : "unavailable"}</span>
         </label>;
       })}
     </div>
@@ -2940,24 +2951,25 @@ function CapabilitiesEditor({ caps, setCaps, teammates, toolNotes }: { caps: Cap
       </label>
     </div>
     <div className="caps-group">
-      <label className="caps-label">May reach</label>
-      {teammates.length === 0 ? <p className="caps-help">No teammates. Delegation tools disappear from this agent until it joins a team.</p> : (
+      <label className="caps-label">Teammate allow-lists</label>
+      <p className="caps-help">These checkboxes record intended allowances, not runtime reach. Chat only considers active teammates on the same team; a paused seat can remain in an allow-list but is not currently an eligible chat peer.</p>
+      {teammates.length === 0 ? <p className="caps-help">No other teammates are listed. Chat delegation needs an active teammate on the same team.</p> : (
         <div className="reach">
           {(["consult", "handoff"] as const).map(kind => {
             const key = kind === "consult" ? "canConsult" : "canHandoffTo";
             const allowed = caps[key].includes("*") ? teammates.map(t => t.id) : caps[key];
             return <div className="reach-col" key={kind}>
               <div className="reach-head"><b>{kind === "consult" ? "Consult" : "Hand off to"}</b><button disabled={writeBlocked} type="button" onClick={() => everyone(key, allowed.length !== teammates.length)}>{allowed.length === teammates.length ? "None" : "Everyone"}</button></div>
-              {teammates.map(t => <label key={t.id} className="reach-row"><input disabled={writeBlocked} type="checkbox" checked={allowed.includes(t.id)} onChange={e => setList(key, e.target.checked, t.id)} /><span>{t.name}</span><em>{t.role}</em></label>)}
+              {teammates.map(t => <label key={t.id} className="reach-row"><input disabled={writeBlocked} type="checkbox" checked={allowed.includes(t.id)} onChange={e => setList(key, e.target.checked, t.id)} /><span>{t.name}</span><em title={t.status === "ACTIVE" ? t.role : `${t.status === "PAUSED" ? "Paused" : "Not active"} · ${t.role}`}>{t.status === "ACTIVE" ? t.role : `${t.status === "PAUSED" ? "Paused" : "Not active"} · ${t.role}`}</em></label>)}
             </div>;
           })}
         </div>
       )}
     </div>
     <div className="caps-group caps-row">
-      <div><label className="caps-label">Effort</label><div className="seg">{(["low", "medium", "high"] as const).map(e => <button disabled={writeBlocked} type="button" key={e} className={caps.effort === e ? "on" : ""} onClick={() => setCaps({ ...caps, effort: e })}>{e}</button>)}</div><span className="caps-note">{tokenBudgetFor(caps as unknown as ToolCaps)} tokens per reply — a reasoning model can spend them all before it answers.</span></div>
-      <div><label className="caps-label" htmlFor="mturns">Max turns</label><input disabled={writeBlocked} id="mturns" type="number" min={1} max={25} value={caps.maxTurns ?? 8} onChange={e => setCaps({ ...caps, maxTurns: Math.max(1, Math.min(25, Number(e.target.value) || 1)) })} /></div>
-      <div><label className="caps-label" htmlFor="mtokens">Max tokens</label><input disabled={writeBlocked} id="mtokens" type="number" min={128} max={8192} step={64} value={caps.modelParams.maxTokens ?? ""} placeholder="server default" onChange={e => setCaps({ ...caps, modelParams: { ...caps.modelParams, maxTokens: e.target.value ? Number(e.target.value) : undefined } })} /></div>
+      <div><label className="caps-label">Effort</label><div className="seg">{(["low", "medium", "high"] as const).map(e => <button disabled={writeBlocked} type="button" key={e} className={caps.effort === e ? "on" : ""} onClick={() => setCaps({ ...caps, effort: e })}>{e}</button>)}</div><span className="caps-note" id="seat-output-preview">Configured model output budget: {tokenBudgetFor(normalisedDraft)} tokens after draft normalization. Not total run usage.</span></div>
+      <div><label className="caps-label" htmlFor="mturns">Max turns</label><input disabled={writeBlocked} id="mturns" type="number" min={1} max={MAX_TURNS_CEILING} value={caps.maxTurns ?? ""} placeholder="Not set" aria-describedby="seat-turn-note" onChange={e => setCaps({ ...caps, maxTurns: Math.max(1, Math.min(MAX_TURNS_CEILING, Number(e.target.value) || 1)) })} /><span className="caps-note" id="seat-turn-note">{caps.maxTurns === null ? "No seat-specific turn limit set. Editing sets one; the server ceiling still applies." : "Seat-specific limit; clearing sets 1. The server delegation ceiling still applies."}</span></div>
+      <div><label className="caps-label" htmlFor="mtokens">Max tokens</label><input disabled={writeBlocked} id="mtokens" type="number" min={MIN_MODEL_OUTPUT_TOKENS} max={MAX_MODEL_OUTPUT_TOKENS} step={1} value={caps.modelParams.maxTokens ?? ""} placeholder="Effort default" aria-describedby="seat-token-range seat-output-preview" onChange={e => setCaps({ ...caps, modelParams: { ...caps.modelParams, maxTokens: e.target.value ? Number(e.target.value) : undefined } })} /><span className="caps-note" id="seat-token-range">Whole tokens: {MIN_MODEL_OUTPUT_TOKENS}–{MAX_MODEL_OUTPUT_TOKENS}. Blank uses effort. Reasoning may consume this budget before a reply.</span></div>
     </div>
     <div className="caps-group">
       <label className="caps-label">Skills</label>
@@ -2982,11 +2994,11 @@ function CapabilitiesEditor({ caps, setCaps, teammates, toolNotes }: { caps: Cap
       </div>)}
       <div><button type="button" className="ghost" disabled={writeBlocked || (caps.mcpServers.length >= 6)} onClick={() => setCaps({ ...caps, mcpServers: [...caps.mcpServers, { name: "", transport: "stdio" }] })}><Plus size={14} />Add server</button></div>
     </div>
-    <p className="caps-help">Active tools: {resolveTools(caps as unknown as ToolCaps, { hasTeam: teammates.length > 0 }).join(", ") || "none"} · skills: {resolveSkills(caps.skills).map(s => s.label).join(", ") || "none"}</p>
+    <p className="caps-help">Resolved draft grants (not runtime access): {resolvedDraft.join(", ") || "none"} · skills: {resolveSkills(normalisedDraft.skills).map(s => s.label).join(", ") || "none"}</p>
   </div>;
 }
 
-function AgentDialog({ agent, team, tierActive, profiles, teammates, toolNotes, busy, act, onClose, onAskDelete, inbox, origin, notify }: { agent: Agent; team: Team | null; tierActive: boolean; profiles: Profile[]; teammates: { id: string; name: string; role: string }[]; toolNotes: Record<string, string>; busy: boolean; act: (a: string, p?: Record<string, unknown>, s?: string) => Promise<unknown>; onClose: () => void; onAskDelete: (target: DestructiveTarget) => void; inbox: InboxRow | null; origin: string; notify: (t: string) => void }) {
+function AgentDialog({ agent, team, tierActive, profiles, teammates, toolNotes, busy, act, onClose, onAskDelete, inbox, origin, notify }: { agent: Agent; team: Team | null; tierActive: boolean; profiles: Profile[]; teammates: SeatTeammate[]; toolNotes: Record<string, string>; busy: boolean; act: (a: string, p?: Record<string, unknown>, s?: string) => Promise<unknown>; onClose: () => void; onAskDelete: (target: DestructiveTarget) => void; inbox: InboxRow | null; origin: string; notify: (t: string) => void }) {
   const writeBlocked = useContext(ReadOnlyWorkspace);
   const [inboxSenders, setInboxSenders] = useState("");
   const [name, setName] = useState(agent.name);
