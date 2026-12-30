@@ -337,7 +337,7 @@ export type UnaryCompletionInput = {
  * A rejected request is not a completed model call; no usage or raw exception is invented. */
 export async function receiveUnaryCompletion(input: UnaryCompletionInput): Promise<{ status: "completed" | "failed"; text: string; finish: string }> {
   let response: Response;
-  try { response = await input.request(); } catch { return { status: "failed", text: "", finish: "" }; }
+  try { response = await input.request(); } catch (error) { if (error instanceof ModelAdmissionError) throw error; return { status: "failed", text: "", finish: "" }; }
   let body: unknown = null;
   try { body = await response.json(); } catch { /* No usable provider body. */ }
   let text = "";
@@ -377,7 +377,8 @@ export async function receiveCompletionStream(input: CompletionStreamInput): Pro
       finish = result.finish;
       counts.usage = result.usage;
       failed = !result.terminal;
-    } catch {
+    } catch (error) {
+      if (error instanceof ModelAdmissionError) throw error;
       failed = true;
     }
   }
@@ -449,7 +450,21 @@ export function usageFromSseLine(line: string): { input: number; output: number 
   }
 }
 
+export class ModelAdmissionError extends Error {
+  exhausted: boolean;
+  earlierAttempts: number;
+  constructor(exhausted: boolean, earlierAttempts: number) {
+    super((exhausted ? "Daily model attempt limit reached." : "Model attempt admission could not be confirmed.") +
+      (earlierAttempts ? " No further completion request was sent; an earlier attempt may have reached the provider." : " No completion request was sent."));
+    this.name = "ModelAdmissionError";
+    this.exhausted = exhausted;
+    this.earlierAttempts = earlierAttempts;
+  }
+}
+
 export type CompletionRequest = {
+  /** Mandatory for every completion POST including retries, distinct from routine ownership. */
+  admitAttempt: (provider: string) => Promise<boolean>;
   profile: ProviderProfile;
   messages: ModelMessage[];
   maxTokens?: number;
@@ -468,7 +483,7 @@ export type CompletionRequest = {
  * Bounded retries for the transient class only (429/5xx/network/timeout). A stream that
  * already started yielding text is never retried: replaying it would duplicate output.
  */
-export async function requestCompletion({ profile, messages, maxTokens = 800, stream, timeoutMs = 45000, fetchImpl, tools, signal, admitTransport }: CompletionRequest): Promise<Response> {
+export async function requestCompletion({ profile, messages, maxTokens = 800, stream, timeoutMs = 45000, fetchImpl, tools, signal, admitTransport, admitAttempt }: CompletionRequest): Promise<Response> {
   const doFetch = fetchImpl ?? fetch;
   // The configured model is only a guess when the owner pointed a vendor at a different gateway.
   // Proving it against the gateway's own catalogue costs one cached request and prevents a 404 on
@@ -497,7 +512,15 @@ export async function requestCompletion({ profile, messages, maxTokens = 800, st
     forcedWait = null;
     const body = JSON.stringify(completionPayload({ profile: effective, messages, maxTokens, stream, requestUsage, tools }));
     let response: Response;
+    stopSignal.throwIfAborted();
+    let reserved: boolean;
+    try { reserved = await admitAttempt(effective.name); }
+    catch { throw new ModelAdmissionError(false, attempt); }
+    if (reserved !== true) throw new ModelAdmissionError(true, attempt);
+    stopSignal.throwIfAborted();
+    // Keep the routine ownership fence last. An interrupted reservation is not refunded.
     if (admitTransport && !await admitTransport("completion")) throw new Error("This routine no longer owns its model request.");
+    stopSignal.throwIfAborted();
     try {
       response = await doFetch(endpoint, {
         method: "POST",

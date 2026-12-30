@@ -33,7 +33,7 @@ import { finishRun } from "@/lib/run-contract";
 import { drizzleRunStore } from "@/lib/run-contract-drizzle";
 import { executeRoutine, inFlight } from "@/lib/routine-runner";
 import { ensureAgentVersion } from "@/lib/versions-drizzle";
-import { overQuota, recordUsage } from "@/lib/budget";
+import { admissionFor, overQuota, recordUsage } from "@/lib/budget";
 import { mayFoundOrg, mayStaffOrg, resolveLead } from "@/lib/channel";
 import { ownedAgent, postToChannel, ownMemory, quotaReply, recentTurns, streamTimeoutMs, systemPromptFor, vaultAuthorization, recordDelivery, MEMORY_SYSTEM } from "@/lib/board-core";
 import { buildReply, streamReply } from "@/lib/chat-runner";
@@ -263,7 +263,7 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
     const transcript = posts.slice().reverse().map(m => `${nameOf(m)} (${m.kind}): ${splitReasoning(m.content).answer.slice(0, 400)}`).join(String.fromCharCode(10));
     // A reasoning model spends its whole budget before the JSON arrives, so this unary call gets
     // the stream ceiling rather than the 45s default that a plain answer fits inside.
-    const response = await requestCompletion({ profile, messages: [{ role: "system", content: MEMORY_SYSTEM }, { role: "user", content: transcript.slice(0, 6000) }], maxTokens: 700, stream: false, timeoutMs: streamTimeoutMs() });
+    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, messages: [{ role: "system", content: MEMORY_SYSTEM }, { role: "user", content: transcript.slice(0, 6000) }], maxTokens: 700, stream: false, timeoutMs: streamTimeoutMs() });
     const distilBody = await response.json();
     const distilText = completionText(distilBody);
     const counted = usageFromJson(distilBody);

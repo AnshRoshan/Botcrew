@@ -26,6 +26,7 @@ test("budget checks the chosen provider rather than the workspace aggregate", ()
   const usage = [{ provider: "openai", calls: 60 }, { provider: "custom", calls: 100 }];
   assert.ok(checks({ usage }).some(c => c.level === "blocked" && /budget/.test(c.text)));
   assert.ok(!checks({ usage: [{ provider: "custom", calls: 100 }] }).some(c => c.level === "blocked"));
+  assert.ok(checks({usage:[{provider:"openai",calls:2,admittedAttempts:60}]}).some(c=>c.level==="blocked"));
   assert.ok(!checks({ usage, dailyModelCalls: 0 }).some(c => c.level === "blocked"));
 });
 

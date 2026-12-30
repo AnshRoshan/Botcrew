@@ -214,8 +214,8 @@ A successful call returns `{"ok":true,"workspaces":1,"claimed":1,"reaped":0,"too
    times in your workspace time zone. Minute schedules start at 5 minutes.
 3. **Run now** executes it immediately so you can see the result before waiting for the clock.
 
-Each firing creates a real run with steps and posts the answer to that agent's thread. Every run is a model
-call against your daily budget (`DAILY_MODEL_CALLS_LIMIT`, default 60 per provider per day). A routine that
+Each firing creates a real run with steps and posts the answer to that agent's thread. Before each completion request, the app reserves an attempt from the UTC daily
+limit (`DAILY_MODEL_CALLS_LIMIT`, default 60 per workspace and provider). A reservation is not evidence of a response or charge. A routine that
 fails ten times in a row switches itself off and tells you why.
 
 ## Webhook triggers (event-driven)
@@ -230,7 +230,7 @@ token, then `POST /api/trigger` with `Authorization: Bearer <token>` and `{"text
 | `SCHEDULER_WORKER` | `on` | `off` disables the in-process loop |
 | `SCHEDULER_INTERVAL_SECONDS` | `30` | Loop period, clamped to 5–600 |
 | `CRON_SECRET` | *(unset → endpoint closed)* | Shared secret for `/api/cron` |
-| `DAILY_MODEL_CALLS_LIMIT` | `60` | Model calls per workspace/provider/day (`0` = unlimited) |
+| `DAILY_MODEL_CALLS_LIMIT` | `60` | Completion attempts per workspace/provider/UTC day, including retries (`0` = unlimited) |
 | `WORKER_CONCURRENCY` | `1` | Queue consumer loops, 1–32 |
 | `WORKER_POLL_MS` | `5000` | Queue poll interval, 500–600000 ms |
 | `WORKER_LEASE_MS` | `300000` | Queue lease duration, 10000–3600000 ms; renewed every 5–60 s while executing |

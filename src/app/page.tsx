@@ -62,7 +62,7 @@ type Step = { id: string; runId: string; title: string; detail: string; createdA
 type Approval = { id: string; agentId: string; title: string; detail: string; status: string; createdAt: string };
 type Profile = { name: string; label: string; model: string; configured: boolean; builtIn: boolean; modelPinned?: boolean; maxContextTokens: number };
 type ModelSelection = { name: string; model: string; auto: boolean; served: boolean; checkedAt: number; suggestion?: string };
-type Usage = { provider: string; calls: number; inputTokens: number; outputTokens: number; estimated: boolean; costUsd?: number | null };
+type Usage = { provider: string; calls: number; admittedAttempts: number; inputTokens: number; outputTokens: number; estimated: boolean; costUsd?: number | null };
 type Capabilities = {
   tools: string[]; deniedTools: string[]; permissionMode: "default" | "plan" | "auto";
   toolLoop: boolean; captureMemory: boolean;
@@ -1410,7 +1410,7 @@ export default function Workbench() {
         <div className="sp-group">Workspace status</div>
         <div className="sp-card">
           <div className="sp-kv"><span>Model</span><span className={`chip ${data.modelConfigured ? "ran" : "idle"}`}><i />{data.modelConfigured ? "configured" : "not configured"}</span></div>
-          <div className="sp-kv"><span>Calls today</span><b className="mono">{callsToday}{data.limits.dailyModelCalls ? ` / ${data.limits.dailyModelCalls}` : ""}</b></div>
+          <div className="sp-kv"><span>Responses counted today</span><b className="mono">{callsToday}</b></div>
           <div className="sp-kv"><span>Agents</span><b className="mono">{data.agents.length}</b></div>
           <div className="sp-kv"><span>Teams</span><b className="mono">{data.teams.length}</b></div>
         </div>
@@ -1642,7 +1642,7 @@ export default function Workbench() {
                 <div><dt>Completed runs</dt><dd>{data.overview.completedRuns}</dd></div>
                 <div><dt>Awaiting review</dt><dd>{data.overview.pendingApprovals}</dd></div>
               </dl>
-              <div className="studio-caption"><button onClick={() => { setAutoTab("always-on"); setPane("scheduler"); }}><span className={`pulse ${data.scheduler.headline === "always-on" ? "on" : ""}`} />Scheduler: {data.scheduler.headline === "always-on" ? "live" : data.scheduler.headline === "degraded" ? "silent" : "on open"} <ArrowUpRight size={13} /></button><span>{callsToday} model call{callsToday === 1 ? "" : "s"} today{data.limits.dailyModelCalls ? ` / ${data.limits.dailyModelCalls} allowed` : ""}</span></div>
+              <div className="studio-caption"><button onClick={() => { setAutoTab("always-on"); setPane("scheduler"); }}><span className={`pulse ${data.scheduler.headline === "always-on" ? "on" : ""}`} />Scheduler: {data.scheduler.headline === "always-on" ? "live" : data.scheduler.headline === "degraded" ? "silent" : "on open"} <ArrowUpRight size={13} /></button><span>{callsToday} model response{callsToday === 1 ? "" : "s"} counted today</span></div>
             </section>
             <section className="studio-roster" aria-labelledby="studio-roster-title">
               <div className="studio-ledger-title"><h2 id="studio-roster-title">Agent directory</h2><span>{data.agents.length} {data.agents.length === 1 ? "seat" : "seats"}</span></div>
@@ -2447,10 +2447,9 @@ export default function Workbench() {
               <ModelProviderSetup profiles={data.profiles} workspaceId={data.workspace.id} />
               <hr />
               <div className="meter-block">
-                <div className="kv"><span>Calls today</span><span className="push mono">{callsToday} of {data.limits.dailyModelCalls || "no limit"}</span></div>
-                {data.limits.dailyModelCalls > 0 && <div className="meter" role="img" aria-label={`${callsToday} of ${data.limits.dailyModelCalls} model calls used today`}><i style={{ width: `${Math.min(100, (callsToday / data.limits.dailyModelCalls) * 100)}%` }} /></div>}
+                <div className="kv"><span>Model responses counted today</span><span className="push mono">{callsToday}</span></div>
               </div>
-              {data.limits.usage.length ? data.limits.usage.map(u => <div className="kv" key={u.provider}><span>{data.profiles.find(p => p.name === u.provider)?.label ?? u.provider}</span><span className="push mono">{u.inputTokens} in · {u.outputTokens} out {u.estimated ? <span style={{ color: "var(--ink-3)" }}>est.</span> : <span style={{ color: "var(--ink-3)" }}>reported</span>}{u.costUsd !== null && u.costUsd !== undefined ? ` · ${u.costUsd < 1 ? Math.round(u.costUsd * 1000) / 10 + "¢" : "$" + Math.round(u.costUsd * 100) / 100}` : <span style={{ color: "var(--ink-3)" }}>unpriced</span>}</span></div>) : <div className="kv"><span>No model calls recorded today</span></div>}
+              {data.limits.usage.length ? data.limits.usage.map(u => <div className="kv" key={u.provider}><span>{data.profiles.find(p => p.name === u.provider)?.label ?? u.provider}</span><span className="push mono">{data.limits.dailyModelCalls > 0 ? `${u.admittedAttempts} / ${data.limits.dailyModelCalls} attempts · ` : ""}{u.calls === 0 ? "No response recorded" : <>{u.inputTokens} in · {u.outputTokens} out {u.estimated ? <span style={{ color: "var(--ink-3)" }}>est.</span> : <span style={{ color: "var(--ink-3)" }}>reported</span>}</>}{u.calls === 0 ? null : u.costUsd !== null && u.costUsd !== undefined ? ` · ${u.costUsd < 1 ? Math.round(u.costUsd * 1000) / 10 + "¢" : "$" + Math.round(u.costUsd * 100) / 100}` : <span style={{ color: "var(--ink-3)" }}>unpriced</span>}</span></div>) : <div className="kv"><span>No model calls recorded today</span></div>}
               {data.limits.usage.length > 0 && <div className="kv"><span>Today, all providers</span><span className="push mono">{data.limits.pricingConfigured ? (data.limits.todayCostUsd < 1 ? Math.round(data.limits.todayCostUsd * 1000) / 10 + "¢" : "$" + Math.round(data.limits.todayCostUsd * 100) / 100) : "unpriced — set <NAME>_PRICE_IN/_PRICE_OUT"}</span></div>}
             </div>
             <div className={`block ${settingsTab !== "registry" ? "is-hidden" : ""}`}>
@@ -2600,7 +2599,7 @@ export default function Workbench() {
       </div>
       <div className="board-foot">
         <span className={`board-sched ${data.scheduler.headline}`}><i />{data.scheduler.headline === "always-on" ? "Scheduler live · fires on time" : data.scheduler.headline === "degraded" ? "Scheduler went silent" : "Scheduler runs on open"}</span>
-        <span className="board-usage mono">{callsToday} of {data.limits.dailyModelCalls || "no"} model calls today</span>
+        <span className="board-usage mono">{callsToday} model responses counted today</span>
       </div>
     </aside>
 

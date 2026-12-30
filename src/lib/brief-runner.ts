@@ -11,7 +11,7 @@ import { splitReasoning } from "@/lib/markdown";
 import { audit } from "@/lib/audit";
 import { finishRun } from "@/lib/run-contract";
 import { drizzleRunStore } from "@/lib/run-contract-drizzle";
-import { dailyCallLimit, overQuota, recordUsage } from "@/lib/budget";
+import { dailyCallLimit, admissionFor, overQuota, recordUsage } from "@/lib/budget";
 import { ensureAgentVersion } from "@/lib/versions-drizzle";
 import { board } from "@/lib/board-payload";
 import { callsToday, channelTurns, chatMessages, maxDelegations, notifyChannels, peersOf, postToChannel, quotaReply, recallMemories, savedSkillsBlock, streamTimeoutMs, type ChatAgent, type Peer, type Reply } from "@/lib/board-core";
@@ -246,7 +246,7 @@ export async function runBrief(workspaceId: string, team: TeamRow, lead: ChatAge
       request: async () => {
         await requireRunning();
         reportRequested = true;
-        return requestCompletion({ profile, messages, maxTokens: tokenBudgetFor(caps), stream: true, timeoutMs: streamTimeoutMs(), signal });
+        return requestCompletion({ admitAttempt: admissionFor(workspaceId), profile, messages, maxTokens: tokenBudgetFor(caps), stream: true, timeoutMs: streamTimeoutMs(), signal });
       },
       onText: text => send({ type: "delta", text }),
       stopped,

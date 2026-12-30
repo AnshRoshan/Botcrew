@@ -243,7 +243,7 @@ export async function channelTurns(workspaceId: string, teamId: string): Promise
 
 /** Model calls this workspace has spent with one provider today, against that provider's ceiling. */
 export async function callsToday(workspaceId: string, provider: string) {
-  return (await usageToday(workspaceId)).find(r => r.provider === provider)?.calls ?? 0;
+  return (await usageToday(workspaceId)).find(r => r.provider === provider)?.admittedAttempts ?? 0;
 }
 
 /* ── organisation memory (spec 12) ── */
@@ -339,7 +339,7 @@ export const MEMORY_SYSTEM = `You read one organisation's channel transcript and
 Say nothing you were not given. Do not restate the question or add caveats. 1 to 3 entries, the most durable first. If nothing was decided, return {"memories":[]}.`;
 
 export function quotaReply(profile: ProviderProfile): Reply {
-  return { content: `You have used the ${dailyCallLimit()} model calls allowed today for ${profile.label}. Your message is saved but no model was called. Try again tomorrow, or raise DAILY_MODEL_CALLS_LIMIT on the server.`, kind: "provider_error", metadata: { provider: profile.name, quota: true } };
+  return { content: `The daily limit of ${dailyCallLimit()} completion attempts for ${profile.label} has been reached. No further completion request was sent. Try again tomorrow, or raise DAILY_MODEL_CALLS_LIMIT on the server.`, kind: "provider_error", metadata: { provider: profile.name, quota: true } };
 }
 
 export function failureReply(profile: ProviderProfile, error: unknown): Reply {
