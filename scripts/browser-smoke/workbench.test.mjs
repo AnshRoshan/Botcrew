@@ -1002,6 +1002,56 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     });
   }
 
+  await t.test("chat drafts reflow across seats and narrow screens without sending", async t => {
+    const board = boardFixture({ twoSeats: true });
+    board.messages.push(message("reply-layout", "An earlier reply.", { agentId: "desk", teamId: null }));
+    const attachment = { id: "tiny-file", name: "fixture.txt", mime: "text/plain", size: 7 };
+    const { page, url, requests } = await openFixture(t, browser, appPort, 320, { board, attachment, touch: true });
+    await page.goto(url);
+    const field = await activateSeat(page, "Desk");
+    const form = page.getByRole("form", { name: "Message composer" });
+    const note = form.locator("#dictation-unavailable");
+    await shown(note);
+    assert.equal(await note.evaluate(el => getComputedStyle(el).flexBasis), "auto",
+      "the policy notice must fit its text instead of reserving a file-row's 180px basis");
+    const fieldBox = await field.boundingBox();
+    const box = await form.locator(".composer-box").boundingBox();
+    assert.ok(fieldBox.width >= box.width * .85, "give the mobile draft its own writing line");
+    await shown(form.getByRole("button", { name: "Attach files", exact: true }));
+    const tools = page.locator(".entry-tools").filter({ has: page.getByRole("button", { name: "Copy", exact: true }) }).first();
+    await shown(tools);
+    assert.equal(await tools.evaluate(el => getComputedStyle(el).opacity), "1", "touch never needs hover to find message actions");
+
+    await page.locator("#composer-files-input").setInputFiles({ name: "fixture.txt", mimeType: "text/plain", buffer: Buffer.from("fixture") });
+    const queue = form.getByRole("group", { name: "Queued attachments" });
+    await shown(queue.getByText("Add a message to send these files."));
+    assert.match(await queue.textContent(), /7 B/);
+    assert.ok(await form.getByRole("button", { name: "Send message" }).isDisabled());
+    assert.match(await field.getAttribute("aria-describedby"), /attachment-caption-hint/);
+    await queue.getByRole("button", { name: "Remove fixture.txt from draft" }).press("Enter");
+    await focused(page, field);
+    const baseline = (await field.boundingBox()).height;
+    await field.fill("A saved multiline draft.\nAnother line.\nOne more line.\nLast line.");
+    const tall = (await field.boundingBox()).height;
+    assert.ok(tall > baseline * 2, "a multiline draft expands as it is entered");
+    const second = await activateSeat(page, "Studio");
+    assert.equal(await second.inputValue(), "");
+    assert.ok((await second.boundingBox()).height <= baseline + 2, "an empty seat does not inherit the previous draft height");
+    const restored = await activateSeat(page, "Desk");
+    assert.match(await restored.inputValue(), /Last line/);
+    assert.ok((await restored.boundingBox()).height >= tall - 2, "restored draft expands without another keystroke");
+    const wrapping = "Short words fit on one desktop line but wrap to several lines when the narrow writing surface returns.";
+    await restored.fill(wrapping);
+    const narrow = (await restored.boundingBox()).height;
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await page.waitForFunction(({ narrow }) => document.querySelector(".composer textarea")?.getBoundingClientRect().height < narrow - 5, { narrow });
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.waitForFunction(({ narrow }) => document.querySelector(".composer textarea")?.getBoundingClientRect().height >= narrow - 2, { narrow });
+    await noOverflow(page);
+    assert.equal(await restored.inputValue(), wrapping);
+    assert.deepEqual(requests, [], "editing, sizing, and switching drafts never sends a turn");
+  });
+
   await t.test("direct Send/Stop retains a partial, isolates drafts and never sends a removed attachment", async t => {
     const board = boardFixture({ twoSeats: true });
     const attachment = { id: "file-1", name: "fixture.txt", mime: "text/plain", size: 7 };
