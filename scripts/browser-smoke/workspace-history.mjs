@@ -7,6 +7,9 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   const delayed = new Promise(resolve => { onDelayed = resolve; });
   const release = new Promise(resolve => { releaseDelayed = resolve; });
   const settled = new Promise(resolve => { onSettled = resolve; });
+  let previewMode = "normal", previewSeen, releasePreview;
+  const previewPending = new Promise(resolve => { previewSeen = resolve; });
+  const previewPause = new Promise(resolve => { releasePreview = resolve; });
   await page.route("**/api/history/search", async route => {
     const req = route.request(); assert.equal(req.method(),"POST");
     assert.equal(req.headers()["x-arova-workspace"],board.workspace.id);
@@ -54,12 +57,18 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
     }
     reads.push(input);
     if (input.recordId) {
-      assert.deepEqual(input,{kind:"team",subjectId,recordId:id,offset:"0"});
-      return route.fulfill({json:{workspaceId:board.workspace.id,record:{id,text:"A team record outside the selected seat.",nextOffset:null}}});
+      assert.ok(input.offset === "0" || input.offset === "8192");
+      assert.deepEqual(input,{kind:"team",subjectId,recordId:id,offset:input.offset});
+      if (previewMode === "delay") { previewSeen(); await previewPause; }
+      if (previewMode === "missing") return route.fulfill({json:{workspaceId:board.workspace.id,record:null}});
+      if (previewMode === "refuse") return route.fulfill({status:403,json:{error:"No longer available."}});
+      return route.fulfill({json:{workspaceId:board.workspace.id,record:{id,
+        text:input.offset === "0" ? "A team record outside the selected seat." : "The next saved message portion.",
+        nextOffset:input.offset === "0" ? 8192 : null}}});
     }
     if (input.q === "stale") return route.fulfill({json:{workspaceId:"wrong",scope:"workspace",
       matches:[{id,kind:"team",subjectId,subjectName:"Never show this team",role:"user",createdAt:"2035-01-01T00:00:00Z",snippet:"Foreign context"}],next:null,scanned:1}});
-    assert.deepEqual(input, {scope:"workspace",q:"fixture",...(reads.length === 1 ? {} : {beforeId:cursor})});
+    assert.deepEqual(input, {scope:"workspace",q:"fixture",...(input.beforeId ? {beforeId:cursor} : {})});
     return route.fulfill({json:{workspaceId:board.workspace.id,scope:"workspace",matches:input.beforeId
       ? [{id,kind:"team",subjectId,subjectName:"Discovery team",role:"user",createdAt:"2035-01-01T00:00:00Z",snippet:"Search fixture found"}] : [],
       scanned:input.beforeId ? 1 : 64,next:input.beforeId ? null : cursor}});
@@ -73,16 +82,58 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   assert.equal(await source.inputValue(),"current");
   await source.selectOption("workspace");
   const field = page.getByRole("textbox",{name:"Search workspace messages"});
-  await field.fill("fixture"); await field.press("Enter");
-  await page.getByText("0 matches in 64 messages on this page.",{exact:true}).waitFor();
-  await page.getByRole("button",{name:"Search older workspace messages"}).click();
-  await page.getByRole("button",{name:/Team: Discovery team/}).click();
-  await page.getByRole("region",{name:"Workspace search result"}).getByText("A team record outside the selected seat.",{exact:true}).waitFor();
+  const hit = page.getByRole("button",{name:/Team: Discovery team/});
+  const messagePreview = page.getByRole("region",{name:"Workspace search result"});
+  async function findMessage() {
+    await field.fill("fixture"); await field.press("Enter");
+    await page.getByText("0 matches in 64 messages on this page.",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Search older workspace messages"}).click();
+    await hit.waitFor();
+  }
+  await findMessage();
+  await hit.focus(); await hit.press("Enter");
+  await messagePreview.getByText("A team record outside the selected seat.",{exact:true}).waitFor();
+  await messagePreview.locator("h3:focus").waitFor();
+  const portion = messagePreview.getByRole("button",{name:"Read next portion"});
+  await portion.focus(); await portion.press("Enter");
+  await messagePreview.getByText("The next saved message portion.",{exact:true}).waitFor();
+  const heading = messagePreview.locator("h3:focus");
+  await heading.waitFor(); await heading.press("Escape");
+  assert.equal(await messagePreview.count(),0);
+  assert.ok(await hit.evaluate(el=>el===document.activeElement));
+
+  previewMode = "delay";
+  await hit.press("Enter"); await previewPending;
+  assert.ok(await hit.evaluate(el=>el===document.activeElement));
+  assert.equal(await hit.getAttribute("aria-disabled"),"true");
+  await field.focus(); releasePreview();
+  await messagePreview.getByText("A team record outside the selected seat.",{exact:true}).waitFor();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.ok(await field.evaluate(el=>el===document.activeElement));
+  await messagePreview.getByRole("button",{name:"Close message"}).click();
+  assert.ok(await hit.evaluate(el=>el===document.activeElement));
+
+  previewMode = "missing";
+  await hit.press("Enter");
+  await page.getByText("The saved record is no longer available.",{exact:true}).waitFor();
+  assert.equal(await messagePreview.count(),0);
+  assert.equal(await hit.count(),0);
+  assert.ok(await field.evaluate(el=>el===document.activeElement));
+
+  // Even a previously observed hit needs its fresh read to be authorised.
+  previewMode = "refuse";
+  await findMessage();
+  await hit.focus(); await hit.press("Enter");
+  await page.getByText("Workspace history could not be read. Refresh or try again.",{exact:true}).waitFor();
+  assert.equal(await messagePreview.count(),0);
+  assert.equal(await hit.count(),0);
+  assert.ok(await field.evaluate(el=>el===document.activeElement));
+
   await field.fill("stale"); await field.press("Enter");
   await page.getByText("Workspace history could not be read. Refresh or try again.",{exact:true}).waitFor();
   assert.equal(await page.getByText("Foreign context").count(),0);
   assert.equal(await page.getByRole("region",{name:"Workspace search result"}).count(),0);
-  assert.equal(reads.length,4);
+  assert.equal(reads.length,10);
   await source.selectOption("memories");
   assert.equal(await field.count(),0);
   assert.equal(memoryReads.length,0);
@@ -146,9 +197,14 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   await history.click();
   assert.equal(await source.inputValue(),"current");
   assert.equal(await memoryField.count(),0);
-  assert.equal(reads.length,4);
+  assert.equal(reads.length,10);
   assert.equal(memoryReads.length,5);
   assert.equal(runReads.length,6);
+
+  const latest = {scope:"workspace",q:"fixture"};
+  const older = {...latest,beforeId:cursor};
+  const record = {kind:"team",subjectId,recordId:id,offset:"0"};
+  assert.deepEqual(reads,[latest,older,record,{...record,offset:"8192"},record,record,latest,older,record,{scope:"workspace",q:"stale"}]);
 
   // The search module itself fits a narrow viewport with a native selector.
   await page.setViewportSize({width:320,height:740});
