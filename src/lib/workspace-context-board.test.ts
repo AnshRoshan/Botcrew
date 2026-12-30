@@ -6,7 +6,7 @@ import { WORKSPACE_CONTEXT_HEADER } from "./workspace-context.ts";
 
 const A = "50000000-0000-4000-8000-000000000001";
 const B = "50000000-0000-4000-8000-000000000002";
-const f = { actor: null as { workspaceId: string; role: string } | null, demo: B, queries: 0, dispatches: 0, cookieReads: 0, boardActor: null as unknown, afterCallbacks: [] as (() => Promise<void>)[], ticks: [] as string[] };
+const f = { actor: null as { workspaceId: string; role: string } | null, demo: B, queries: 0, dispatches: 0, cookieReads: 0, boardActor: null as unknown, afterCallbacks: [] as (() => Promise<void>)[], ticks: [] as string[], boardFailure: null as unknown, tickFailure: null as unknown };
 Object.assign(globalThis, { __arovaContextBoardFixture: f });
 const stub = (source: string) => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const nextServerUrl = pathToFileURL(createRequire(import.meta.url).resolve("next/server.js")).href;
@@ -17,8 +17,8 @@ const hooks = registerHooks({
     if (specifier === "@/lib/auth-sessions") return { url: stub("export const readActor=async()=>globalThis.__arovaContextBoardFixture.actor;"), shortCircuit: true };
     if (specifier === "@/lib/audit") return { url: stub("export const audit=async()=>{throw Error('unexpected fixture audit')};"), shortCircuit: true };
     if (specifier === "@/lib/auth-providers") return { url: stub("export const signInChoices=()=>[];"), shortCircuit: true };
-    if (specifier === "@/lib/routine-runner") return { url: stub("export const tickWorkspaceOnLoad=async(id)=>{globalThis.__arovaContextBoardFixture.ticks.push(id);return true};"), shortCircuit: true };
-    if (specifier === "@/lib/board-payload") return { url: stub("export const board=async(id,actor)=>{globalThis.__arovaContextBoardFixture.boardActor=actor;return {workspace:{id}};};"), shortCircuit: true };
+    if (specifier === "@/lib/routine-runner") return { url: stub("export const tickWorkspaceOnLoad=async(id)=>{const f=globalThis.__arovaContextBoardFixture;f.ticks.push(id);if(f.tickFailure!==null)throw f.tickFailure;return true};"), shortCircuit: true };
+    if (specifier === "@/lib/board-payload") return { url: stub("export const board=async(id,actor)=>{const f=globalThis.__arovaContextBoardFixture;f.boardActor=actor;if(f.boardFailure!==null)throw f.boardFailure;return {workspace:{id}};};"), shortCircuit: true };
     if (specifier === "@/lib/board-core") return { url: stub('export const cookieName="arova_workspace";'), shortCircuit: true };
     if (specifier === "@/lib/board-actions") return { url: stub("export const dispatchAction=async()=>{globalThis.__arovaContextBoardFixture.dispatches++;return {result:{}};};"), shortCircuit: true };
     if (specifier === "next/server") return { url: stub(`export { NextRequest, NextResponse } from ${JSON.stringify(nextServerUrl)}; export const after=fn=>globalThis.__arovaContextBoardFixture.afterCallbacks.push(fn);`), shortCircuit: true };
@@ -27,7 +27,7 @@ const hooks = registerHooks({
   },
 });
 
-test("actual board writes verify workspace context; authorized reads alone register the scheduling fallback", async () => {
+test("actual board writes verify workspace context; authorized reads alone register the scheduling fallback", async t => {
   const prior = process.env.REQUIRE_SIGNIN;
   try {
     const { NextRequest } = await import("next/server");
@@ -94,6 +94,36 @@ test("actual board writes verify workspace context; authorized reads alone regis
     assert.ok(callback);
     await callback();
     assert.deepEqual(f.ticks,[A]);
+
+    await t.test("board load and deferred tick failures log only fixed operation labels", async t => {
+      const logs: unknown[][] = [];
+      t.mock.method(console, "error", (...args: unknown[]) => { logs.push(args); });
+      const before = f.afterCallbacks.length;
+      try {
+        f.boardFailure = new Error("synthetic private board row");
+        const response = await GET();
+        assert.equal(response.status, 500);
+        assert.deepEqual(await response.json(), { error: "Could not load your workspace." });
+        assert.equal(f.afterCallbacks.length, before + 1);
+        assert.deepEqual(logs, [["Board load failed"]]);
+
+        f.boardFailure = null;
+        f.tickFailure = new Error("synthetic private scheduler input");
+        const read = await GET();
+        assert.equal(read.status, 200);
+        assert.deepEqual(await read.json(), { workspace: { id: A } });
+        assert.equal(f.afterCallbacks.length, before + 2);
+        const tick = f.afterCallbacks.at(-1);
+        assert.ok(tick);
+        await tick();
+        assert.deepEqual(f.ticks, [A, A]);
+        assert.deepEqual(logs, [["Board load failed"], ["Scheduler tick failed"]]);
+      } finally {
+        f.boardFailure = null;
+        f.tickFailure = null;
+      }
+    });
+
   } finally {
     if (prior===undefined) delete process.env.REQUIRE_SIGNIN; else process.env.REQUIRE_SIGNIN=prior;
     hooks.deregister();

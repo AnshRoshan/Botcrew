@@ -65,13 +65,15 @@ export async function GET() {
     // after() runs once the response is flushed: the page load is not held hostage by a model call,
     // and the work is not dropped the way a floating promise is when the request ends.
     after(async () => {
-      try { await tickWorkspaceOnLoad(workspace.id); } catch (error) { console.error("Scheduler tick failed", error instanceof Error ? error.message : "unknown error"); }
+      // Exceptions can contain database or provider content. The operational
+      // log identifies the failed stage without copying exception details.
+      try { await tickWorkspaceOnLoad(workspace.id); } catch { console.error("Scheduler tick failed"); }
     });
     const response = NextResponse.json(await board(workspace.id, actorProbe), { headers: { "Cache-Control": "private, no-store" } });
     if (isNew) response.cookies.set(cookieName, workspace.id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 365, path: "/" });
     return response;
-  } catch (error) {
-    console.error("Board load failed", error instanceof Error ? error.message : "unknown error");
+  } catch {
+    console.error("Board load failed");
     return NextResponse.json({ error: "Could not load your workspace." }, { status: 500 });
   }
 }
