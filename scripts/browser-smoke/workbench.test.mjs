@@ -62,7 +62,7 @@ async function startBuiltWorkbench(t) {
   assert.fail(`Built Workbench did not start: ${log}`);
 }
 
-async function openFixture(t, browser, appPort, width, { board = boardFixture(), signIn = false, onAction, attachment, touch = false } = {}) {
+async function openFixture(t, browser, appPort, width, { board = boardFixture(), signIn = false, onAction, attachment, touch = false, height = 850 } = {}) {
   const requests = [];
   const unexpected = [];
   const runtimeErrors = [];
@@ -116,7 +116,7 @@ async function openFixture(t, browser, appPort, width, { board = boardFixture(),
   const port = await listen(provider);
   t.after(() => close(provider));
   const url = `http://${originHost}:${port}/`;
-  const context = await browser.newContext({ viewport: { width, height: 850 }, timezoneId: "UTC", serviceWorkers: "block", hasTouch: touch });
+  const context = await browser.newContext({ viewport: { width, height }, timezoneId: "UTC", serviceWorkers: "block", hasTouch: touch });
   t.after(async () => {
     try { await context.close(); }
     finally {
@@ -1111,6 +1111,65 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await noOverflow(page);
     assert.equal(await restored.inputValue(), wrapping);
     assert.deepEqual(requests, [], "editing, sizing, and switching drafts never sends a turn");
+  });
+
+  await t.test("short 320×480 Workbench keeps the dock and a multiline composer operable", async t => {
+    const board = boardFixture({ twoSeats: true });
+    const attachment = { id: "short-screen-file", name: "fixture.txt", mime: "text/plain", size: 7 };
+    const { page, url, requests } = await openFixture(t, browser, appPort, 320, { board, attachment, touch: true, height: 480 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(url);
+    const field = await activateSeat(page, "Desk");
+    const form = page.getByRole("form", { name: "Message composer" });
+    const attach = form.getByRole("button", { name: "Attach files", exact: true });
+    const send = form.getByRole("button", { name: "Send message", exact: true });
+    const nav = page.getByRole("navigation", { name: "Sections" });
+    const toggle = nav.getByRole("button", { name: "Toggle section panel", exact: true });
+    const dockControls = nav.locator(".rail-items button, .rail-foot button");
+    const draft = "Fixture draft for Desk only.\nSecond line.\nThird line.\nKeep this unsent.";
+    const hit = async (locator, label) => {
+      const result = await locator.evaluate(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return {
+          fits: width > 0 && height > 0 && x >= -1 && y >= -1 &&
+            x + width <= innerWidth + 1 && y + height <= innerHeight + 1,
+          hits: el.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+        };
+      });
+      assert.ok(result.fits && result.hits, `${label} fits the short viewport and receives pointer input`);
+    };
+
+    await page.locator("#composer-files-input").setInputFiles({ name: attachment.name, mimeType: attachment.mime, buffer: Buffer.from("fixture") });
+    const queue = form.getByRole("group", { name: "Queued attachments" });
+    await shown(queue.getByText(attachment.name, { exact: false }));
+    await field.fill(draft);
+    await hit(field, "Multiline writing field");
+    await hit(attach, "Attach");
+    await hit(send, "Send");
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await focused(page, attach);
+    await send.focus();
+    await focused(page, send);
+    assert.ok(await send.isEnabled());
+
+    await hit(toggle, "Panel toggle");
+    await toggle.press("Enter");
+    await shown(page.locator("#section-panel.open"));
+    assert.equal(await dockControls.count(), 10);
+    for (const button of await dockControls.all()) await hit(button, await button.getAttribute("aria-label"));
+    await page.keyboard.press("Escape");
+    await focused(page, toggle);
+    assert.equal(await field.inputValue(), draft, "opening and closing the drawer preserves the draft");
+    await hit(send, "Send after closing the drawer");
+    await noOverflow(page);
+
+    assert.equal(await (await activateSeat(page, "Studio")).inputValue(), "", "the other conversation does not inherit the draft");
+    assert.equal(await form.getByRole("group", { name: "Queued attachments" }).count(), 0);
+    assert.equal(await (await activateSeat(page, "Desk")).inputValue(), draft);
+    await shown(queue.getByText(attachment.name, { exact: false }));
+    await noOverflow(page);
+    assert.deepEqual(requests, [], "navigation and composing did not send a turn or mutate the board");
   });
 
   await t.test("direct Send/Stop retains a partial, isolates drafts and never sends a removed attachment", async t => {
