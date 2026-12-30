@@ -471,6 +471,8 @@ export type CompletionRequest = {
   stream: boolean;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Actual UTF-8 body bytes for the latest completion POST attempt, not token usage. */
+  onPayloadBytes?: (bytes: number) => void;
   /** For durable routines: recheck exact ownership before each outgoing request. No retry
    * after a transport error or a transient response with an uncertain external outcome. */
   admitTransport?: (kind: "catalog" | "completion") => Promise<boolean>;
@@ -483,7 +485,7 @@ export type CompletionRequest = {
  * Bounded retries for the transient class only (429/5xx/network/timeout). A stream that
  * already started yielding text is never retried: replaying it would duplicate output.
  */
-export async function requestCompletion({ profile, messages, maxTokens = 800, stream, timeoutMs = 45000, fetchImpl, tools, signal, admitTransport, admitAttempt }: CompletionRequest): Promise<Response> {
+export async function requestCompletion({ profile, messages, maxTokens = 800, stream, timeoutMs = 45000, fetchImpl, tools, signal, admitTransport, admitAttempt, onPayloadBytes }: CompletionRequest): Promise<Response> {
   const doFetch = fetchImpl ?? fetch;
   // The configured model is only a guess when the owner pointed a vendor at a different gateway.
   // Proving it against the gateway's own catalogue costs one cached request and prevents a 404 on
@@ -521,6 +523,7 @@ export async function requestCompletion({ profile, messages, maxTokens = 800, st
     // Keep the routine ownership fence last. An interrupted reservation is not refunded.
     if (admitTransport && !await admitTransport("completion")) throw new Error("This routine no longer owns its model request.");
     stopSignal.throwIfAborted();
+    onPayloadBytes?.(new TextEncoder().encode(body).byteLength);
     try {
       response = await doFetch(endpoint, {
         method: "POST",

@@ -1,3 +1,4 @@
+import { planDirectText } from "@/lib/direct-chat-context";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agents, approvals, delegations, messages } from "@/db/schema";
@@ -25,7 +26,7 @@ import { receiveUnaryHandoff } from "@/lib/handoff-reply";
 import { attemptConsultation, consultationFailureMessages, consultationNotice, UNANSWERED_CONSULTATION_REQUEST, withConsultationFailure, type ConsultFailure } from "@/lib/consultation";
 import { realApprovalDecisionHistory } from "@/lib/approval-query";
 import { board } from "@/lib/board-payload";
-import { chatMessages, failureReply, maxDelegations, MEMORY_SYSTEM, notifyChannels, peersOf, quotaReply, readAttachments, recentTurns, recallMemories, requestTimeoutMs, requireBudget, savedSkillsBlock, vaultAuthorization, vaultBinding, QuotaExceeded, streamTimeoutMs, type ChatAgent, type Peer, type Reply, type Turn } from "@/lib/board-core";
+import { chatMessages, failureReply, maxDelegations, MEMORY_SYSTEM, notifyChannels, peersOf, quotaReply, readAttachments, recentDirectHistory, recallMemories, requestTimeoutMs, requireBudget, savedSkillsBlock, vaultAuthorization, vaultBinding, QuotaExceeded, streamTimeoutMs, type ChatAgent, type Peer, type Reply, type Turn } from "@/lib/board-core";
 
 const LOCAL_REPLY: Reply = { content: "I can help organize this workspace, but live AI chat needs a configured model provider on the server. You can create agents and routines here now. I have not accessed any external tools or websites.", kind: "message", metadata: { provider: "local" } };
 
@@ -106,7 +107,7 @@ Names already in use, avoid them: ${takenNames.join(", ") || "none"}` }], maxTok
  * The decision that both reply paths share: propose a routine, stay honest in local mode,
  * respect the daily budget, or hand back the payload for a real vendor call.
  */
-export async function planReply(workspaceId: string, agent: ChatAgent, history: Turn[]) {
+export async function planReply(workspaceId: string, agent: ChatAgent, history: Turn[], earlierRowsNotLoaded: boolean | null = null) {
   const last = history[history.length - 1];
   const prompt = last?.role === "user" ? last.content : "";
   // An organisation is checked before a flat team: the hierarchy is the part that would be lost.
@@ -161,7 +162,14 @@ export async function planReply(workspaceId: string, agent: ChatAgent, history: 
   const attachmentNote = att.refused.length ? `\n\n(Some attachments were not used: ${att.refused.join("; ")}.)` : "";
   const askedNow = history[history.length - 1]?.content ?? "";
   const askedWithFiles = askedNow + att.textSuffix + attachmentNote;
-  const chat = chatMessages(agent, history.map((m, i) => i === history.length - 1 && m.role === "user" ? { ...m, content: askedWithFiles } : m), profile, consultPeers, undefined, memory.block || undefined, caps.toolLoop, await savedSkillsBlock(workspaceId, agent), att.images);
+  const enriched = history.map((m, i) => i === history.length - 1 && m.role === "user" ? { ...m, content: askedWithFiles } : m);
+  const chat = chatMessages(agent, enriched, profile, consultPeers, undefined, memory.block || undefined, caps.toolLoop, await savedSkillsBlock(workspaceId, agent), att.images);
+  // Consults, handoffs, multimodal messages and tool loops retain their existing paths.
+  const instructions = chat[0]?.content;
+  const directContext = !caps.toolLoop && !att.images.length && last?.role === "user" && typeof instructions === "string"
+    ? () => planDirectText({ instructions, memory: memory.block || undefined, history: enriched,
+      window: profile.maxContextTokens, outputReserve: tokenBudgetFor(caps), earlierRowsNotLoaded })
+    : null;
   // The tool loop is opt-in and read-only. Search is offered only when the operator configured a
   // provider and this seat already holds web_fetch; the model never gets a shell from this path.
   const searchProfile = loadSearchProfile();
@@ -177,7 +185,7 @@ export async function planReply(workspaceId: string, agent: ChatAgent, history: 
     ? await discoverMcpReadTools(workspaceId, agent, modelSessions)
     : new Map<string, McpToolBinding>();
   const tools = toolDefinitions(toolIds, searchProfile.configured, [...mcpTools.values()]);
-  return { kind: "model" as const, profile, chat, caps, ceiling, allowed, consultPeers, handoffPeers, memory: memory.provenance, inputTokens: estimateTokens(chat.map(m => m.content ?? "").join("")), toolLoop: caps.toolLoop, toolIds, tools, searchProfile, mcpTools, modelSessions };
+  return { kind: "model" as const, profile, chat, directContext, caps, ceiling, allowed, consultPeers, handoffPeers, memory: memory.provenance, inputTokens: estimateTokens(chat.map(m => m.content ?? "").join("")), toolLoop: caps.toolLoop, toolIds, tools, searchProfile, mcpTools, modelSessions };
 }
 
 /** Stream a provider reply straight to the client, returning the text and why it ended. */
@@ -463,9 +471,14 @@ async function maybeProposeMemories(workspaceId: string, agent: ChatAgent, asked
   }
 }
 
+function contextRefusal(profile: ProviderProfile, refused: Extract<ReturnType<typeof planDirectText>, {ok: false}>): Reply {
+  return { content: refused.reason + " The direct reply was not sent to the provider.", kind: "provider_error",
+    metadata: { provider: profile.name, model: profile.model, directContext: refused.coverage } };
+}
+
 /** Unary reply: used when a client asks for a plain JSON response (stream === false). */
-export async function buildReply(workspaceId: string, agent: ChatAgent, history: Turn[]): Promise<Reply> {
-  const plan = await planReply(workspaceId, agent, history);
+export async function buildReply(workspaceId: string, agent: ChatAgent, history: Turn[], earlierRowsNotLoaded: boolean | null = null): Promise<Reply> {
+  const plan = await planReply(workspaceId, agent, history, earlierRowsNotLoaded);
   if (plan.kind === "reply") return plan.reply;
   let consultFailure: ConsultFailure | null = null;
   try {
@@ -531,7 +544,11 @@ export async function buildReply(workspaceId: string, agent: ChatAgent, history:
       return withConsultationFailure({ content: result.content, kind: "message", metadata: toolLoopMetadata(result, plan.profile, hop, plan.memory) }, consultFailure);
     }
     await requireBudget(workspaceId, plan.profile);
-    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile: plan.profile, messages: chat, maxTokens: tokenBudgetFor(plan.caps), stream: false, timeoutMs: requestTimeoutMs() });
+    const direct = !hop && !consultFailure ? plan.directContext?.() : null;
+    if (direct && !direct.ok) return contextRefusal(plan.profile, direct);
+    if (direct?.ok) chat = direct.messages;
+    const response = await requestCompletion({ admitAttempt: admissionFor(workspaceId), profile: plan.profile, messages: chat, maxTokens: tokenBudgetFor(plan.caps), stream: false, timeoutMs: requestTimeoutMs(),
+      onPayloadBytes: direct ? bytes => { direct.coverage.lastRequestBodyBytes = bytes; } : undefined });
     const replyBody = await response.json();
     const rawContent = completionText(replyBody);
     const counted = usageFromJson(replyBody);
@@ -541,7 +558,7 @@ export async function buildReply(workspaceId: string, agent: ChatAgent, history:
       return withConsultationFailure({ content: UNANSWERED_CONSULTATION_REQUEST, kind: "provider_error", metadata: { provider: plan.profile.name, model: plan.profile.model } }, consultFailure);
     }
     const content = stripped.text || (stripped.consult ? `I asked ${stripped.consult.agent}: ${stripped.consult.question}` : rawContent);
-    return withConsultationFailure({ content, kind: "message", metadata: { provider: plan.profile.name, model: plan.profile.model, ...(hop ? { consulted: [{ name: hop.peer.name, question: hop.question }] } : {}), ...(plan.memory.count ? { memory: plan.memory } : {}) } }, consultFailure);
+    return withConsultationFailure({ content, kind: "message", metadata: { provider: plan.profile.name, model: plan.profile.model, ...(direct ? { directContext: direct.coverage } : {}), ...(hop ? { consulted: [{ name: hop.peer.name, question: hop.question }] } : {}), ...(plan.memory.count ? { memory: plan.memory } : {}) } }, consultFailure);
   } catch (error) {
     if (error instanceof QuotaExceeded) return withConsultationFailure(quotaReply(error.profile), consultFailure);
     return withConsultationFailure(failureReply(plan.profile, error), consultFailure);
@@ -577,8 +594,8 @@ export function streamReply(workspaceId: string, agent: ChatAgent, agentId: stri
         let profile: ProviderProfile | null = null;
         let consultFailure: ConsultFailure | null = null;
         try {
-          const history = await recentTurns(workspaceId, agentId);
-          const plan = await planReply(workspaceId, agent, history);
+          const { history, earlierRowsNotLoaded } = await recentDirectHistory(workspaceId, agentId);
+          const plan = await planReply(workspaceId, agent, history, earlierRowsNotLoaded);
           if (plan.kind === "reply") {
             await db.insert(messages).values({ workspaceId, agentId, role: "assistant", ...plan.reply });
             send({ type: "reply", reply: plan.reply });
@@ -685,7 +702,7 @@ export function streamReply(workspaceId: string, agent: ChatAgent, agentId: stri
             else consultFailure = consultation.failure;
           }
 
-          const finalMessages = hop ? integrateMessages(plan.chat, hop.peer, hop.question, hop.answer) : consultationFailureMessages(plan.chat, consultFailure);
+          let finalMessages = hop ? integrateMessages(plan.chat, hop.peer, hop.question, hop.answer) : consultationFailureMessages(plan.chat, consultFailure);
           if (plan.toolLoop && plan.tools.length) {
             try {
               const result = await runAgentToolLoop(workspaceId, agent, plan, finalMessages, send, { signal: stop.signal, shouldStop: () => closed });
@@ -717,12 +734,17 @@ export function streamReply(workspaceId: string, agent: ChatAgent, agentId: stri
             await persist(quotaReply(profile), profile.name, null, false);
             return;
           }
+          if (closed) { await audit(workspaceId, agent.id, "chat.stopped", "Stopped before the direct reply was sent."); return; }
+          const direct = !hop && !consultFailure ? plan.directContext?.() : null;
+          if (direct && !direct.ok) { await persist(contextRefusal(profile, direct), profile.name, null, false); return; }
+          if (direct?.ok) finalMessages = direct.messages;
           let noticeStreamed = false;
-          const replyMetadata = { provider: profile.name, model: profile.model, ...(hop ? { consulted: [{ name: hop.peer.name, question: hop.question }] } : {}), ...(plan.memory.count ? { memory: plan.memory } : {}) };
+          const replyMetadata = { provider: profile.name, model: profile.model, ...(direct ? { directContext: direct.coverage } : {}), ...(hop ? { consulted: [{ name: hop.peer.name, question: hop.question }] } : {}), ...(plan.memory.count ? { memory: plan.memory } : {}) };
           const received = await receiveChatCompletion({
             request: () => requestCompletion({ admitAttempt: admissionFor(workspaceId),
               profile: plan.profile,
               messages: finalMessages,
+              onPayloadBytes: direct ? bytes => { direct.coverage.lastRequestBodyBytes = bytes; } : undefined,
               maxTokens: tokenBudgetFor(plan.caps),
               stream: true,
               timeoutMs: streamTimeoutMs(),
