@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { TOOL_REGISTRY, mcpSummary, resolveTools, tokenBudgetFor, type Capabilities as ToolCaps } from "@/lib/tools";
 import { skillExport } from "@/lib/saved-skills";
+import { WorkspaceOpening } from "./WorkspaceOpening";
 import { SkillHistoryPanel } from "./SkillHistoryPanel";
 import { SkillReferencePanel } from "./SkillReferencePanel";
 import { SkillImportForm } from "./SkillImportForm";
@@ -1273,7 +1274,7 @@ export default function Workbench() {
     }));
   })();
 
-  if (loading) return <div style={{ display: "grid", placeItems: "center", height: "100dvh" }}><span className="mark"><Sparkles size={15} /></span><p style={{ color: "var(--ink-2)", fontSize: 13, marginTop: 12 }}>Opening your workspace…</p></div>;
+  if (loading) return <WorkspaceOpening />;
   if (!data && signInProviders !== null) return <main className="blank" style={{ margin: "clamp(16px, 6vw, 64px) auto", maxWidth: 480 }} aria-labelledby="signin-heading">
     <h1 id="signin-heading">Sign in to Botcrew</h1>
     {authNotice && <p role="alert">{authNotice}</p>}
@@ -1281,7 +1282,7 @@ export default function Workbench() {
     {signInProviders.length > 0 && <div className="blank-actions">{signInProviders.map(p => <a key={p.name} className="primary" href={`/api/auth/start?provider=${encodeURIComponent(p.name)}`}>Sign in with {p.label}</a>)}</div>}
     {!signInProviders.length && <button className="ghost" onClick={() => { setLoading(true); void load(); }}>Check again</button>}
   </main>;
-  if (!data) return <div className="blank" style={{ margin: 40 }}><h3>Botcrew could not open</h3><p>{toast ?? "The workspace did not load."}</p><button className="primary" onClick={load}>Try again</button></div>;
+  if (!data) return <main className="blank" style={{ margin: "clamp(16px, 6vw, 40px)" }} aria-labelledby="workspace-unavailable"><h1 id="workspace-unavailable">Botcrew could not open</h1><p role="alert">{toast ?? "The workspace did not load."}</p><button className="primary" onClick={() => { setLoading(true); void load(); }}>Try again</button></main>;
 
   // The selected dialog is a snapshot; a fresh, matching board row is required for an eval claim.
   const selectedRunForEvidence = dialog && typeof dialog === "object"
