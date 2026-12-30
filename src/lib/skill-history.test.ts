@@ -21,9 +21,9 @@ test("metadata is seek-paged, field-allowlisted, private and never selects text"
   const body = await res.json(); assert.equal(body.revisions.length,10); assert.equal(body.nextBefore,51); assert.deepEqual(Object.keys(body.revisions[0]).sort(),["createdAt","version"]);
   assert.deepEqual(calls,["auth",["list",workspace,skill,61]]);
 });
-test("pair retains requested order and only inert instruction text; exactly bounded UTF-8 is allowed", async () => {
+test("pair retains requested order and inert instruction text; exactly bounded UTF-8 is allowed", async () => {
   const { get, reader, calls } = fixture();
-  assert.deepEqual((await (await get("&left=4&right=12")).json()).comparison, [{version:4, instructions:"plain <b>4"},{version:12,instructions:"plain <b>12"}]);
+  assert.deepEqual((await (await get("&left=4&right=12")).json()).comparison, [{version:4, instructions:"plain <b>4", declaredGrants:null, referenceDocuments:null},{version:12,instructions:"plain <b>12",declaredGrants:null,referenceDocuments:null}]);
   assert.deepEqual(calls, ["auth",["pair",workspace,skill,[4,12]]]);
   reader.compare = async () => [{version:1,instructions:"é".repeat(MAX_COMPARE_BYTES / 2)}, {version:2,instructions:"second"}];
   assert.equal((await get("&left=2&right=1")).status,200);
@@ -51,4 +51,30 @@ test("too-large, missing or failed reads never leak either text or database erro
 test("empty or final page has no continuation and does not leak skill existence across workspaces",async()=>{
   const {get,reader}=fixture(); reader.list=async()=>[]; assert.deepEqual(await (await get()).json(),{skillId:skill,revisions:[],nextBefore:null});
   reader.list=async()=>[{version:1,createdAt:"2026-12-01T00:00:00.000Z"}]; assert.equal((await (await get()).json()).nextBefore,null);
+});
+
+test("recognized declarations and safe reference names/lengths only; unknown labels and bodies are not echoed", async () => {
+  const { get, reader } = fixture();
+  reader.compare = async () => [
+    {version:1, instructions:"one", grantLabels:["web_fetch", "calc", "calc", "secret-fixture-value", null, { nested: "hidden" }],
+      referenceMetadata:[{name:"guide.md", bytes:5},{name:"A.txt",bytes:2048}], notes:"hidden"},
+    {version:2, instructions:"two", grantLabels:["browser"], referenceMetadata:[]},
+  ];
+  const res = await get("&left=2&right=1");
+  assert.deepEqual(await res.json(), {skillId:skill,comparison:[
+    {version:2, instructions:"two", declaredGrants:{labels:["browser"],omitted:0}, referenceDocuments:[]},
+    {version:1, instructions:"one", declaredGrants:{labels:["calc","web_fetch"],omitted:3}, referenceDocuments:[{name:"A.txt",bytes:2048},{name:"guide.md",bytes:5}]},
+  ]});
+});
+test("malformed metadata stays unavailable without breaking instruction comparison", async () => {
+  const { get, reader } = fixture(), q="&left=1&right=2";
+  for (const metadata of [[], /* empty is valid */ [{name:"../secret.md",bytes:1}], [{name:"a.md",bytes:2049}], [{name:"a.md",bytes:1,text:"private-body"}], [{name:"a.md",bytes:1},{name:"A.md",bytes:1}], Array(5).fill({name:"a.md",bytes:1}), [{name:"CON.txt",bytes:1}]]) {
+    reader.compare = async () => [
+      {version:1,instructions:"one",grantLabels:Array(21).fill("calc"),referenceMetadata:metadata},
+      {version:2,instructions:"two",grantLabels:[],referenceMetadata:null},
+    ];
+    const res=await get(q); assert.equal(res.status,200);
+    const {comparison}=await res.json(); assert.equal(comparison[0].declaredGrants,null); assert.deepEqual(comparison[0].referenceDocuments,metadata.length ? null : []);
+    assert.deepEqual(comparison[1].declaredGrants,{labels:[],omitted:0});
+  }
 });

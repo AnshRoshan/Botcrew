@@ -51,7 +51,7 @@ export function SkillHistoryPanel({ skill, workspace }: Props) {
   if (!open) return <button type="button" onClick={() => load({})}>View revision history</button>;
   return <section aria-label="Skill revision history" className="skill-history">
     <strong>Revision history</strong> <button type="button" onClick={close}>Close history</button>
-    <p>Choose two stored versions to compare their instructions. This does not change the skill.</p>
+    <p>Choose two stored versions to compare instructions, declared tool labels and reference document metadata. This does not change the skill.</p>
     <ul>{revisions.map(r => <li key={r.version}>v{r.version} · <time dateTime={r.createdAt}>{r.createdAt.slice(0, 10)}</time>{" "}
       <button type="button" disabled={busy} aria-pressed={left === r.version} onClick={() => { setPair(null); setLeft(r.version); }}>Use v{r.version} on left</button>{" "}
       <button type="button" disabled={busy} aria-pressed={right === r.version} onClick={() => { setPair(null); setRight(r.version); }}>Use v{r.version} on right</button>
@@ -60,10 +60,21 @@ export function SkillHistoryPanel({ skill, workspace }: Props) {
     {before !== null && <button type="button" disabled={busy} onClick={() => load({ before: String(before) })}>Older revisions</button>}{" "}
     <button type="button" disabled={busy} onClick={() => load({})}>Newest revisions</button>
     <p>Left: {left ? "v" + left : "not selected"} · Right: {right ? "v" + right : "not selected"}</p>
-    <button type="button" disabled={busy || !left || !right || left === right} onClick={() => load({ left: String(left), right: String(right) })}>Compare instructions</button>
+    <button type="button" disabled={busy || !left || !right || left === right} onClick={() => load({ left: String(left), right: String(right) })}>Compare revisions</button>
     {busy && <span role="status"> Loading…</span>}{error && <p role="alert">{error}</p>}
     {pair && <div className="skill-history-pair">{pair.map(r => <div key={r.version}>
       <strong>Instructions · v{r.version}</strong><pre>{r.instructions}</pre>
+      <strong>Declared tool labels</strong>
+      {r.declaredGrants ? <>
+        <p>{r.declaredGrants.labels.join(", ") || "None of the recognized labels."}</p>
+        {r.declaredGrants.omitted > 0 && <p>{r.declaredGrants.omitted} unrecognized {r.declaredGrants.omitted === 1 ? "entry" : "entries"} omitted.</p>}
+      </> : <p>Declared labels unavailable.</p>}
+      <p>These are stored declarations, not effective access or enabled tools.</p>
+      <strong>Reference documents</strong>
+      {r.referenceDocuments ? (r.referenceDocuments.length ?
+        <ul>{r.referenceDocuments.map(f => <li key={f.name}>{f.name} · {f.bytes} bytes</li>)}</ul> :
+        <p>No reference documents.</p>) : <p>Reference metadata unavailable.</p>}
+      <p>Names and sizes only; matching metadata does not establish matching contents.</p>
     </div>)}</div>}
   </section>;
 }
