@@ -1,3 +1,8 @@
+.setup { min-width: 0; }
+.heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.heading h2 { margin: 0; }
+.count { color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.setup > p { max-width: 68ch; }
 .profiles { list-style: none; padding: 0; margin: 0 0 8px; }
 .profiles li { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 16px; padding: 9px 0; font-size: 13px; }
 .profiles li + li { border-top: 1px solid var(--rule); }
@@ -13,3 +18,7 @@
 .steps { padding-inline-start: 1.4em; margin: 0; }
 .steps li { padding-inline-start: 3px; margin-block-end: 7px; overflow-wrap: anywhere; }
 .steps code { color: var(--ink); font-family: var(--font-mono), monospace; }
+
+.report { border-block-start: 1px solid var(--rule); padding-block-start: 12px; }
+.report p { margin: 0; max-width: 66ch; color: var(--ink-2); font-size: 13px; }
+.report a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }

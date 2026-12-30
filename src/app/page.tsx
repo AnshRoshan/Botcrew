@@ -26,6 +26,7 @@ import { describeHistoricalEvalRun, type EvalSummary } from "@/lib/evals";
 import { suiteCallCeilingWarning, suiteStopEvidence } from "@/lib/suite";
 import { AlwaysOn, type SchedulerInfo } from "./AlwaysOn";
 import { ModelProviderSetup } from "./ModelProviderSetup";
+import { WorkspaceTransfer } from "./WorkspaceTransfer";
 import { AutomationTabs } from "./AutomationTabs";
 import automationStyles from "./AutomationStudio.module.css";
 import { RunHistoryReview } from "./RunHistoryReview";
@@ -2410,27 +2411,28 @@ export default function Workbench() {
       />}
 
       {pane === "settings" && <div className="pane">
-          <div className="pane-head"><div><p>What this workspace is, and exactly what it cannot do.</p></div></div>
+          <div className="pane-head"><div><p>{({ workspace: "Manage this workspace, its records and account access.", models: "Check model configuration and review recorded usage.", registry: "Inspect the seats registered in this workspace.", limits: "Review the limits and safeguards that apply here." })[settingsTab]}</p></div></div>
           <div className="stack">
             <div className={`block ${settingsTab !== "workspace" ? "is-hidden" : ""}`}>
               <h2>Workspace</h2><p>{data.identity.signedIn ? "Settings for your current signed-in workspace." : "Your personal space, identified by a browser cookie."}</p>
               <div className="field"><label htmlFor="ws">Name</label><input disabled={writeBlocked} id="ws" key={data.workspace.name} defaultValue={data.workspace.name} maxLength={60} onBlur={e => { const name = e.target.value.trim(); if (name && name !== data.workspace.name) void act("renameWorkspace", { name }, "Workspace renamed"); }} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} /><span className="hint">{writeBlocked ? "Only an operator or owner can rename this workspace." : "Edit and press Enter or click away to save."}</span></div>
               <div className="field"><label htmlFor="tz">Time zone</label><select disabled={writeBlocked} id="tz" value={data.workspace.timezone} onChange={e => act("updateWorkspace", { timezone: e.target.value }, "Time zone saved")}>{[...new Set([data.workspace.timezone, ...zones])].map(z => <option key={z}>{z}</option>)}</select><span className="hint">Applied when a routine is saved.</span></div>
-              <div className="field"><label>Retention (spec 47)<span className="mono">days: blank inherits deployment default, 0 keeps forever</span></label>
-                <input disabled={writeBlocked} aria-label="Events retention days" type="number" min={0} max={RETENTION_MAX_DAYS} step={1} placeholder="events" value={retentionForm.events} onChange={e => setRetentionForm({ events: e.target.value, usage: retentionForm.usage })} />
-                <input disabled={writeBlocked} aria-label="Usage retention days" type="number" min={0} max={RETENTION_MAX_DAYS} step={1} placeholder="usage" value={retentionForm.usage} onChange={e => setRetentionForm({ events: retentionForm.events, usage: e.target.value })} />
-                <span className="hint">The worker&apos;s sweep reads these first; env is only the fallback. Deletion is irreversible — events and usage only, never messages, runs or memories.</span></div>
+              <div className="field">
+                <label htmlFor="settings-events-days">Events retention days</label>
+                <input disabled={writeBlocked} id="settings-events-days" aria-describedby="settings-retention-hint" type="number" min={0} max={RETENTION_MAX_DAYS} step={1} placeholder="Server default" value={retentionForm.events} onChange={e => setRetentionForm({ events: e.target.value, usage: retentionForm.usage })} />
+                <label htmlFor="settings-usage-days">Usage retention days</label>
+                <input disabled={writeBlocked} id="settings-usage-days" aria-describedby="settings-retention-hint" type="number" min={0} max={RETENTION_MAX_DAYS} step={1} placeholder="Server default" value={retentionForm.usage} onChange={e => setRetentionForm({ events: retentionForm.events, usage: e.target.value })} />
+                <span className="hint" id="settings-retention-hint">Leave a field blank to inherit the server default, or enter 0 to keep records indefinitely. The worker permanently deletes only expired events and usage, not messages, runs or memories.</span></div>
               <button className="ghost" type="button" disabled={writeBlocked || busy} onClick={() => {
                 const parsed = parseRetentionForm(retentionForm);
                 if (!parsed.ok) { setToast(parsed.error); return; }
                 void act("updateRetention", parsed.value, "Retention saved");
               }}>Save retention</button>
               <div className="field"><label>Push notifications (spec 56)</label><span className="push">{pushState === null ? <span className="hint">checking…</span> : !pushState.configured ? <span className="hint mono">unconfigured — set PUSH_VAPID_PUBLIC_KEY/_PRIVATE_KEY</span> : <button className="ghost" type="button" disabled={writeBlocked || busy} onClick={() => void enablePush()}>Enable push on this device</button>}</span></div>
-              <div className="field"><label>Restore from a full export (spec 51)</label>
-                <a className="ghost" href={`/api/export?mode=full&workspace=${encodeURIComponent(data.workspace.id)}`} download>Export full JSON</a>
-                <input type="file" accept="application/json" aria-label="Import file" aria-describedby="restore-availability-hint" disabled={writeBlocked || (busy || !restoreAvailability.available)} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void restoreWorkspaceFile(f); }} />
-                <span className="hint" id="restore-availability-hint">{restoreAvailability.reason} JSON exports contain supported records, not a full backup; message text may be private. No attachment bytes, channels, triggers, vault credentials or sessions are restored. Files must be re-uploaded. Audit-only files are refused. Restore limit: 32 MiB.</span>
-                {restoreNotice && <p className="hint" role="status">{restoreNotice}</p>}</div>
+              {settingsTab === "workspace" && <WorkspaceTransfer
+                key={JSON.stringify([scope, draftGeneration, data.identity.signedIn?.role, restoreAvailability.available])}
+                workspaceId={data.workspace.id} availability={restoreAvailability} disabled={writeBlocked || busy}
+                notice={restoreNotice} onRestore={restoreWorkspaceFile} />}
               <div className="field"><label htmlFor="creator">Creator seat</label><select id="creator" value={data.workspace.creatorAgentId ?? ""} disabled={writeBlocked || busy} onChange={e => act("assignCreator", { agentId: e.target.value || null }, e.target.value ? `${byId(e.target.value)?.name} may now found organisations` : "Creator designation cleared")}>
                 <option value="">None designated · any seat may propose an organisation</option>
                 {data.agents.map(a => <option key={a.id} value={a.id}>{a.name} — {a.role}</option>)}
