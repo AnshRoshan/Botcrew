@@ -63,8 +63,10 @@ for the database's startup healthcheck, including the queue and heartbeat tables
 The web image's healthcheck calls `/api/ready`: this returns 200 only when the current application's
 declared public tables and columns are visible in PostgreSQL. It returns 503 for an incomplete,
 unreachable or slow database, with a short probe deadline and generic boolean response. The older
-`/api/health` connectivity check remains available. Readiness is not a migration tool, full constraint
-or type audit, attachment integrity check, or proof that a model provider or worker is functioning.
+`/api/health` connectivity check remains available: it returns a generic 200/500 boolean using a
+separate, bounded connection probe with the same short coalescing and cache window. It does not
+require the application schema. Readiness is not a migration tool, full constraint or type audit,
+attachment integrity check, or proof that a model provider or worker is functioning.
 
 The queue worker also runs the same bounded schema readiness probe **before** advertising a
 heartbeat, claiming jobs or applying retention policies. It exits with a generic diagnostic if the

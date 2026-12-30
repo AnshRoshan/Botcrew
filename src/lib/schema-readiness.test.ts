@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AROVA_TABLES } from "./db-check.ts";
 import {
-  checkDatabaseSchema, createReadinessProbe, readinessResponse, REQUIRED_SCHEMA_COLUMNS,
+  checkDatabaseConnectivity, checkDatabaseSchema, connectivityResponse, createReadinessProbe, readinessResponse, REQUIRED_SCHEMA_COLUMNS,
 } from "./schema-readiness.ts";
 
 test("schema readiness requirements cover the exact ownership manifest and current columns", () => {
@@ -32,6 +32,38 @@ test("unconfigured, malformed connection string, and already-aborted probes fail
   assert.equal(await checkDatabaseSchema(controller.signal, "postgresql://fixture:%ZZ@127.0.0.1:1/unused"), false);
   controller.abort();
   assert.equal(await checkDatabaseSchema(controller.signal, "postgresql://fixture:dummy@127.0.0.1:1/unused"), false);
+});
+
+test("legacy health keeps its 200/500 contract and returns only a non-cacheable boolean", async () => {
+  for (const connected of [true, false]) {
+    const response = connectivityResponse(connected);
+    assert.equal(response.status, connected ? 200 : 500);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { ok: connected });
+  }
+});
+
+test("legacy connectivity failure is bounded, coalesced and generic", async () => {
+  const controller = new AbortController();
+  assert.equal(await checkDatabaseConnectivity(controller.signal, ""), false);
+  assert.equal(await checkDatabaseConnectivity(controller.signal, "postgresql://fixture:%ZZ@127.0.0.1:1/unused"), false);
+  controller.abort();
+  assert.equal(await checkDatabaseConnectivity(controller.signal, "postgresql://fixture:dummy@127.0.0.1:1/unused"), false);
+
+  let calls = 0;
+  let observed: AbortSignal | undefined;
+  const probe = createReadinessProbe(signal => {
+    calls++;
+    observed = signal;
+    return new Promise(resolve => signal.addEventListener("abort", () => resolve(false), { once: true }));
+  }, 15, 1000);
+  const responses = await Promise.all([probe(), probe()].map(async result => connectivityResponse(await result)));
+  assert.equal(calls, 1);
+  assert.equal(observed?.aborted, true);
+  for (const response of responses) {
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { ok: false });
+  }
 });
 
 test("overlapping probes share one check; a short cache expires and refreshes", async () => {

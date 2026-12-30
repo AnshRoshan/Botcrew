@@ -1,13 +1,11 @@
-import { db } from "@/db";
-import { sql } from "drizzle-orm";
+import { checkDatabaseConnectivity, connectivityResponse, createReadinessProbe } from "@/lib/schema-readiness";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
+const probe = createReadinessProbe(checkDatabaseConnectivity);
+
+/** Connectivity only: bounded and coalesced, even if application requests exhaust the pool. */
 export async function GET() {
-  try {
-    await db.execute(sql`select 1`);
-    return Response.json({ ok: true });
-  } catch {
-    return Response.json({ ok: false }, { status: 500 });
-  }
+  return connectivityResponse(await probe());
 }
