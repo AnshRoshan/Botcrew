@@ -205,10 +205,19 @@ export async function peersOf(workspaceId: string, agent: { id: string; teamId: 
   return hermeticPeers(live, agent.teamId, agent.id).map(p => ({ id: p.id, name: p.name, role: p.role, instructions: p.instructions, provider: p.provider, capabilities: p.capabilities, teamId: p.teamId, managerId: p.managerId }));
 }
 
+function seatHistoryRows(workspaceId: string, agentId: string) {
+  return db.select({ role: messages.role, content: messages.content, kind: messages.kind, attachments: messages.attachments }).from(messages)
+    .where(and(eq(messages.workspaceId, workspaceId), eq(messages.agentId, agentId)));
+}
+
 export async function recentTurns(workspaceId: string, agentId: string): Promise<Turn[]> {
-  const rows = await db.select({ role: messages.role, content: messages.content, kind: messages.kind, attachments: messages.attachments }).from(messages)
-    .where(and(eq(messages.workspaceId, workspaceId), eq(messages.agentId, agentId))).orderBy(desc(messages.createdAt)).limit(64);
-  return rows.reverse();
+  return (await seatHistoryRows(workspaceId, agentId).orderBy(desc(messages.createdAt)).limit(64)).reverse();
+}
+
+/** The one extra row establishes whether earlier rows exist; it is never sent to the provider. */
+export async function recentDirectHistory(workspaceId: string, agentId: string) {
+  const rows = await seatHistoryRows(workspaceId, agentId).orderBy(desc(messages.createdAt), desc(messages.id)).limit(65);
+  return { history: rows.slice(0, 64).reverse(), earlierRowsNotLoaded: rows.length > 64 };
 }
 
 /** The workspace cookie is shared by the board route and the auth callback that claims it. */

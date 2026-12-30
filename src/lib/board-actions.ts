@@ -35,7 +35,7 @@ import { executeRoutine, inFlight } from "@/lib/routine-runner";
 import { ensureAgentVersion } from "@/lib/versions-drizzle";
 import { admissionFor, overQuota, recordUsage } from "@/lib/budget";
 import { mayFoundOrg, mayStaffOrg, resolveLead } from "@/lib/channel";
-import { ownedAgent, postToChannel, ownMemory, quotaReply, recentTurns, streamTimeoutMs, systemPromptFor, vaultAuthorization, recordDelivery, MEMORY_SYSTEM } from "@/lib/board-core";
+import { ownedAgent, postToChannel, ownMemory, quotaReply, recentDirectHistory, streamTimeoutMs, systemPromptFor, vaultAuthorization, recordDelivery, MEMORY_SYSTEM } from "@/lib/board-core";
 import { buildReply, streamReply } from "@/lib/chat-runner";
 import { randomBytes } from "node:crypto";
 import { streamBrief } from "@/lib/brief-runner";
@@ -182,7 +182,8 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
     await db.insert(messages).values({ workspaceId, agentId: agent.id, role: "user", content, ...(validated.length ? { attachments: validated } : {}) });
     await audit(workspaceId, agent.id, "chat.message", "Message exchanged");
     if (body.stream !== false) return { response: streamReply(workspaceId, agent, agent.id, request.signal) };
-    const reply = await buildReply(workspaceId, agent, await recentTurns(workspaceId, agent.id));
+    const { history, earlierRowsNotLoaded } = await recentDirectHistory(workspaceId, agent.id);
+    const reply = await buildReply(workspaceId, agent, history, earlierRowsNotLoaded);
     await db.insert(messages).values({ workspaceId, agentId: agent.id, role: "assistant", ...reply });
     result = { reply };
   } else if (action === "briefOrg") {
@@ -1060,7 +1061,8 @@ export async function dispatchAction({ workspace, actor, body, request }: Action
     }).returning();
     await audit(workspaceId, agent.id, "chat.branch", `a turn was re-asked from ${original.id.slice(0, 8)}`);
     if (body.stream !== false) return { response: streamSeatReply(workspaceId, agent, agent.id, request.signal) };
-    const reply = await buildReply(workspaceId, agent, await recentTurns(workspaceId, agent.id));
+    const { history, earlierRowsNotLoaded } = await recentDirectHistory(workspaceId, agent.id);
+    const reply = await buildReply(workspaceId, agent, history, earlierRowsNotLoaded);
     await db.insert(messages).values({ workspaceId, agentId: agent.id, role: "assistant", ...reply });
     result = { reply, branchedId: branched.id };
   } else if (action === "promoteRunToEval") {
