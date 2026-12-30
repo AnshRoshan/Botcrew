@@ -145,21 +145,24 @@ const noOverflow = async page => {
   assert.ok(dimensions[0] <= dimensions[1], `horizontal page overflow: ${dimensions.join(" > ")}`);
 };
 async function activateSeat(page, name) {
-  const composer = page.getByRole("textbox", { name: `Message ${name}`, exact: true });
-  if (await composer.isVisible()) return composer;
-  const menu = page.getByRole("button", { name: "Open the section menu" });
+  const composer = page.locator("#workspace-main:not([inert])").getByRole("textbox", { name: `Message ${name}`, exact: true });
   const agentRail = page.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: "Agents", exact: true });
-  const card = page.locator(".agent-card").filter({ hasText: name });
-  if (await menu.isVisible()) {
-    if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
-    if (await agentRail.getAttribute("aria-current") !== "page") await agentRail.click();
-    await page.locator("#section-panel").getByRole("button", { name: new RegExp(name) }).first().click();
-  } else if (await card.isVisible()) {
-    await card.click();
-  } else {
-    if (await agentRail.getAttribute("aria-current") !== "page") await agentRail.click();
-    await page.locator("#section-panel").getByRole("button", { name: new RegExp(name) }).first().click();
-  }
+  // A first board read may still be in flight after goto. Wait for the real
+  // workspace before inspecting state: a remembered/history seat can open
+  // directly, with Agents active but its compact drawer closed.
+  await shown(agentRail);
+  if (await composer.isVisible()) return composer;
+
+  const bench = page.locator('#section-panel[aria-label="The bench panel"]:not([inert])');
+  // The rail opens an inactive destination or a collapsed active panel.
+  // Inspect the actual interactive panel instead of inferring it from viewport
+  // or assuming an active section always has its drawer open.
+  if (!(await bench.isVisible())) await agentRail.click();
+  await shown(bench);
+  assert.equal(await agentRail.getAttribute("aria-current"), "page");
+  const seat = bench.getByRole("button", { name: new RegExp(name) }).first();
+  await shown(seat);
+  await seat.click();
   await shown(composer);
   return composer;
 }
@@ -195,6 +198,36 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
       assert.equal(bytes.readUInt32BE(16), size);
       assert.equal(bytes.readUInt32BE(20), size);
+    }
+  });
+
+  await t.test("seat activation waits for a mounted board before deciding which panel to open", async t => {
+    const board = boardFixture({ twoSeats: true });
+    board.messages.push(message("boot-seat-history", "Desk history on first visit.", { agentId: "desk", teamId: null }));
+    const { page, url, requests } = await openFixture(t, browser, appPort, 320, { board });
+    let releaseBoard;
+    const boardGate = new Promise(resolve => { releaseBoard = resolve; });
+    await page.route("**/api/board", async route => {
+      if (route.request().method() !== "GET") return route.continue();
+      await boardGate;
+      await route.fulfill({ json: board });
+    });
+    try {
+      await Promise.all([
+        page.waitForRequest(req => new URL(req.url()).pathname === "/api/board" && req.method() === "GET"),
+        page.goto(url),
+      ]);
+      await shown(page.getByRole("status").filter({ hasText: "Opening your workspace" }));
+      // Start the helper while the first board response is still withheld.
+      const activating = activateSeat(page, "Desk");
+      releaseBoard();
+      await shown(await activating);
+      assert.equal(await page.getByRole("navigation", { name: "Sections" })
+        .getByRole("button", { name: "Agents", exact: true }).getAttribute("aria-current"), "page");
+      await shown(await activateSeat(page, "Studio"));
+      assert.deepEqual(requests, [], "opening and switching seats sends no turn or board mutation");
+    } finally {
+      releaseBoard();
     }
   });
 
@@ -1250,6 +1283,8 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.ok(await send.isEnabled());
 
     await hit(toggle, "Panel toggle");
+    assert.equal(await dockControls.count(), 10);
+    for (const button of await dockControls.all()) await hit(button, `Closed drawer: ${await button.getAttribute("aria-label")}`);
     await toggle.press("Enter");
     await shown(page.locator("#section-panel.open"));
     assert.equal(await dockControls.count(), 10);
@@ -1258,12 +1293,19 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await focused(page, toggle);
     assert.equal(await field.inputValue(), draft, "opening and closing the drawer preserves the draft");
     await hit(send, "Send after closing the drawer");
+    for (const button of await dockControls.all()) await hit(button, `After Escape: ${await button.getAttribute("aria-label")}`);
     await noOverflow(page);
 
     assert.equal(await (await activateSeat(page, "Studio")).inputValue(), "", "the other conversation does not inherit the draft");
     assert.equal(await form.getByRole("group", { name: "Queued attachments" }).count(), 0);
     assert.equal(await (await activateSeat(page, "Desk")).inputValue(), draft);
     await shown(queue.getByText(attachment.name, { exact: false }));
+    const thread = page.locator("#workspace-main .sheet-body");
+    assert.ok((await thread.boundingBox()).height > 0, "the thread keeps its own scrollport");
+    const note = form.locator(".composer-note");
+    await note.scrollIntoViewIfNeeded();
+    await hit(note, "Composer details remain reachable by scrolling");
+    for (const button of await dockControls.all()) await hit(button, `Scrolled composer: ${await button.getAttribute("aria-label")}`);
     await noOverflow(page);
     assert.deepEqual(requests, [], "navigation and composing did not send a turn or mutate the board");
   });
