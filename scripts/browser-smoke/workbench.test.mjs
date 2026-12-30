@@ -1187,6 +1187,8 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     assert.ok(await send.isEnabled());
 
     await hit(toggle, "Panel toggle");
+    assert.equal(await dockControls.count(), 10);
+    for (const button of await dockControls.all()) await hit(button, `Closed drawer: ${await button.getAttribute("aria-label")}`);
     await toggle.press("Enter");
     await shown(page.locator("#section-panel.open"));
     assert.equal(await dockControls.count(), 10);
@@ -1195,12 +1197,19 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
     await focused(page, toggle);
     assert.equal(await field.inputValue(), draft, "opening and closing the drawer preserves the draft");
     await hit(send, "Send after closing the drawer");
+    for (const button of await dockControls.all()) await hit(button, `After Escape: ${await button.getAttribute("aria-label")}`);
     await noOverflow(page);
 
     assert.equal(await (await activateSeat(page, "Studio")).inputValue(), "", "the other conversation does not inherit the draft");
     assert.equal(await form.getByRole("group", { name: "Queued attachments" }).count(), 0);
     assert.equal(await (await activateSeat(page, "Desk")).inputValue(), draft);
     await shown(queue.getByText(attachment.name, { exact: false }));
+    const thread = page.locator("#workspace-main .sheet-body");
+    assert.ok((await thread.boundingBox()).height > 0, "the thread keeps its own scrollport");
+    const note = form.locator(".composer-note");
+    await note.scrollIntoViewIfNeeded();
+    await hit(note, "Composer details remain reachable by scrolling");
+    for (const button of await dockControls.all()) await hit(button, `Scrolled composer: ${await button.getAttribute("aria-label")}`);
     await noOverflow(page);
     assert.deepEqual(requests, [], "navigation and composing did not send a turn or mutate the board");
   });

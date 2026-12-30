@@ -197,6 +197,22 @@
   .workbench .sheet-bar { min-height: 0; }
   .workbench .overview-page { padding: 0 20px 24px; }
 }
+/* On short compact screens an expanded draft and its queued attachments can
+   exceed the work-surface grid row. Give the composer its own scroll range
+   rather than letting flex children paint over the dock. Keep a separate
+   usable thread scrollport; the writing field still scrolls longer drafts. */
+@media (max-width: 860px) and (max-height: 600px) {
+  .workbench > .sheet:has(> .composer) > .sheet-body {
+    flex: 1 1 0;
+    min-block-size: min(2.5rem, 10dvh);
+  }
+  .workbench > .sheet > .composer {
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .workbench > .sheet > .composer > * { flex-shrink: 0; }
+  .workbench > .sheet > .composer textarea { max-block-size: min(168px, 18dvh); }
+}
 @media (max-width: 599px) {
   .workbench > .iconrail { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .workbench .rail-label, .workbench .rail-foot .rail-label { font-size: clamp(.625rem, 2.9vw, .75rem); }
