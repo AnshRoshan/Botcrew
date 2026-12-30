@@ -255,7 +255,7 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.ok(release,"opening board request started");
       release(); release = undefined;
       await shown(page.getByRole("heading",{name:"Botcrew could not open"}));
-      await shown(page.getByRole("alert"));
+      await shown(page.getByRole("main",{name:"Botcrew could not open"}).getByRole("alert").filter({hasText:"The workspace could not be loaded (503)."}));
       await page.getByRole("button",{name:"Try again"}).click();
       await shown(opening); assert.equal(await page.getByRole("button").count(),0);
       for (let i=0;!release && i<200;i++) await delay(20);
