@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { browserDictationUnavailable, checkingDictation } from "@/lib/dictation-availability";
 import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Bot, CalendarDays, Check, CircleHelp, Compass, Copy,
@@ -447,6 +448,7 @@ export default function Workbench() {
     setRetentionScope(scope);
     setRetentionForm(data ? retentionFormValues(data.workspace.retentionEventsDays, data.workspace.retentionUsageDays) : { events: "", usage: "" });
   }
+  const dictationReason = useSyncExternalStore(subscribeOrigin, browserDictationUnavailable, checkingDictation);
   const [recordingAddress, setRecordingAddress] = useState<DraftAddress | null>(null);
   const dictating = !!(recordingAddress && canCompose && draftAddress && sameEpoch(recordingAddress, draftAddress) && recordingAddress.key === draftAddress.key);
   // Recording state, like drafts, is addressed to a specific conversation. Stop showing it
@@ -487,6 +489,8 @@ export default function Workbench() {
       } else { discardCapture(); setRecordingAddress(null); }
       return;
     }
+    const reason = browserDictationUnavailable();
+    if (reason) { setToast(reason); return; }
     const address = draftAddress;
     const capture = { address, stream: null as MediaStream | null, recorder: null as MediaRecorder | null };
     dictationRef.current = capture;
@@ -2498,12 +2502,14 @@ export default function Workbench() {
               onKeyDown={submitComposerOnEnter} />
             {!activeTurn && <>
                 <button className="icon-btn" type="button" title={branching ? "Re-asks cannot include attachments. Choose Send as new message." : "Attach files (images for a vision model, text for the prompt)"} disabled={busy || !!branching} onClick={() => document.getElementById("composer-files-input")?.click()}><Plus size={15} /></button>
-                <button className="icon-btn" type="button" title={dictating ? "Stop dictation" : "Dictate — the transcript lands in the draft box for review"} disabled={busy && !dictating} onClick={() => void toggleDictation()}>{dictating ? <Square size={15} fill="currentColor" /> : <Mic size={15} />}</button>
+                <button className="icon-btn" type="button" aria-label={dictating ? "Stop dictation" : "Start dictation"} aria-describedby={!dictating && dictationReason ? "dictation-unavailable" : undefined}
+                  title={dictating ? "Stop dictation" : dictationReason ?? "Dictate — the transcript lands in the draft box for review"} disabled={!dictating && (busy || !!dictationReason)} onClick={() => void toggleDictation()}>{dictating ? <Square size={15} fill="currentColor" /> : <Mic size={15} />}</button>
                 <input id="composer-files-input" type="file" multiple hidden disabled={!!branching} accept="image/png,image/jpeg,image/webp,image/gif,text/*,application/json,application/csv,application/xml" onChange={e => { void pickFiles(e.target.files); e.target.value = ""; }} />
               </>}
             <ComposerAction key={composerActionKey} running={!!activeTurn} disabled={busy || dictating || branchAttachmentsBlocked || !draft.trim() || agent.status !== "ACTIVE"}
               sendLabel="Send message" stopLabel="Stop this reply" stopTitle="Stop this reply; what has already arrived is kept" onStop={stop} />
           </div>
+          {!activeTurn && !dictating && dictationReason && <p id="dictation-unavailable" className="composer-file-hint">{dictationReason}</p>}
           <div className="composer-bar">
             <span className="fact">{answering ? <><b>{answering.label}</b><s>{answering.model}</s></> : <>no model key · local replies</>}</span>
             <span className="composer-note"><CircleHelp size={12} />{agent.capabilities.toolLoop ? "read-only tool loop on · no shell" : "no browser, files, or connectors"}</span>
