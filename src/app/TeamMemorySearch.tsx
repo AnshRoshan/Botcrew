@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useSearchPreviewFocus } from "./useSearchPreviewFocus";
+import styles from "./RecordSearch.module.css";
 import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
 
 type MemoryInfo = { id: string; teamId: string; teamName: string; kind: "note" | "decision" | "glossary";
@@ -30,11 +32,14 @@ function pageOf(v: Record<string, unknown>): Page {
 }
 
 export function TeamMemorySearch({ workspaceId }: { workspaceId: string }) {
-  const field = useId();
+  const field = useId(), previewId = useId();
   const active = useRef<AbortController | null>(null);
   const [q, setQ] = useState(""), [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [page, setPage] = useState<Page | null>(null), [selected, setSelected] = useState<RecordPreview | null>(null);
   // The parent also keys ConversationSearch by workspace/account/conversation generation.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previewFocus = useSearchPreviewFocus(selected?.id, inputRef, headingRef);
   useEffect(() => () => active.current?.abort(), []);
   function reset(value: string) {
     active.current?.abort(); active.current = null;
@@ -54,7 +59,7 @@ export function TeamMemorySearch({ workspaceId }: { workspaceId: string }) {
       consume(data);
     } catch {
       if (active.current === current && !current.signal.aborted) {
-        setPage(null); setSelected(null); setNotice(failure);
+        previewFocus.unavailable(); setPage(null); setSelected(null); setNotice(failure);
       }
     } finally {
       if (active.current === current && !current.signal.aborted) { active.current = null; setBusy(false); }
@@ -70,7 +75,7 @@ export function TeamMemorySearch({ workspaceId }: { workspaceId: string }) {
     setSelected(null);
     void read({ teamId: hit.teamId, recordId: hit.id }, data => {
       if (data.record === null) {
-        setPage(null); setNotice("This saved memory is no longer available."); return;
+        previewFocus.unavailable(); setPage(null); setNotice("This saved memory is no longer available."); return;
       }
       const r = data.record, info = memoryInfo(r);
       if (!obj(r) || info.id !== hit.id || info.teamId !== hit.teamId || typeof r.text !== "string" ||
@@ -78,18 +83,26 @@ export function TeamMemorySearch({ workspaceId }: { workspaceId: string }) {
       setSelected({ ...info, text: r.text, truncated: r.truncated });
     });
   }
-  return <details className="conversation-search" onToggle={e => { if (!e.currentTarget.open) reset(""); }}>
-    <summary>Search saved team memories</summary>
-    <p className="hint">Find literal words in saved team notes, decisions and glossary entries across this workspace. Each page searches the first 8,192 characters of up to 64 records, including historical ones. This does not recall anything into a chat.</p>
+  function closePreview() {
+    previewFocus.restore();
+    setSelected(null);
+  }
+  return <section aria-label="Team memories search">
+    <p className="hint">Find saved notes, decisions or glossary entries, including older versions. Nothing is recalled into chat.</p>
     <form className="history-search-form" onSubmit={e => { e.preventDefault(); search(); }}>
       <div className="field"><label htmlFor={field}>Search team memories</label>
-        <input id={field} minLength={2} maxLength={160} value={q} onChange={e => reset(e.target.value)} /></div>
+        <input ref={inputRef} id={field} minLength={2} maxLength={160} value={q} onChange={e => reset(e.target.value)} /></div>
       <button type="submit" className="ghost" disabled={busy || q.trim().length < 2}>Find memories</button>
     </form>
+    <p className={styles.limit}>Searches up to 64 memories per page, within the first 8,192 characters of each entry.</p>
     <p role="status" className="hint">{busy ? "Reading saved memories…" : notice ||
       (page && `${page.matches.length} matches in ${page.scanned} memories on this page.`)}</p>
-    {page && <><ul className="history-search-results">{page.matches.map(hit => <li key={hit.id}>
-      <button type="button" className="ghost history-result" disabled={busy} onClick={() => open(hit)}>
+    {page && !page.matches.length && <p className={styles.empty}>{page.next
+      ? "No matches on this page. Search older memories to continue."
+      : "No matches on this page. Try a different word from the saved text."}</p>}
+    {page && <><ul className="history-search-results" aria-busy={busy}>{page.matches.map(hit => <li key={hit.id}>
+      <button type="button" className="ghost history-result" aria-expanded={selected?.id === hit.id}
+        aria-controls={selected?.id === hit.id ? previewId : undefined} onClick={e => { previewFocus.remember(e.currentTarget); open(hit); }}>
         <strong>{hit.teamName} · {hit.kind}</strong>
         <time dateTime={hit.createdAt}>{new Date(hit.createdAt).toLocaleString()}</time>
         <span>{states[hit.state]}: {hit.snippet}</span>
@@ -97,12 +110,14 @@ export function TeamMemorySearch({ workspaceId }: { workspaceId: string }) {
       {page.next && <button type="button" className="ghost" disabled={busy} onClick={() => search(page.next!)}>Search older team memories</button>}
       <button type="button" className="ghost" disabled={busy} onClick={() => search()}>Search latest team memories</button>
     </>}
-    {selected && <section className="history-record" aria-label="Saved team memory">
-      <h3>{selected.teamName}: {selected.kind}</h3>
+    {selected && <section id={previewId} className="history-record" onKeyDown={e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePreview(); }
+    }} aria-label="Saved team memory">
+      <h3 ref={headingRef} tabIndex={-1}>{selected.teamName}: {selected.kind}</h3>
       <p className="hint">{states[selected.state]} · <time dateTime={selected.createdAt}>{new Date(selected.createdAt).toLocaleString()}</time></p>
       <p className="entry-text">{selected.text || "No saved text."}</p>
       {selected.truncated && <p className="hint">Only the first 8,192 characters are shown.</p>}
-      <button type="button" className="ghost" onClick={() => setSelected(null)}>Close memory</button>
+      <button type="button" className="ghost" onClick={closePreview}>Close memory</button>
     </section>}
-  </details>;
+  </section>;
 }

@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   const id = "f6000000-0000-4000-8000-000000000001", subjectId = "f6000000-0000-4000-8000-000000000002";
   const cursor = "f6000000-0000-4000-8000-000000000003", reads = [], memoryReads = [], runReads = [];
+  let onDelayed, releaseDelayed, onSettled;
+  const delayed = new Promise(resolve => { onDelayed = resolve; });
+  const release = new Promise(resolve => { releaseDelayed = resolve; });
+  const settled = new Promise(resolve => { onSettled = resolve; });
   await page.route("**/api/history/search", async route => {
     const req = route.request(); assert.equal(req.method(),"POST");
     assert.equal(req.headers()["x-arova-workspace"],board.workspace.id);
@@ -27,6 +31,17 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
       const info = { id, agentId:subjectId, title:"Stored run fixture", status:"QUEUED", startedAt:"2035-01-01T00:00:00Z", truncated:false };
       const base = { workspaceId:board.workspace.id, scope:"runs" };
       runReads.push(input);
+      if (input.q === "late run") {
+        onDelayed();
+        await release;
+        // A browser may already have cancelled this now-unmounted reader.
+        try {
+          await route.fulfill({json:{...base,matches:[{...info,title:"Late record from closed scope"}],scanned:1,next:null}});
+        } catch (error) {
+          if (!/aborted|cancel|invalid interception|no resource/i.test(String(error))) throw error;
+        } finally { onSettled(); }
+        return;
+      }
       if (input.q === "stale") return route.fulfill({json:{...base,workspaceId:"wrong",matches:[{...info,title:"Never show this run"}],scanned:1,next:null}});
       if (input.recordId) {
         assert.deepEqual(input,{scope:"runs",agentId:subjectId,recordId:id});
@@ -52,7 +67,11 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   await page.goto(url);
   await page.getByRole("navigation",{name:"Sections"}).getByRole("button",{name:"Agents",exact:true}).click();
   await page.locator("#section-panel").getByRole("button",{name:/Desk/}).first().click();
-  await page.getByText("Search across conversations",{exact:true}).click();
+  const history = page.getByText("Conversation history",{exact:true});
+  await history.click();
+  const source = page.getByRole("combobox",{name:"Search in",exact:true});
+  assert.equal(await source.inputValue(),"current");
+  await source.selectOption("workspace");
   const field = page.getByRole("textbox",{name:"Search workspace messages"});
   await field.fill("fixture"); await field.press("Enter");
   await page.getByText("0 matches in 64 messages on this page.",{exact:true}).waitFor();
@@ -64,35 +83,47 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   assert.equal(await page.getByText("Foreign context").count(),0);
   assert.equal(await page.getByRole("region",{name:"Workspace search result"}).count(),0);
   assert.equal(reads.length,4);
-  await page.getByText("Search saved team memories",{exact:true}).click();
+  await source.selectOption("memories");
+  assert.equal(await field.count(),0);
+  assert.equal(memoryReads.length,0);
   const memoryField = page.getByRole("textbox",{name:"Search team memories"});
   await memoryField.fill("memory"); await memoryField.press("Enter");
   await page.getByText("0 matches in 64 memories on this page.",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Search older team memories"}).click();
-  await page.getByRole("button",{name:/Discovery team · decision/}).click();
+  const memoryHit = page.getByRole("button",{name:/Discovery team · decision/});
+  await memoryHit.focus(); await memoryHit.press("Enter");
   const preview = page.getByRole("region",{name:"Saved team memory"});
   await preview.getByText("Fresh saved memory outside the selected seat.",{exact:true}).waitFor();
   await preview.getByText(/Superseded/).waitFor();
+  await preview.locator("h3:focus").waitFor();
   await page.getByRole("button",{name:"Close memory"}).click();
+  assert.ok(await memoryHit.evaluate(el=>el===document.activeElement));
   await page.getByRole("button",{name:/Discovery team · decision/}).click();
   await page.getByText("This saved memory is no longer available.",{exact:true}).waitFor();
   assert.equal(await preview.count(),0);
+  assert.ok(await memoryField.evaluate(el=>el===document.activeElement));
   await memoryField.fill("stale"); await memoryField.press("Enter");
   await page.getByText("Saved team memories could not be read. Refresh or try again.",{exact:true}).waitFor();
   assert.equal(await page.getByText("Never show this memory").count(),0);
   assert.equal(memoryReads.length,5);
-  await page.getByText("Search saved runs",{exact:true}).click();
+  await source.selectOption("runs");
+  assert.equal(await memoryField.count(),0);
+  assert.equal(runReads.length,0);
   const runField = page.getByRole("textbox",{name:"Search run titles or status"});
   await runField.fill("run fixture"); await runField.press("Enter");
   await page.getByText("0 matches in 64 runs on this page.",{exact:true}).waitFor();
+  await page.getByText("No matches on this page. Search older runs to continue.",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Search older runs"}).click();
   const runHit = page.getByRole("button",{name:/Stored run fixture/});
-  await runHit.click();
+  await runHit.focus(); await runHit.press("Enter");
   const runPreview = page.getByRole("region",{name:"Saved run metadata"});
   await runPreview.getByRole("heading",{name:"Fresh run title"}).waitFor();
   await runPreview.getByText(/Recorded status: COMPLETED/).waitFor();
   assert.equal(await page.getByText("Never show a run summary").count(),0);
-  await page.getByRole("button",{name:"Close run"}).click();
+  const title = runPreview.locator("h3:focus");
+  await title.waitFor(); await title.press("Escape");
+  assert.equal(await runPreview.count(),0);
+  assert.ok(await runHit.evaluate(el=>el===document.activeElement));
   await runHit.click();
   await page.getByText("This saved run is no longer available.",{exact:true}).waitFor();
   assert.equal(await runPreview.count(),0);
@@ -100,4 +131,30 @@ export async function assertWorkspaceHistoryDiscovery(page,url,board) {
   await page.getByText("Saved runs could not be read. Refresh or try again.",{exact:true}).waitFor();
   assert.equal(await page.getByText("Never show this run").count(),0);
   assert.equal(runReads.length,5);
+
+  // Switching and reopening is local UI state. Never replay a private query in
+  // a new scope or leave a prior preview or search result mounted.
+  await runField.fill("late run"); await runField.press("Enter"); await delayed;
+  await source.selectOption("memories");
+  await memoryField.waitFor();
+  releaseDelayed(); await settled;
+  assert.equal(await page.getByText("Late record from closed scope").count(),0);
+  assert.equal(await memoryField.inputValue(),"");
+  assert.equal(await runField.count(),0);
+  await history.click();
+  await source.waitFor({state:"detached"});
+  await history.click();
+  assert.equal(await source.inputValue(),"current");
+  assert.equal(await memoryField.count(),0);
+  assert.equal(reads.length,4);
+  assert.equal(memoryReads.length,5);
+  assert.equal(runReads.length,6);
+
+  // The search module itself fits a narrow viewport with a native selector.
+  await page.setViewportSize({width:320,height:740});
+  const bounds = await source.evaluate(el => {
+    const reader = el.closest("details"), r = reader.getBoundingClientRect(), c = el.getBoundingClientRect();
+    return { width:r.width, available:document.documentElement.clientWidth, start:c.left-r.left, end:r.right-c.right };
+  });
+  assert.ok(bounds.width>0 && bounds.width<=bounds.available+1 && bounds.start>=-1 && bounds.end>=-1);
 }

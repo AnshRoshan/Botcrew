@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { WorkspaceHistorySearch } from "./WorkspaceHistorySearch";
 import { TeamMemorySearch } from "./TeamMemorySearch";
 import { RunSearch } from "./RunSearch";
+import styles from "./RecordSearch.module.css";
 import { expectedWorkspaceHeaders } from "@/lib/workspace-context";
 
 type Hit = { id: string; author: string; createdAt: string; snippet: string };
@@ -42,7 +43,45 @@ function saveFile(blob: Blob, filename: "answer.md" | "answer.json" | "recent-co
 
 /** Parent keys this by workspace, account/role generation and selected conversation. A
  * reader never imports historical rows into the mutable board or composer window. */
-export function ConversationSearch({ workspaceId, kind, subjectId }: { workspaceId: string; kind: "seat" | "team"; subjectId: string }) {
+type Conversation = { workspaceId: string; kind: "seat" | "team"; subjectId: string };
+type Source = "current" | "workspace" | "memories" | "runs";
+
+export function ConversationSearch(props: Conversation) {
+  const sourceField = useId();
+  const [open, setOpen] = useState(false);
+  const [source, setSource] = useState<Source>("current");
+  return <details className={`conversation-search ${styles.reader}`} onToggle={e => {
+    const expanded = e.currentTarget.open;
+    setOpen(expanded);
+    if (!expanded) setSource("current");
+  }}>
+    <summary className={styles.summary}>
+      <span>Conversation history</span><span className={styles.scopeHint}>Messages, memories &amp; runs</span>
+    </summary>
+    {open && <div className={styles.body}>
+      <div className={styles.source}>
+        <label htmlFor={sourceField}>Search in</label>
+        <select id={sourceField} value={source} onChange={e => {
+          const value = e.currentTarget.value;
+          if (value === "current" || value === "workspace" || value === "memories" || value === "runs") setSource(value);
+        }}>
+          <option value="current">This conversation</option>
+          <option value="workspace">All conversations</option>
+          <option value="memories">Team memories</option>
+          <option value="runs">Saved runs</option>
+        </select>
+      </div>
+      {/* Each reader owns its query, controller and results. Switching source or
+          closing the disclosure unmounts it; never send a term to another scope. */}
+      {source === "current" && <CurrentConversationSearch {...props} />}
+      {source === "workspace" && <WorkspaceHistorySearch workspaceId={props.workspaceId} />}
+      {source === "memories" && <TeamMemorySearch workspaceId={props.workspaceId} />}
+      {source === "runs" && <RunSearch workspaceId={props.workspaceId} />}
+    </div>}
+  </details>;
+}
+
+function CurrentConversationSearch({ workspaceId, kind, subjectId }: Conversation) {
   const queryId = useId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Results | null>(null);
@@ -120,8 +159,7 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
   }
   function submit(e: FormEvent) { e.preventDefault(); scan(); }
 
-  return <><details className="conversation-search" onToggle={event => { if (!event.currentTarget.open) reset(""); }}>
-    <summary>Conversation history</summary>
+  return <section aria-label="Current conversation search">
     <p className="hint">Search all saved history in this conversation, including records outside the loaded thread. Each search scans a bounded page of earlier messages.</p>
     <form className="history-search-form" onSubmit={submit}>
       <div className="field"><label htmlFor={queryId}>Search saved history</label><input id={queryId} maxLength={160} minLength={2} value={query} onChange={event => reset(event.target.value)} /></div>
@@ -158,5 +196,5 @@ export function ConversationSearch({ workspaceId, kind, subjectId }: { workspace
       {record.formats === "too-large" && <p className="hint">This answer exceeds the 64 KiB download limit. No shortened file is offered.</p>}
       <button className="ghost" type="button" onClick={closeRecord}>Close saved record</button>
     </section>}
-  </details><WorkspaceHistorySearch workspaceId={workspaceId} /><TeamMemorySearch key={workspaceId} workspaceId={workspaceId} /><RunSearch key={`runs:${workspaceId}`} workspaceId={workspaceId} /></>;
+  </section>;
 }
