@@ -4,11 +4,13 @@ import { useLayoutEffect, useRef } from "react";
 import { ArrowRight, Square } from "lucide-react";
 import { composerFocusHandoff } from "@/lib/composer-focus";
 
-type Props = { running: boolean; disabled: boolean; sendLabel: string; stopLabel: string; stopTitle: string; onStop: () => void };
+import styles from "./ChatComposer.module.css";
+
+type Props = { shortLabel?: string; running: boolean; disabled: boolean; sendLabel: string; stopLabel: string; stopTitle: string; onStop: () => void };
 
 /** Keep one primary action DOM node throughout a turn. The parent keys it to the exact
  * conversation/session, so focus history is never carried into a different composer. */
-export function ComposerAction({ running, disabled, sendLabel, stopLabel, stopTitle, onStop }: Props) {
+export function ComposerAction({ running, disabled, sendLabel, shortLabel = "Send", stopLabel, stopTitle, onStop }: Props) {
   const ref = useRef<HTMLButtonElement>(null);
   const ownedFocus = useRef(false);
   const submitted = useRef(false);
@@ -52,13 +54,13 @@ export function ComposerAction({ running, disabled, sendLabel, stopLabel, stopTi
     wasRunning.current = running;
   }, [running, blocked]);
 
-  return <button ref={ref} className={running ? "stop-btn" : "send"} type={running ? "button" : "submit"}
+  return <button ref={ref} className={`${running ? "stop-btn" : "send"} ${styles.action}`} type={running ? "button" : "submit"}
     disabled={blocked} aria-label={running ? stopLabel : sendLabel} title={running ? stopTitle : undefined}
     onFocus={() => { ownedFocus.current = true; }}
     onClick={event => {
       if (running) onStop();
       else submitted.current = event.currentTarget.ownerDocument.activeElement === event.currentTarget;
     }}>
-    {running ? <><Square size={11} fill="currentColor" aria-hidden="true" />Stop</> : <ArrowRight size={17} aria-hidden="true" />}
+    {running ? <><Square size={11} fill="currentColor" aria-hidden="true" />Stop</> : <>{shortLabel}<ArrowRight size={15} aria-hidden="true" /></>}
   </button>;
 }

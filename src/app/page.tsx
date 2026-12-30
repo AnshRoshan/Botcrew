@@ -31,6 +31,8 @@ import automationStyles from "./AutomationStudio.module.css";
 import { RunHistoryReview } from "./RunHistoryReview";
 import { ScheduleBuilder } from "./ScheduleBuilder";
 import { ComposerAction } from "./ComposerAction";
+import { ComposerDraftField } from "./ComposerDraftField";
+import chatStyle from "./ChatComposer.module.css";
 import { ConversationSearch } from "./ConversationSearch";
 import { RoutinePreflight } from "./RoutinePreflight";
 import { RoutineStarters } from "./RoutineStarters";
@@ -46,7 +48,7 @@ import { RETENTION_MAX_DAYS, retentionFormValues, parseRetentionForm, type Reten
 import { expectedWorkspaceHeaders, WORKSPACE_CHANGED_MESSAGE } from "@/lib/workspace-context";
 import { decideWorkspaceAccess } from "@/lib/workspace-access-policy";
 import { credentialRevealScope, secretRevealContext, newSecretReveal, newRevealTicket, readSecretReveal, beginSecretReveal, completeSecretReveal, hideSecretReveal } from "@/lib/secret-reveal";
-import { mergeEarlierMessages, submitComposerOnEnter } from "@/lib/chat-ui";
+import { mergeEarlierMessages } from "@/lib/chat-ui";
 import { isOwnerBoardAction } from "@/lib/board-action-permissions";
 import { ApprovalFocusBoundary } from "./ApprovalFocusBoundary";
 import { AccessibleDialog } from "./AccessibleDialog";
@@ -1163,6 +1165,7 @@ export default function Workbench() {
   const threadHasPending = hasStoredPending(activeTurn, (data?.messages ?? []).filter(m => m.agentId === activeSeatId && !m.teamId));
 
   const agent = data?.agents.find(a => a.id === agentId) ?? data?.agents[0];
+  const queuedNeedsMessage = agent?.status === "ACTIVE" && !branching && pendingFiles.length > 0 && !draft.trim();
   const thread = data && agent ? data.messages.filter(m => m.agentId === agent.id) : [];
   /** Spec 48 — memory proposals wait in the thread; a person saves or dismisses each. */
   const saveProposal = async (proposalId: string, teamId: string, p: { kind: string; text: string }) => {
@@ -1802,7 +1805,7 @@ export default function Workbench() {
             <p>{briefReadiness.ready ? <>Say what you want done. {briefLead?.name ?? "The lead"} answers as the organisation: any teammate it pulls in posts its own answer in this channel, and the report names those posts.</> : briefLead ? "Draft what you want done below; the lead must be ready before the brief can be sent." : briefReadiness.reason}</p>
           </div>}
           <ConversationSearch key={`${composerActionKey}:${channel.id}:history`} workspaceId={data.workspace.id} kind="team" subjectId={channel.id} />
-          <div className="thread channel">
+          <div className={`thread channel ${chatStyle.thread}`}>
             {data.olderMessages && <button className="ghost load-earlier" type="button" disabled={earlierBusy} onClick={() => void loadEarlier()}><ArrowDown size={13} />{earlierBusy ? "Loading…" : "Load earlier history"}</button>}
             {channelFeed.map((m, i) => {
               const attachmentNotice = attachmentOmissionNotice(m.metadata);
@@ -1872,7 +1875,7 @@ export default function Workbench() {
         </>}
 
         {!pane && agent && <ConversationSearch key={`${composerActionKey}:${agent.id}:history`} workspaceId={data.workspace.id} kind="seat" subjectId={agent.id} />}
-        {!pane && agent && <div className={`thread ${thread.length < 2 ? "studio-sparse" : ""}`}>
+        {!pane && agent && <div className={`thread ${chatStyle.thread} ${thread.length < 2 ? "studio-sparse" : ""}`}>
           {thread.length < 2 && <header className="studio-thread-lede"><span className="studio-kicker"><span aria-hidden="true" /> Agent conversation</span><h2>{agent.name}</h2><p>{agent.role}</p>{!data.modelConfigured && <div className="studio-model-note"><span>This workspace is using local replies.</span><button type="button" onClick={() => { setSettingsTab("models"); setPane("settings"); setPanelOpen(true); setRail(false); }}>Model setup <ArrowUpRight size={14} /></button></div>}</header>}
           {!thread.length && <div className="thread-empty">
             <span className="entry-face" style={hue}><FaceIcon agent={agent} /></span>
@@ -2496,14 +2499,14 @@ export default function Workbench() {
 
       {!pane && agent && <>
         {!atBottom && <button className="jump" type="button" onClick={() => { const b = bodyRef.current; if (b) b.scrollTop = b.scrollHeight; setAtBottom(true); }}><ArrowDown size={14} />{activeTurn ? "Answering below" : "Latest reply"}</button>}
-        {canCompose ? <form className="composer" onSubmit={submit} style={hue}>
+        {canCompose ? <form aria-label="Message composer" className={`composer ${chatStyle.surface}`} onSubmit={submit} style={hue}>
           {branching && <div className="composer-files">
             <span className="chip waiting"><i />Re-asking earlier message</span>
             <button type="button" className="ghost" onClick={() => updateDraftAt(draftAddress, current => ({ ...current, branching: null }))}>Send as new message</button>
             <span className="composer-file-hint" id="branch-attachments-hint" role={branchAttachmentsBlocked ? "status" : undefined}>A re-ask cannot include attachments.{branchAttachmentsBlocked ? " Remove the queued files or choose Send as new message." : " Choose Send as new message to attach files."}</span>
           </div>}
-          {pendingFiles.length > 0 && <div className="composer-files" role="group" aria-label="Queued attachments">{pendingFiles.map(f => <span className="attachment-chip" key={f.id}>
-            <span>{f.name} · {Math.round(f.size / 1024)} KB</span>
+          {pendingFiles.length > 0 && <div className={`composer-files ${chatStyle.queue}`} role="group" aria-label="Queued attachments">{pendingFiles.map(f => <span className={`attachment-chip ${chatStyle.fileChip}`} key={f.id}>
+            <span>{f.name} <small className={chatStyle.fileSize}>· {f.size < 1024 ? `${f.size} B` : `${Math.round(f.size / 1024)} KiB`}</small></span>
             <button className="attachment-remove" type="button" aria-label={`Remove ${f.name} from draft`} title="Remove from this draft" onClick={e => {
               const button = e.currentTarget;
               const buttons = [...(button.closest(".composer-files")?.querySelectorAll<HTMLButtonElement>(".attachment-remove") ?? [])];
@@ -2511,13 +2514,11 @@ export default function Workbench() {
               updateDraftAt(draftAddress, current => removeComposerAttachment(current, f.id));
               next?.focus({ preventScroll: true });
             }}><X size={14} aria-hidden="true" /></button>
-          </span>)}</div>}
-          <div className="composer-box">
-            <textarea value={draft} rows={1} placeholder={agent.status === "ACTIVE" ? `Message ${agent.name}` : `${agent.name} is paused`} disabled={agent.status !== "ACTIVE"} aria-label={`Message ${agent.name}`} aria-describedby={branching ? "branch-attachments-hint" : undefined}
-              onChange={e => { setDraft(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
-              onKeyDown={submitComposerOnEnter} />
+          </span>)}{queuedNeedsMessage && <p id="attachment-caption-hint" className={chatStyle.queuedHint}>Add a message to send these files.</p>}</div>}
+          <div className={`composer-box ${chatStyle.inputRow}`}>
+            <ComposerDraftField value={draft} onValueChange={setDraft} placeholder={agent.status === "ACTIVE" ? `Message ${agent.name}` : `${agent.name} is paused`} disabled={agent.status !== "ACTIVE"} aria-label={`Message ${agent.name}`} aria-describedby={["message-keys", branching && "branch-attachments-hint", queuedNeedsMessage && "attachment-caption-hint"].filter(Boolean).join(" ")} />
             {!activeTurn && <>
-                <button className="icon-btn" type="button" title={branching ? "Re-asks cannot include attachments. Choose Send as new message." : "Attach files (images for a vision model, text for the prompt)"} disabled={busy || !!branching} onClick={() => document.getElementById("composer-files-input")?.click()}><Plus size={15} /></button>
+                <button className="icon-btn" type="button" aria-label="Attach files" title={branching ? "Re-asks cannot include attachments. Choose Send as new message." : "Attach files (images for a vision model, text for the prompt)"} disabled={busy || !!branching} onClick={() => document.getElementById("composer-files-input")?.click()}><Plus size={15} /></button>
                 <button className="icon-btn" type="button" aria-label={dictating ? "Stop dictation" : "Start dictation"} aria-describedby={!dictating && dictationReason ? "dictation-unavailable" : undefined}
                   title={dictating ? "Stop dictation" : dictationReason ?? "Dictate — the transcript lands in the draft box for review"} disabled={!dictating && (busy || !!dictationReason)} onClick={() => void toggleDictation()}>{dictating ? <Square size={15} fill="currentColor" /> : <Mic size={15} />}</button>
                 <input id="composer-files-input" type="file" multiple hidden disabled={!!branching} accept="image/png,image/jpeg,image/webp,image/gif,text/*,application/json,application/csv,application/xml" onChange={e => { void pickFiles(e.target.files); e.target.value = ""; }} />
@@ -2525,7 +2526,8 @@ export default function Workbench() {
             <ComposerAction key={composerActionKey} running={!!activeTurn} disabled={busy || dictating || branchAttachmentsBlocked || !draft.trim() || agent.status !== "ACTIVE"}
               sendLabel="Send message" stopLabel="Stop this reply" stopTitle="Stop this reply; what has already arrived is kept" onStop={stop} />
           </div>
-          {!activeTurn && !dictating && dictationReason && <p id="dictation-unavailable" className="composer-file-hint">{dictationReason}</p>}
+          {!activeTurn && !dictating && dictationReason && <p id="dictation-unavailable" className={chatStyle.policyNote}>{dictationReason}</p>}
+          <span id="message-keys" className={chatStyle.instructions}>Enter sends. Shift+Enter adds a new line.</span>
           <div className="composer-bar">
             <span className="fact">{answering ? <><b>{answering.label}</b><s>{answering.model}</s></> : <>no model key · local replies</>}</span>
             <span className="composer-note"><CircleHelp size={12} />{agent.capabilities.toolLoop ? "read-only tool loop on · no shell" : "no browser, files, or connectors"}</span>
@@ -2536,20 +2538,19 @@ export default function Workbench() {
 
       {pane === "channel" && channel && briefLead && <>
         {!atBottom && <button className="jump" type="button" onClick={() => { const b = bodyRef.current; if (b) b.scrollTop = b.scrollHeight; setAtBottom(true); }}><ArrowDown size={14} />{activeTurn ? "Reporting below" : "Latest post"}</button>}
-        {canCompose ? <form className="composer" onSubmit={submitBrief} style={hueOf(briefLead.id)}>
+        {canCompose ? <form aria-label="Team brief composer" className={`composer ${chatStyle.surface}`} onSubmit={submitBrief} style={hueOf(briefLead.id)}>
           {!briefReadiness.ready && <div className="composer-files">
             <span className="composer-file-hint" id="brief-readiness-hint" role="status">{briefReadiness.reason} You can keep a draft here.</span>
             <button className="ghost" type="button" onClick={() => setSettingsFor(briefLead.id)}>Lead settings</button>
             {briefReadiness.kind !== "paused" && <button className="ghost" type="button" onClick={() => { setSettingsTab("models"); setPane("settings"); setRail(false); sheetRef.current?.focus({ preventScroll: true }); }}>Model providers</button>}
           </div>}
-          <div className="composer-box">
-            <textarea value={draft} rows={1} placeholder={briefReadiness.ready ? `Brief ${briefLead.name} for ${channel.name}` : `Draft a brief for ${channel.name}`}
-              aria-label={`Brief ${briefLead.name}`} aria-describedby={briefReadiness.ready ? undefined : "brief-readiness-hint"}
-              onChange={e => { setDraft(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
-              onKeyDown={submitComposerOnEnter} />
+          <div className={`composer-box ${chatStyle.inputRow}`}>
+            <ComposerDraftField value={draft} onValueChange={setDraft} placeholder={briefReadiness.ready ? `Brief ${briefLead.name} for ${channel.name}` : `Draft a brief for ${channel.name}`}
+              aria-label={`Brief ${briefLead.name}`} aria-describedby={briefReadiness.ready ? "brief-keys" : "brief-keys brief-readiness-hint"} />
             <ComposerAction key={composerActionKey} running={!!activeTurn} disabled={!draft.trim() || busy || !briefReadiness.ready}
-              sendLabel="Brief the organisation" stopLabel="Stop the brief" stopTitle="Stop the brief; every post that has already landed is kept" onStop={stop} />
+              sendLabel="Brief the organisation" shortLabel="Brief" stopLabel="Stop the brief" stopTitle="Stop the brief; every post that has already landed is kept" onStop={stop} />
           </div>
+          <span id="brief-keys" className={chatStyle.instructions}>Enter sends. Shift+Enter adds a new line.</span>
           <div className="composer-bar">
             <span className="fact">{briefReadiness.ready ? <><b>{briefReadiness.profile.label}</b><s>{briefReadiness.profile.model}</s></> : <>draft only · brief unavailable</>}</span>
             {briefReadiness.ready && <span className="composer-note"><Users size={12} />{leadCeiling === 0 ? `${briefLead.name} answers alone` : `up to ${leadCeiling} teammate posts land here`}</span>}
