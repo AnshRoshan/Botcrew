@@ -1720,12 +1720,13 @@ test("Workbench Chromium smoke (built client, synthetic same-origin APIs, no ext
       assert.deepEqual(await tokens.evaluate(el => [el.min,el.max,el.step,el.value,el.validity.valid]), ["64","4000","1","4000",true]);
       assert.equal(await turns.inputValue(),"");
       await shown(dialog.getByText(/No seat-specific turn limit set\. Editing sets one/));
-      const consult = dialog.locator(".tool-row").filter({has:dialog.getByText("Consult a teammate",{exact:true})});
-      const denied = dialog.locator(".tool-row").filter({has:dialog.getByText("JSON transform",{exact:true})});
+      // has locators are evaluated relative to each row/column; do not include a dialog ancestor.
+      const consult = dialog.locator(".tool-row").filter({has:page.getByText("Consult a teammate",{exact:true})});
+      const denied = dialog.locator(".tool-row").filter({has:page.getByText("JSON transform",{exact:true})});
       await shown(consult.getByText("no active peer",{exact:true}));
       await shown(denied.getByText("excluded",{exact:true}));
       assert.ok(await consult.getByRole("checkbox").isChecked(),"the declaration is retained");
-      const allowed = dialog.locator(".reach-col").filter({has:dialog.getByText("Consult",{exact:true})}).getByRole("checkbox",{name:/Studio.*Paused/});
+      const allowed = dialog.locator(".reach-col").filter({has:page.getByText("Consult",{exact:true})}).getByRole("checkbox",{name:/Studio.*Paused/});
       assert.ok(await allowed.isChecked(),"paused peer remains in the stored allowance");
       await shown(dialog.getByText(/not currently an eligible chat peer/));
       await shown(dialog.getByText("Resolved draft grants (not runtime access): calc · skills: none",{exact:true}));
