@@ -31,8 +31,8 @@ fixture="$(mktemp -d "$RUNNER_TEMP/arova-smoke.XXXXXXXX")"
 export AROVA_ATTACHMENTS_DIR="$fixture/attachments"
 restore_dir="$fixture/restored-attachments"
 backup_dir="$fixture/backup"
-mkdir -m 700 "$AROVA_ATTACHMENTS_DIR" "$restore_dir" "$backup_dir"
-mkdir -m 700 "$backup_dir/attachments"
+# The backup helper creates its own new directory and must refuse an existing path.
+mkdir -m 700 "$AROVA_ATTACHMENTS_DIR" "$restore_dir"
 # Explicit synthetic value overrides any runner-level interpolation; no real credentials passed.
 export POSTGRES_PASSWORD=arova_smoke_fixture
 unset COMPOSE_PROFILES COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE
@@ -298,6 +298,17 @@ assert_fixture
 assert_no_jobs
 echo "PASS missing attachment prevented startup, restoring verified bytes permits recovery"
 
+# Negative helper check against the already isolated, synthetic running fixture:
+# even an asserted maintenance window must not override observed live writers.
+denied_backup="$fixture/denied-backup"
+if denied_reason="$(python3 scripts/self-host-backup.py --project "$project" \
+  --attachments "$AROVA_ATTACHMENTS_DIR" --output "$denied_backup" --writers-quiesced 2>&1)"; then
+  fail "backup helper accepted running synthetic writers"
+fi
+[[ "$denied_reason" == *"Stop all application and queue-worker writers"* && ! -e "$denied_backup" ]] ||
+  fail "backup helper did not refuse running writers before creating output"
+echo "PASS backup helper rejects running writers without creating a backup"
+
 # A preserved container volume is not a backup. Quiesce every synthetic application writer,
 # capture the DB archive plus the mounted bytes, and validate in separate recovery storage.
 "${stack[@]}" stop app worker
@@ -313,14 +324,26 @@ vault_digest="$("${stack[@]}" run --rm --no-deps -T \
   -e "AROVA_QA_VAULT_KEY=$vault_key" --entrypoint node app scripts/fixtures/vault-recovery-smoke.mjs seed)"
 unset vault_key
 [[ "$vault_digest" =~ ^[0-9a-f]{64}$ ]] || fail "synthetic credential envelope not verified before backup"
-"${stack[@]}" exec -T db pg_dump -U arova -d arova --format=custom > "$backup_dir/database.dump"
-[[ -s "$backup_dir/database.dump" ]] || fail "database backup is empty"
-cp -a "$AROVA_ATTACHMENTS_DIR/." "$backup_dir/attachments/"
+# Exercise the supported operator helper itself instead of a separate manual dump.
+# All writer containers in this run-only project are stopped; no external clients
+# or real credentials are used. The existing separate restore rehearsal below
+# validates the exact archive and attachments the helper produced.
+python3 scripts/self-host-backup.py --project "$project" \
+  --attachments "$AROVA_ATTACHMENTS_DIR" --output "$backup_dir" --writers-quiesced
+[[ -s "$backup_dir/database.dump" && -f "$backup_dir/COPY_VERIFIED" ]] ||
+  fail "backup helper did not create its verified archive and marker"
+[[ "$(stat -c %a "$backup_dir")" == 700 && "$(stat -c %a "$backup_dir/attachments")" == 700 &&
+   "$(stat -c %a "$backup_dir/database.dump")" == 600 && "$(stat -c %a "$backup_dir/SHA256SUMS")" == 600 &&
+   "$(stat -c %a "$backup_dir/COPY_VERIFIED")" == 600 && "$(stat -c %a "$backup_dir/attachments/$workspace/$file_id")" == 600 ]] ||
+  fail "backup helper output was not private"
+[[ ! -e "$backup_dir/vault-key" ]] || fail "backup included separate vault key"
 (
   cd "$backup_dir"
-  sha256sum database.dump "attachments/$workspace/$file_id" > SHA256SUMS
+  grep -Fxq "$(sha256sum database.dump)" SHA256SUMS || fail "backup manifest omitted database archive"
+  grep -Fxq "$(sha256sum "attachments/$workspace/$file_id")" SHA256SUMS || fail "backup manifest omitted fixture attachment"
   sha256sum -c SHA256SUMS
 )
+echo "PASS actual backup helper captured verified private synthetic archive and attachments"
 cp -a "$backup_dir/attachments/." "$restore_dir/"
 restored_file="$restore_dir/$workspace/$file_id"
 cmp -s "$file" "$restored_file" || fail "restored attachment differs from source"
@@ -522,16 +545,18 @@ legacy_eval_files=(drizzle/000[0-9]_*.sql)
 evalsql "$legacy_eval_db" --single-transaction -f - < scripts/fixtures/eval-history-legacy.sql
 evalschema "$legacy_eval_db" false || fail "new schema readiness incorrectly accepted legacy eval database"
 assert_worker_schema_refused "$legacy_eval_db"
-"${restore[@]}" exec -T db pg_dump -U arova -d "$legacy_eval_db" --format=custom > "$backup_dir/eval-legacy.dump"
-[[ -s "$backup_dir/eval-legacy.dump" ]] || fail "legacy eval archive empty"
+eval_backup_dir="$fixture/eval-backup"
+mkdir -m 700 "$eval_backup_dir"
+"${restore[@]}" exec -T db pg_dump -U arova -d "$legacy_eval_db" --format=custom > "$eval_backup_dir/eval-legacy.dump"
+[[ -s "$eval_backup_dir/eval-legacy.dump" ]] || fail "legacy eval archive empty"
 (
-  cd "$backup_dir"
+  cd "$eval_backup_dir"
   sha256sum eval-legacy.dump > EVAL-SHA256SUMS
   sha256sum -c EVAL-SHA256SUMS
 )
 "${restore[@]}" exec -T db createdb -U arova --template=template0 "$upgrade_eval_db"
 [[ "$(evalsql "$upgrade_eval_db" -Atqc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'")" == 0 ]] || fail "eval upgrade clone not empty"
-"${restore[@]}" exec -T db pg_restore -U arova -d "$upgrade_eval_db" --exit-on-error --single-transaction --no-owner --no-privileges < "$backup_dir/eval-legacy.dump"
+"${restore[@]}" exec -T db pg_restore -U arova -d "$upgrade_eval_db" --exit-on-error --single-transaction --no-owner --no-privileges < "$eval_backup_dir/eval-legacy.dump"
 evalschema "$upgrade_eval_db" false || fail "restored legacy eval clone unexpectedly ready"
 evalsql "$upgrade_eval_db" --single-transaction -f - < drizzle/0010_eval_run_evidence.sql
 evalschema "$upgrade_eval_db" false || fail "current readiness accepted 0010 without benchmark fields"
@@ -559,7 +584,7 @@ legacy_unchanged="$(evalsql "$legacy_eval_db" -Atqc "SELECT
 [[ "$(evalsql "$upgrade_eval_db" -Atqc "SELECT (SELECT count(*) FROM public.jobs)=0 AND (SELECT count(*) FROM public.worker_heartbeats)=0")" == t ]] || fail "eval migration fixture unexpectedly ran work"
 [[ "$("${restore[@]}" ps --services --status running)" == db ]] || fail "eval migration fixture started an application writer"
 (
-  cd "$backup_dir"
+  cd "$eval_backup_dir"
   sha256sum -c EVAL-SHA256SUMS
 )
 echo "PASS fresh eval evidence, archive-restored legacy upgrade, readiness, history and rollback writer compatibility"
