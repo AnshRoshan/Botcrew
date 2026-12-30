@@ -10,6 +10,10 @@ live staging check as **unverified** until it has its own recorded result.
 - [ ] Record the full merged `main` commit SHA, lockfile revision, and application/worker image
   identity (immutable digest or verified local image ID). Recheck results after another merge;
   a green earlier PR or different image is not evidence for the integrated candidate.
+- [ ] For releases with UI changes, record the successful [Synthetic Workbench browser smoke](../.github/workflows/browser-smoke.yml)
+  on the same integrated SHA (the workflow has a manual dispatch but no main-push trigger).
+  Earlier PR browser runs do not verify the combination of merged changes. The fixture checks
+  the built client with synthetic API responses; actual authenticated staging journeys are separate.
 - [ ] Confirm all three successful **main-push** runs for that exact commit:
   [Verify Botcrew](../.github/workflows/verify.yml) (locked dependencies, full tests, typecheck and
   production build), [CodeQL](../.github/workflows/codeql.yml) (analysis completed; review findings),
@@ -45,6 +49,21 @@ live staging check as **unverified** until it has its own recorded result.
   an isolated clone, compare schemas/constraints and representative rows and bytes, then retain
   the previous image and backup. Do not overwrite the live volume during recovery. Portable
   [workspace JSON](WORKSPACE-RESTORE.md) is not an installation backup.
+- [ ] Establish an operator-managed recurring backup policy for the intended installation. Record
+  the backup owner, frequency, freshness alert, retention, protected storage separate from the
+  deployment's failure domain, and agreed maximum data-loss and recovery-time targets. Identify
+  the latest successful matched database/attachment backup set and separately protected key;
+  verify archive/checksum integrity and complete an isolated recovery rehearsal. Record the
+  recovered data timestamp, actual restoration and validation time, and whether both targets were
+  met. Do not include dump contents or keys in the release record. Botcrew's workspace exports
+  and disposable CI archive tests do not schedule or retain operational backups.
+- [ ] Define the rollback decision and cutover owner before rollout. Keep prior artifacts and a
+  verified recovery set, and review how to account for writes and external effects after the
+  backup. Validate the exact previous app/worker and schema combination on an isolated clone
+  with automatic work disabled before relying on it. Preserve the current installation and
+  switch only after operator verification. Compose restart and readiness checks are not an
+  automatic application/database rollback; do not replay uncertain jobs or discard newer data
+  simply to restore a previous version.
 - [ ] Start the matching application and worker against the verified schema only when safe.
   Observe `/api/ready` (declared table/column visibility), load a staged workspace, and confirm
   recent clock and worker presence separately. `/api/health` is only connectivity; neither a
@@ -62,6 +81,13 @@ destinations you own. Never enable a real queue or real external delivery merely
   foreign reads/downloads/writes, owner-only restore, authorized membership switching and stale-tab context refusal
   (see [enrollment](AUTH-ENROLLMENT.md) and [restore](WORKSPACE-RESTORE.md)). Verify cookie/session
   and proxy/TLS behavior on the actual host; the anonymous cookie demo is not a public access boundary.
+- [ ] **Ingress abuse controls:** for an internet-exposed or multi-replica installation, verify
+  operator-controlled TLS termination and shared rate limits at the intended ingress. Scope
+  limits to sign-in, expensive operations and other API routes as appropriate; verify expected
+  429 responses and client handling in controlled synthetic staging without invoking paid model
+  or external work. The app's per-process board write guard and atomic model-attempt quota are
+  distinct protections, not shared general-purpose ingress limits. Do not mark this gate passed
+  solely because those application checks or a single-replica CI run pass.
 - [ ] **Model and evidence:** verify Auto and every enabled explicit provider with a harmless
   test prompt; observe the actual provider-backed response, persisted history and usage. Test a
   controlled failure/cancellation and verify it isn't recorded as success. For model-quality
