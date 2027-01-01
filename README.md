@@ -264,3 +264,7 @@ For CI that needs a structured evidence artifact, use `npm run --silent evals --
 Use the [release candidate checklist](docs/RELEASE-CHECKLIST.md) to record exact-main CI, dependency review/audit, recovery and live staging evidence before deciding what is ready for rollout.
 
 The implemented pieces above are not proof of production readiness. Before public rollout, verify authenticated membership and route protections; isolate workspaces and secrets; audit the trust of every connector and inbound endpoint; test queue recovery, quotas and cancellations; verify the backup/restore of the database and attachment storage; and run the test suite, typecheck, production build and relevant live integration checks. Keep real credentials in protected configuration or the vault, with a separate protected encryption key. Explicitly migrate legacy plaintext webhook destinations and address existing inbound bearer-token storage before public rollout; new outbound encryption does not migrate old rows or historical backups. Record any unverified integration instead of showing it as live. Do not expose an unreviewed installation as a multi-tenant SaaS.
+
+## Product information
+
+[About, privacy, terms, licensing, security, accessibility and support](PRODUCT-INFORMATION.md).
